@@ -1,45 +1,46 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React, { useState } from 'react';
+import { View, Button, Alert, StyleSheet } from 'react-native';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+export default function App() {
+  const [user, setUser] = useState(null); // <- define o user
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+  // App.tsx - adicione após a criação do usuário
+  const createTestAccounts = async () => {
+    if (!user) {
+      Alert.alert('Erro', 'Crie um usuário primeiro');
+      return;
+    }
+
+    try {
+      console.log('🏦 Creating default accounts...');
+
+      const accounts = await DatabaseService.createDefaultAccounts(user.id);
+
+      Alert.alert('✅ Sucesso!', `${accounts.length} contas criadas!`);
+
+      // Update stats
+      const stats = await DatabaseService.getDatabaseStats();
+      setDbStats(stats);
+    } catch (error) {
+      console.error('❌ Error creating accounts:', error);
+      Alert.alert('❌ Erro', 'Erro ao criar contas');
+    }
+  };
 
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
+    <>
+      <View style={styles.buttonSpace} />
+      <Button
+        title="Criar Conta Teste"
+        onPress={createTestAccounts}
+        disabled={!user} // só habilita quando user não for null
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  buttonSpace: {
+    marginVertical: 10,
   },
 });
-
-export default App;
