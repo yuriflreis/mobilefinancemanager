@@ -6,7 +6,8 @@ import { schemas } from './schemas';
 import { User } from './models/User';
 import { Account } from './models/Account';
 import { Category } from './models/Category';
-import { AccountType } from '../constants/enums';
+import { Transaction } from './models/Transaction';
+import { AccountType, TransactionType } from '../constants/enums';
 
 // Create SQLite adapter
 const adapter = new SQLiteAdapter({
@@ -20,7 +21,7 @@ const adapter = new SQLiteAdapter({
 // Create database
 export const database = new Database({
   adapter,
-  modelClasses: [User, Account, Category],
+  modelClasses: [User, Account, Category, Transaction],
 });
 
 // Database helper functions
@@ -107,10 +108,7 @@ export const DatabaseService = {
     try {
       return await database
         .get<Account>('accounts')
-        .query(
-          Q.where('user_id', userId),
-          Q.where('is_active', true)
-        )
+        .query(Q.where('user_id', userId), Q.where('is_active', true))
         .fetch();
     } catch (error) {
       console.error('❌ Error getting user accounts:', error);
@@ -118,22 +116,92 @@ export const DatabaseService = {
     }
   },
 
+  async createTransaction(transactionData: {
+    userId: string;
+    accountId: string;
+    type: number;
+    amount: number;
+    description: string;
+    transactionDate?: Date;
+  }): Promise<Transaction> {
+    return await database.write(async () => {
+      // Criar transação
+      const transaction = await database.get<Transaction>('transactions').create(txn => {
+        txn.userId = transactionData.userId;
+        txn.accountId = transactionData.accountId;
+        txn.type = transactionData.type;
+        txn.amount = transactionData.amount;
+        txn.description = transactionData.description;
+        txn.transactionDate = (transactionData.transactionDate || new Date()).getTime();
+        txn.syncStatus = 1;
+      });
+
+      // Atualizar saldo da conta
+      const account = await database.get<Account>('accounts').find(transactionData.accountId);
+      await account.update(() => {
+        if (transactionData.type === TransactionType.INCOME) {
+          account.currentBalance += transactionData.amount;
+        } else if (transactionData.type === TransactionType.EXPENSE) {
+          account.currentBalance -= transactionData.amount;
+        }
+        account.syncStatus = 1;
+      });
+
+      return transaction;
+    });
+  },
+
+  async getUserTransactions(userId: string, limit?: number): Promise<Transaction[]> {
+    try {
+      const query = database
+        .get<Transaction>('transactions')
+        .query(Q.where('user_id', userId), Q.sortBy('transaction_date', Q.desc));
+
+      if (limit) {
+        return await query.take(limit).fetch();
+      }
+
+      return await query.fetch();
+    } catch (error) {
+      console.error('❌ Error getting transactions:', error);
+      return [];
+    }
+  },
+
+  async getAccountTransactions(accountId: string, limit?: number): Promise<Transaction[]> {
+    try {
+      const query = database
+        .get<Transaction>('transactions')
+        .query(Q.where('account_id', accountId), Q.sortBy('transaction_date', Q.desc));
+
+      if (limit) {
+        return await query.take(limit).fetch();
+      }
+
+      return await query.fetch();
+    } catch (error) {
+      console.error('❌ Error getting account transactions:', error);
+      return [];
+    }
+  },
+
   async getDatabaseStats() {
     try {
       const usersCount = await database.get<User>('users').query().fetchCount();
-      const accountsCount = await database
-        .get<Account>('accounts')
-        .query()
-        .fetchCount();
+      const accountsCount = await database.get<Account>('accounts').query().fetchCount();
+      const transactionsCount = await database.get<Transaction>('transactions').query().fetchCount();
+      
       return {
         users: usersCount,
         accounts: accountsCount,
+        transactions: transactionsCount,
         status: '✅ Database OK',
       };
     } catch (error) {
       return {
         users: 0,
         accounts: 0,
+        transactions: 0,
         status: '❌ Database Error',
       };
     }

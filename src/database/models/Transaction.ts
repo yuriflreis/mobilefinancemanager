@@ -1,0 +1,56 @@
+// src/database/models/Transaction.ts
+import { Model } from '@nozbe/watermelondb';
+import { field, date, readonly, relation } from '@nozbe/watermelondb/decorators';
+import { TransactionType, TransactionTypeLabels } from '../../constants/enums';
+import type { User } from './User';
+import type { Account } from './Account';
+import type { Category } from './Category';
+
+export class Transaction extends Model {
+  static table = 'transactions';
+
+  @field('user_id') userId!: string;
+  @field('account_id') accountId!: string;
+  @field('category_id') categoryId?: string;
+  @field('type') type!: number;
+  @field('amount') amount!: number;
+  @field('description') description!: string;
+  @field('transaction_date') transactionDate!: number;
+  @field('sync_status') syncStatus!: number;
+
+  @readonly @date('created_at') createdAt!: Date;
+  @readonly @date('updated_at') updatedAt!: Date;
+
+  // Relations
+  @relation('users', 'user_id') user!: User;
+  @relation('accounts', 'account_id') account!: Account;
+
+  // Computed properties
+  get typeLabel(): string {
+    return TransactionTypeLabels[this.type as keyof typeof TransactionTypeLabels] || 'Desconhecido';
+  }
+
+  get formattedAmount(): string {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(this.amount);
+  }
+
+  get formattedDate(): string {
+    const date = new Date(this.transactionDate);
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
+
+  get isIncome(): boolean {
+    return this.type === TransactionType.INCOME;
+  }
+
+  get isExpense(): boolean {
+    return this.type === TransactionType.EXPENSE;
+  }
+}

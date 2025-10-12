@@ -1,26 +1,341 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  TextInput,
+  ScrollView,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import type { Transaction } from '../database/models/Transaction';
+import type { Account } from '../database/models/Account';
+import type { User } from '../database/models/User';
+import { TransactionType } from '../constants/enums';
 
 export default function TransactionsScreen({ navigation }: any) {
+  const [loading, setLoading] = useState(true);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
+
+  // Form states
+  const [selectedAccount, setSelectedAccount] = useState<string>('');
+  const [transactionType, setTransactionType] = useState<number>(TransactionType.EXPENSE);
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+
+  useEffect(() => {
+    loadData();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+        return;
+      }
+
+      setUser(currentUser);
+
+      const userAccounts = await DatabaseService.getUserAccounts(currentUser.id);
+      setAccounts(userAccounts);
+
+      if (userAccounts.length > 0 && !selectedAccount) {
+        setSelectedAccount(userAccounts[0].id);
+      }
+
+      const userTransactions = await DatabaseService.getUserTransactions(currentUser.id);
+      setTransactions(userTransactions);
+
+      console.log(`📊 ${userTransactions.length} transações carregadas`);
+    } catch (error) {
+      console.error('❌ Erro ao carregar dados:', error);
+      Alert.alert('Erro', 'Não foi possível carregar as transações');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateTransaction = async () => {
+    if (!user || !selectedAccount) {
+      Alert.alert('Erro', 'Selecione uma conta');
+      return;
+    }
+
+    const amountValue = parseFloat(amount.replace(',', '.'));
+
+    if (!amountValue || amountValue <= 0) {
+      Alert.alert('Erro', 'Informe um valor válido');
+      return;
+    }
+
+    if (!description.trim()) {
+      Alert.alert('Erro', 'Informe uma descrição');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      await DatabaseService.createTransaction({
+        userId: user.id,
+        accountId: selectedAccount,
+        type: transactionType,
+        amount: amountValue,
+        description: description.trim(),
+      });
+
+      setModalVisible(false);
+      resetForm();
+      await loadData();
+
+      Alert.alert('✅ Sucesso', 'Transação criada!');
+    } catch (error) {
+      console.error('❌ Erro ao criar transação:', error);
+      Alert.alert('Erro', 'Não foi possível criar a transação');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setAmount('');
+    setDescription('');
+    setTransactionType(TransactionType.EXPENSE);
+  };
+
+  const getFilteredTransactions = () => {
+    if (filter === 'all') return transactions;
+    if (filter === 'income') {
+      return transactions.filter(t => t.type === TransactionType.INCOME);
+    }
+    return transactions.filter(t => t.type === TransactionType.EXPENSE);
+  };
+
+  const renderTransaction = ({ item }: { item: Transaction }) => {
+    const account = accounts.find(a => a.id === item.accountId);
+    const isIncome = item.type === TransactionType.INCOME;
+
+    return (
+      <View style={styles.transactionCard}>
+        <View style={styles.transactionHeader}>
+          <View style={[styles.typeIndicator, { backgroundColor: isIncome ? '#4CAF50' : '#F44336' }]} />
+          <View style={styles.transactionInfo}>
+            <Text style={styles.transactionDescription}>{item.description}</Text>
+            <Text style={styles.transactionAccount}>
+              {account?.name || 'Conta desconhecida'} • {item.formattedDate}
+            </Text>
+          </View>
+          <Text style={[styles.transactionAmount, { color: isIncome ? '#4CAF50' : '#F44336' }]}>
+            {isIncome ? '+' : '-'} {item.formattedAmount}
+          </Text>
+        </View>
+      </View>
+    );
+  };
+
+  if (loading && transactions.length === 0) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#F57C00" />
+        <Text style={styles.loadingText}>Carregando...</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <Text style={styles.emoji}>💰</Text>
-      <Text style={styles.title}>Transações</Text>
-      <Text style={styles.subtitle}>Histórico Financeiro</Text>
+      {/* Filtros */}
+      <View style={styles.filterContainer}>
+        <TouchableOpacity
+          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+          onPress={() => setFilter('all')}
+        >
+          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+            Todas
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.filterButton, filter === 'income' && styles.filterButtonActive]}
+          onPress={() => setFilter('income')}
+        >
+          <Text style={[styles.filterText, filter === 'income' && styles.filterTextActive]}>
+            ↑ Receitas
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.filterButton, filter === 'expense' && styles.filterButtonActive]}
+          onPress={() => setFilter('expense')}
+        >
+          <Text style={[styles.filterText, filter === 'expense' && styles.filterTextActive]}>
+            ↓ Despesas
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-      <TouchableOpacity 
-        style={styles.button}
-        onPress={() => navigation.navigate('Home')}
-      >
-        <Text style={styles.buttonText}>Ir para Home →</Text>
-      </TouchableOpacity>
+      {/* Lista de transações */}
+      {getFilteredTransactions().length > 0 ? (
+        <FlatList
+          data={getFilteredTransactions()}
+          keyExtractor={item => item.id}
+          renderItem={renderTransaction}
+          contentContainerStyle={styles.listContent}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyEmoji}>💰</Text>
+          <Text style={styles.emptyText}>Nenhuma transação</Text>
+          <Text style={styles.emptySubtext}>
+            {accounts.length === 0
+              ? 'Crie uma conta primeiro'
+              : 'Adicione sua primeira transação'}
+          </Text>
+        </View>
+      )}
 
-      <TouchableOpacity 
-        style={[styles.button, styles.backButton]}
-        onPress={() => navigation.goBack()}
+      {/* Botão adicionar */}
+      {accounts.length > 0 && (
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={() => setModalVisible(true)}
+        >
+          <Text style={styles.fabText}>+</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Modal de nova transação */}
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalVisible(false)}
       >
-        <Text style={styles.buttonText}>← Voltar</Text>
-      </TouchableOpacity>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalTitle}>Nova Transação</Text>
+
+              {/* Tipo de transação */}
+              <Text style={styles.label}>Tipo</Text>
+              <View style={styles.typeContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.typeButton,
+                    transactionType === TransactionType.INCOME && styles.typeButtonIncome,
+                  ]}
+                  onPress={() => setTransactionType(TransactionType.INCOME)}
+                >
+                  <Text
+                    style={[
+                      styles.typeButtonText,
+                      transactionType === TransactionType.INCOME && styles.typeButtonTextActive,
+                    ]}
+                  >
+                    ↑ Receita
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.typeButton,
+                    transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
+                  ]}
+                  onPress={() => setTransactionType(TransactionType.EXPENSE)}
+                >
+                  <Text
+                    style={[
+                      styles.typeButtonText,
+                      transactionType === TransactionType.EXPENSE && styles.typeButtonTextActive,
+                    ]}
+                  >
+                    ↓ Despesa
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Conta */}
+              <Text style={styles.label}>Conta</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountScroll}>
+                {accounts.map(account => (
+                  <TouchableOpacity
+                    key={account.id}
+                    style={[
+                      styles.accountChip,
+                      selectedAccount === account.id && styles.accountChipActive,
+                      { borderColor: account.color },
+                    ]}
+                    onPress={() => setSelectedAccount(account.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.accountChipText,
+                        selectedAccount === account.id && styles.accountChipTextActive,
+                      ]}
+                    >
+                      {account.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {/* Valor */}
+              <Text style={styles.label}>Valor (R$)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="0,00"
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={setAmount}
+              />
+
+              {/* Descrição */}
+              <Text style={styles.label}>Descrição</Text>
+              <TextInput
+                style={[styles.input, styles.inputMultiline]}
+                placeholder="Ex: Salário, Mercado, etc..."
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                numberOfLines={3}
+              />
+
+              {/* Botões */}
+              <View style={styles.modalButtons}>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.cancelButton]}
+                  onPress={() => {
+                    setModalVisible(false);
+                    resetForm();
+                  }}
+                >
+                  <Text style={styles.cancelButtonText}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.saveButton]}
+                  onPress={handleCreateTransaction}
+                >
+                  <Text style={styles.saveButtonText}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -28,39 +343,241 @@ export default function TransactionsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  centerContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#F5F5F5',
-    padding: 20,
   },
-  emoji: {
-    fontSize: 80,
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#F57C00',
-    marginBottom: 10,
-  },
-  subtitle: {
+  loadingText: {
+    marginTop: 10,
     fontSize: 16,
     color: '#666',
-    marginBottom: 40,
   },
-  button: {
+  filterContainer: {
+    flexDirection: 'row',
+    padding: 16,
+    gap: 8,
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: '#F5F5F5',
+    alignItems: 'center',
+  },
+  filterButtonActive: {
     backgroundColor: '#F57C00',
-    paddingHorizontal: 30,
-    paddingVertical: 15,
-    borderRadius: 8,
-    marginTop: 10,
   },
-  backButton: {
-    backgroundColor: '#757575',
+  filterText: {
+    fontSize: 14,
+    color: '#757575',
+    fontWeight: '600',
   },
-  buttonText: {
+  filterTextActive: {
     color: '#FFF',
+  },
+  listContent: {
+    padding: 16,
+  },
+  transactionCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  transactionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  typeIndicator: {
+    width: 4,
+    height: 40,
+    borderRadius: 2,
+    marginRight: 12,
+  },
+  transactionInfo: {
+    flex: 1,
+  },
+  transactionDescription: {
     fontSize: 16,
     fontWeight: '600',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  transactionAccount: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  transactionAmount: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyEmoji: {
+    fontSize: 80,
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#757575',
+    textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#F57C00',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+  },
+  fabText: {
+    fontSize: 32,
+    color: '#FFF',
+    fontWeight: '300',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+    maxHeight: '80%',
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 24,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#424242',
+    marginBottom: 8,
+    marginTop: 16,
+  },
+  typeContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  typeButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#E0E0E0',
+    alignItems: 'center',
+  },
+  typeButtonIncome: {
+    borderColor: '#4CAF50',
+    backgroundColor: '#4CAF50',
+  },
+  typeButtonExpense: {
+    borderColor: '#F44336',
+    backgroundColor: '#F44336',
+  },
+  typeButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#757575',
+  },
+  typeButtonTextActive: {
+    color: '#FFF',
+  },
+  accountScroll: {
+    marginBottom: 8,
+  },
+  accountChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 2,
+    marginRight: 8,
+    backgroundColor: '#F5F5F5',
+  },
+  accountChipActive: {
+    backgroundColor: '#FFF',
+  },
+  accountChipText: {
+    fontSize: 14,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  accountChipTextActive: {
+    color: '#212121',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    backgroundColor: '#FAFAFA',
+  },
+  inputMultiline: {
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 24,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#E0E0E0',
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#424242',
+  },
+  saveButton: {
+    backgroundColor: '#F57C00',
+  },
+  saveButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
   },
 });
