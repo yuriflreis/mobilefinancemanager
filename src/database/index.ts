@@ -1,5 +1,5 @@
 // src/database/index.ts
-import { Database } from '@nozbe/watermelondb';
+import { Database, Q } from '@nozbe/watermelondb';
 import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
 
 import { schemas } from './schemas';
@@ -107,9 +107,10 @@ export const DatabaseService = {
     try {
       return await database
         .get<Account>('accounts')
-        .query()
-        .where('user_id', userId)
-        .where('is_active', true)
+        .query(
+          Q.where('user_id', userId),
+          Q.where('is_active', true)
+        )
         .fetch();
     } catch (error) {
       console.error('❌ Error getting user accounts:', error);
