@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import TransactionModal from '../components/TransactionModal';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { User } from '../database/models/User';
@@ -23,6 +24,8 @@ export default function TransactionsScreen({ navigation }: any) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   // Form states
@@ -114,6 +117,20 @@ export default function TransactionsScreen({ navigation }: any) {
     }
   };
 
+  const handleOpenEditModal = (transaction: Transaction) => {
+    setSelectedTransaction(transaction);
+    setEditModalVisible(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalVisible(false);
+    setSelectedTransaction(null);
+  };
+
+  const handleSaveEdit = () => {
+    loadData();
+  };
+
   const resetForm = () => {
     setAmount('');
     setDescription('');
@@ -133,7 +150,11 @@ export default function TransactionsScreen({ navigation }: any) {
     const isIncome = item.type === TransactionType.INCOME;
 
     return (
-      <View style={styles.transactionCard}>
+      <TouchableOpacity
+        style={styles.transactionCard}
+        onPress={() => handleOpenEditModal(item)}
+        activeOpacity={0.7}
+      >
         <View style={styles.transactionHeader}>
           <View style={[styles.typeIndicator, { backgroundColor: isIncome ? '#4CAF50' : '#F44336' }]} />
           <View style={styles.transactionInfo}>
@@ -142,11 +163,14 @@ export default function TransactionsScreen({ navigation }: any) {
               {account?.name || 'Conta desconhecida'} • {item.formattedDate}
             </Text>
           </View>
-          <Text style={[styles.transactionAmount, { color: isIncome ? '#4CAF50' : '#F44336' }]}>
-            {isIncome ? '+' : '-'} {item.formattedAmount}
-          </Text>
+          <View style={styles.transactionRight}>
+            <Text style={[styles.transactionAmount, { color: isIncome ? '#4CAF50' : '#F44336' }]}>
+              {isIncome ? '+' : '-'} {item.formattedAmount}
+            </Text>
+            <Text style={styles.editHint}>✏️</Text>
+          </View>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -196,6 +220,9 @@ export default function TransactionsScreen({ navigation }: any) {
           keyExtractor={item => item.id}
           renderItem={renderTransaction}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <Text style={styles.listHint}>💡 Toque em uma transação para editar</Text>
+          }
         />
       ) : (
         <View style={styles.emptyContainer}>
@@ -211,10 +238,7 @@ export default function TransactionsScreen({ navigation }: any) {
 
       {/* Botão adicionar */}
       {accounts.length > 0 && (
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={() => setModalVisible(true)}
-        >
+        <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
           <Text style={styles.fabText}>+</Text>
         </TouchableOpacity>
       )}
@@ -336,6 +360,15 @@ export default function TransactionsScreen({ navigation }: any) {
           </View>
         </View>
       </Modal>
+
+      {/* Modal de edição */}
+      <TransactionModal
+        visible={editModalVisible}
+        transaction={selectedTransaction}
+        accounts={accounts}
+        onClose={handleCloseEditModal}
+        onSave={handleSaveEdit}
+      />
     </View>
   );
 }
@@ -386,6 +419,13 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
   },
+  listHint: {
+    fontSize: 13,
+    color: '#757575',
+    textAlign: 'center',
+    marginBottom: 16,
+    fontStyle: 'italic',
+  },
   transactionCard: {
     backgroundColor: '#FFF',
     borderRadius: 12,
@@ -420,9 +460,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#757575',
   },
+  transactionRight: {
+    alignItems: 'flex-end',
+  },
   transactionAmount: {
     fontSize: 18,
     fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  editHint: {
+    fontSize: 16,
+    opacity: 0.4,
   },
   emptyContainer: {
     flex: 1,

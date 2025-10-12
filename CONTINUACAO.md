@@ -1,43 +1,105 @@
 # 🚀 GUIA DE CONTINUAÇÃO - MOBILE FINANCE MANAGER
 
 **Data:** 12/10/2025  
-**Status:** ✅ Projeto Base Funcionando  
+**Status:** ✅ App Funcional com CRUD Completo  
 **Versão React Native:** 0.81.4  
-**Última Atualização:** App básico rodando sem erros
+**Última Atualização:** Sistema de gerenciamento completo funcionando
 
 ---
 
 ## 📌 STATUS ATUAL DO PROJETO
 
 ### ✅ O QUE ESTÁ FUNCIONANDO
+
+#### Infraestrutura
 - ✅ React Native 0.81.4 instalado e compilando
 - ✅ Build Android gerando APK sem erros
 - ✅ App abrindo no emulador
 - ✅ Metro Bundler funcionando
 - ✅ TypeScript configurado
-- ✅ Babel com suporte a decorators (para WatermelonDB)
+- ✅ Babel com suporte a decorators
 
-### ⚠️ O QUE AINDA NÃO FOI IMPLEMENTADO
-- ❌ Navegação (React Navigation)
-- ❌ Telas do app (Home, Accounts, Transactions, Settings)
-- ❌ Integração com WatermelonDB
-- ❌ Models de database funcionando
-- ❌ CRUD de transações
-- ❌ Interface completa
+#### Navegação
+- ✅ React Navigation implementada (Stack Navigator)
+- ✅ 3 telas principais: Home, Contas, Transações
+- ✅ Navegação entre telas funcionando perfeitamente
+
+#### Database (WatermelonDB)
+- ✅ Database configurado e funcionando
+- ✅ Schema completo (users, accounts, categories, transactions)
+- ✅ Models implementados:
+  - User (usuário)
+  - Account (contas)
+  - Category (categorias - preparado)
+  - Transaction (transações)
+- ✅ DatabaseService com métodos helper
+
+#### Funcionalidades Implementadas
+
+**🏠 Home Screen**
+- ✅ Exibe saldo total de todas as contas
+- ✅ Mostra quantidade de contas cadastradas
+- ✅ Cards de navegação para outras telas
+- ✅ Atualização automática ao retornar
+
+**💼 Contas (Accounts)**
+- ✅ Listar todas as contas do usuário
+- ✅ Criar contas padrão (Dinheiro, Conta Corrente, Poupança)
+- ✅ Criar novas contas personalizadas
+- ✅ Editar contas existentes:
+  - Nome
+  - Tipo (Cash, Checking, Savings, Investment, Other)
+  - Banco (opcional)
+  - Saldo inicial (ajusta saldo atual automaticamente)
+  - Cor personalizada (8 opções)
+- ✅ Desativar contas
+- ✅ Preview visual da conta
+- ✅ Exibir saldo atual e variação
+- ✅ Indicador visual para edição
+
+**💰 Transações (Transactions)**
+- ✅ Listar todas as transações
+- ✅ Filtros por tipo (Todas/Receitas/Despesas)
+- ✅ Criar nova transação:
+  - Tipo (Receita/Despesa)
+  - Conta
+  - Valor
+  - Descrição
+  - Data automática
+- ✅ Editar transação:
+  - Mudar tipo
+  - Mudar conta
+  - Editar valor
+  - Editar descrição
+- ✅ Excluir transação
+- ✅ Atualização automática de saldos
+- ✅ Cores diferentes para receitas (verde) e despesas (vermelho)
+- ✅ Botão flutuante (+) para adicionar
+- ✅ Indicador visual para edição
+
+#### Componentes Criados
+- ✅ `AccountModal` - Modal para criar/editar contas
+- ✅ `TransactionModal` - Modal para editar/excluir transações
 
 ---
 
-## 📦 DEPENDÊNCIAS ATUAIS
+## 📦 DEPENDÊNCIAS INSTALADAS
 
-### Dependencies Instaladas
+### Dependencies
 ```json
 {
-  "react": "18.2.0",
-  "react-native": "0.81.4"
+  "@nozbe/watermelondb": "^0.28.0",
+  "@react-navigation/native": "^7.1.17",
+  "@react-navigation/stack": "^7.4.8",
+  "react": "19.1.0",
+  "react-native": "0.81.4",
+  "react-native-gesture-handler": "^2.x",
+  "react-native-safe-area-context": "^5.6.1",
+  "react-native-screens": "^4.16.0"
 }
 ```
 
-### DevDependencies Instaladas
+### DevDependencies
 ```json
 {
   "@babel/core": "^7.25.2",
@@ -50,329 +112,139 @@
 
 ---
 
-## 🎯 PRÓXIMOS PASSOS - ROTEIRO COMPLETO
+## 📁 ESTRUTURA DO PROJETO
 
-### FASE 1: PREPARAR AMBIENTE (PONTO ATUAL)
-
-#### 1.1 Atualizar PROJECT_STATUS.md
-```bash
-# Você está aqui! ✅
-# Documente o status atual antes de prosseguir
-```
-
-#### 1.2 Fazer backup do estado atual
-```bash
-cd D:\GIT\mobile-finance-manager\MobileFinanceManager
-git add .
-git commit -m "✅ CHECKPOINT: App base funcionando - RN 0.81.4"
-git push
-```
-
----
-
-### FASE 2: INSTALAR DEPENDÊNCIAS DE NAVEGAÇÃO
-
-⚠️ **ATENÇÃO:** Esta é a próxima etapa crítica!
-
-#### 2.1 Downgrade do React Native (RECOMENDADO)
-**Motivo:** RN 0.81.4 tem incompatibilidades com bibliotecas de navegação.
-
-**Opção A - Downgrade para 0.73.6 (LTS Estável):**
-```bash
-# FAZER BACKUP ANTES!
-git stash save "Before downgrade to 0.73.6"
-
-# Editar package.json manualmente:
-# "react-native": "0.73.6"
-# "@react-native/babel-preset": "0.73.21"
-
-# Reinstalar
-rm -rf node_modules package-lock.json
-npm install
-cd android && ./gradlew clean && cd ..
-npm run android
-```
-
-**Opção B - Manter 0.81.4 e instalar versões compatíveis:**
-```bash
-# Testar com versões específicas compatíveis
-npm install @react-navigation/native@^6.1.9
-npm install @react-navigation/bottom-tabs@^6.5.11
-npm install @react-navigation/stack@^6.3.20
-npm install react-native-screens@^3.29.0
-npm install react-native-safe-area-context@^4.8.2
-npm install react-native-gesture-handler@^2.14.0
-
-# SEM react-native-reanimated (causa problemas no 0.81.4)
-```
-
-#### 2.2 Configurar Navegação
-Após instalar dependências, criar:
-
-**Arquivo: `src/navigation/AppNavigator.tsx`**
-```typescript
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text } from 'react-native';
-
-const Tab = createBottomTabNavigator();
-
-export default function AppNavigator() {
-  return (
-    <NavigationContainer>
-      <Tab.Navigator>
-        <Tab.Screen 
-          name="Home" 
-          component={() => <Text>Home</Text>}
-          options={{
-            tabBarIcon: () => <Text>🏠</Text>
-          }}
-        />
-        <Tab.Screen 
-          name="Accounts" 
-          component={() => <Text>Contas</Text>}
-          options={{
-            tabBarIcon: () => <Text>💼</Text>
-          }}
-        />
-      </Tab.Navigator>
-    </NavigationContainer>
-  );
-}
-```
-
-**Atualizar `App.tsx`:**
-```typescript
-import 'react-native-gesture-handler';
-import React from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import AppNavigator from './src/navigation/AppNavigator';
-
-export default function App() {
-  return (
-    <SafeAreaProvider>
-      <AppNavigator />
-    </SafeAreaProvider>
-  );
-}
-```
-
-**Atualizar `index.js`:**
-```javascript
-import 'react-native-gesture-handler'; // DEVE SER A PRIMEIRA LINHA
-import { AppRegistry } from 'react-native';
-import App from './App';
-import { name as appName } from './app.json';
-
-AppRegistry.registerComponent(appName, () => App);
-```
-
----
-
-### FASE 3: CONFIGURAR WATERMELONDB
-
-#### 3.1 Instalar WatermelonDB
-```bash
-npm install @nozbe/watermelondb@^0.27.1
-```
-
-#### 3.2 Configurar Babel
-**Atualizar `babel.config.js`:**
-```javascript
-module.exports = {
-  presets: ['module:@react-native/babel-preset'],
-  plugins: [
-    ['@babel/plugin-proposal-decorators', { legacy: true }],
-    ['@babel/plugin-proposal-class-properties', { loose: true }],
-  ],
-};
-```
-
-#### 3.3 Criar estrutura de database
-
-**Arquivo: `src/database/schemas/index.ts`**
-```typescript
-import { appSchema, tableSchema } from '@nozbe/watermelondb';
-
-export const schemas = appSchema({
-  version: 1,
-  tables: [
-    tableSchema({
-      name: 'users',
-      columns: [
-        { name: 'email', type: 'string' },
-        { name: 'name', type: 'string' },
-        { name: 'currency', type: 'string' },
-        { name: 'theme', type: 'number' },
-        { name: 'sync_status', type: 'number' },
-        { name: 'created_at', type: 'number' },
-        { name: 'updated_at', type: 'number' },
-      ],
-    }),
-    tableSchema({
-      name: 'accounts',
-      columns: [
-        { name: 'user_id', type: 'string', isIndexed: true },
-        { name: 'name', type: 'string' },
-        { name: 'type', type: 'number' },
-        { name: 'bank_name', type: 'string', isOptional: true },
-        { name: 'initial_balance', type: 'number' },
-        { name: 'current_balance', type: 'number' },
-        { name: 'color', type: 'string' },
-        { name: 'icon', type: 'string' },
-        { name: 'is_active', type: 'boolean' },
-        { name: 'include_in_total', type: 'boolean' },
-        { name: 'sync_status', type: 'number' },
-        { name: 'created_at', type: 'number' },
-        { name: 'updated_at', type: 'number' },
-      ],
-    }),
-  ],
-});
-```
-
-**Arquivo: `src/database/models/User.ts`**
-```typescript
-import { Model } from '@nozbe/watermelondb';
-import { field, date } from '@nozbe/watermelondb/decorators';
-
-export class User extends Model {
-  static table = 'users';
-
-  @field('email') email!: string;
-  @field('name') name!: string;
-  @field('currency') currency!: string;
-  @field('theme') theme!: number;
-  @field('sync_status') syncStatus!: number;
-  @date('created_at') createdAt!: Date;
-  @date('updated_at') updatedAt!: Date;
-}
-```
-
-**Arquivo: `src/database/index.ts`**
-```typescript
-import { Database } from '@nozbe/watermelondb';
-import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
-import { schemas } from './schemas';
-import { User } from './models/User';
-
-const adapter = new SQLiteAdapter({
-  schema: schemas,
-  jsi: true,
-});
-
-export const database = new Database({
-  adapter,
-  modelClasses: [User],
-});
-```
-
----
-
-### FASE 4: CRIAR TELAS BÁSICAS
-
-#### 4.1 Estrutura de pastas
 ```
 src/
-├── components/         # Componentes reutilizáveis
-├── constants/         
-│   └── enums.ts       # Enums e constantes
+├── components/
+│   ├── AccountModal.tsx          # Modal de criar/editar conta
+│   └── TransactionModal.tsx      # Modal de editar/excluir transação
+├── constants/
+│   └── enums.ts                  # Enums e constantes do app
 ├── database/
-│   ├── models/        # Models do WatermelonDB
-│   ├── schemas/       # Schemas do database
-│   └── index.ts       # DatabaseService
+│   ├── models/
+│   │   ├── Account.ts            # Model de Conta
+│   │   ├── Category.ts           # Model de Categoria
+│   │   ├── Transaction.ts        # Model de Transação
+│   │   └── User.ts               # Model de Usuário
+│   ├── schemas/
+│   │   └── index.ts              # Schema do database
+│   └── index.ts                  # DatabaseService
 ├── navigation/
-│   └── AppNavigator.tsx
-├── screens/
-│   ├── HomeScreen.tsx
-│   ├── AccountsScreen.tsx
-│   ├── TransactionsScreen.tsx
-│   └── SettingsScreen.tsx
-├── services/          # Lógica de negócio
-├── hooks/             # Custom hooks
-├── utils/             # Funções utilitárias
-└── types/             # Tipos TypeScript
-```
-
-#### 4.2 Criar tela Home básica
-**Arquivo: `src/screens/HomeScreen.tsx`**
-```typescript
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-
-export default function HomeScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>🏠 Home</Text>
-      <Text style={styles.subtitle}>Mobile Finance Manager</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2E7D32',
-    marginBottom: 10,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#666',
-  },
-});
+│   └── AppNavigator.tsx          # Configuração de navegação
+└── screens/
+    ├── HomeScreen.tsx            # Tela principal com resumo
+    ├── AccountsScreen.tsx        # Gerenciamento de contas
+    └── TransactionsScreen.tsx    # Gerenciamento de transações
 ```
 
 ---
 
-## ⚠️ PROBLEMAS CONHECIDOS E SOLUÇÕES
+## 🎯 PRÓXIMAS IMPLEMENTAÇÕES SUGERIDAS
 
-### Problema 1: Erro ao instalar navegação
-**Sintoma:** `Cannot read property 'default' of undefined`
+### FASE 1: Categorias de Gastos (Prioridade Alta)
+Implementar sistema de categorias para organizar receitas e despesas.
 
-**Solução:**
-```bash
-# Limpar completamente
-rm -rf node_modules package-lock.json
-npm cache clean --force
-npm install
-cd android && ./gradlew clean && cd ..
-npm start -- --reset-cache
-```
+**Funcionalidades:**
+- Criar categorias padrão (Alimentação, Transporte, Saúde, etc.)
+- Criar categorias personalizadas
+- Associar transações a categorias
+- Filtrar transações por categoria
+- Ícones para cada categoria
 
-### Problema 2: Tela preta ao abrir app
-**Causas possíveis:**
-1. Metro Bundler não está rodando
-2. Erro no código JavaScript
-3. Versões incompatíveis
+**Impacto:** Permite análises mais detalhadas dos gastos
 
-**Solução:**
-```bash
-# Ver logs
-npx react-native log-android
+---
 
-# Recarregar app
-adb shell input keyevent 82  # Abre menu
-# Selecionar "Reload"
-```
+### FASE 2: Relatórios e Gráficos (Prioridade Alta)
+Adicionar visualizações dos dados financeiros.
 
-### Problema 3: Gradle build failed
-**Solução:**
-```bash
-cd android
-./gradlew clean
-./gradlew --stop
-cd ..
-rm -rf android/app/build
-npm run android
-```
+**Funcionalidades:**
+- Gráfico de pizza: gastos por categoria
+- Gráfico de barras: evolução mensal
+- Resumo do mês (receitas x despesas)
+- Comparativo entre meses
+- Top 5 maiores despesas
+
+**Bibliotecas sugeridas:**
+- `react-native-chart-kit`
+- `react-native-svg`
+
+---
+
+### FASE 3: Filtros Avançados (Prioridade Média)
+Melhorar a busca e filtragem de transações.
+
+**Funcionalidades:**
+- Filtro por período (hoje, semana, mês, ano, customizado)
+- Filtro por conta específica
+- Filtro por categoria
+- Filtro por valor (mínimo/máximo)
+- Busca por descrição
+- Ordenação customizada
+
+---
+
+### FASE 4: Transferências entre Contas (Prioridade Média)
+Permitir movimentação entre contas do usuário.
+
+**Funcionalidades:**
+- Criar transação de transferência
+- Selecionar conta origem e destino
+- Valor transferido
+- Atualizar saldos de ambas as contas
+- Histórico de transferências
+
+---
+
+### FASE 5: Metas Financeiras (Prioridade Média)
+Sistema de objetivos e metas de economia.
+
+**Funcionalidades:**
+- Criar meta (ex: Guardar R$ 5.000 em 6 meses)
+- Acompanhar progresso
+- Visualizar quanto falta
+- Notificações de progresso
+- Metas por categoria
+
+---
+
+### FASE 6: Exportação de Dados (Prioridade Baixa)
+Permitir exportar dados para análise externa.
+
+**Funcionalidades:**
+- Exportar para CSV
+- Exportar para PDF (relatório)
+- Compartilhar via email/WhatsApp
+- Backup completo do database
+
+**Bibliotecas sugeridas:**
+- `react-native-fs` (manipulação de arquivos)
+- `react-native-share` (compartilhamento)
+
+---
+
+### FASE 7: Configurações e Personalização (Prioridade Baixa)
+Melhorar a experiência do usuário.
+
+**Funcionalidades:**
+- Tela de configurações
+- Escolher moeda padrão
+- Tema escuro/claro
+- Backup e restauração
+- Sobre o app
+- Tutorial inicial
+
+---
+
+### FASE 8: Recorrências (Prioridade Baixa)
+Transações que se repetem automaticamente.
+
+**Funcionalidades:**
+- Criar transação recorrente (mensal, semanal, etc.)
+- Gerar automaticamente
+- Editar/cancelar recorrência
+- Notificações de vencimento
 
 ---
 
@@ -396,35 +268,75 @@ npx react-native log-android
 adb shell input keyevent 82
 ```
 
-### Limpeza
+### Limpeza Completa
 ```bash
-# Limpeza completa
+# Limpar dados do app no emulador
+adb shell pm clear com.mobilefinancemanager
+
+# Limpeza total
 rm -rf node_modules package-lock.json
 npm cache clean --force
 npm install
 cd android && ./gradlew clean && cd ..
-rm -rf android/app/build
 ```
 
 ### Git
 ```bash
-# Salvar ponto de restauração
-git stash save "Descrição do estado atual"
+# Status
+git status
 
-# Ver stashes salvos
-git stash list
-
-# Recuperar último stash
-git stash pop
-
-# Commit de checkpoint
+# Adicionar arquivos
 git add .
-git commit -m "CHECKPOINT: Descrição"
+
+# Commit
+git commit -m "Mensagem"
+
+# Push
+git push origin main
+
+# Checkpoint
+git stash save "Descrição do estado atual"
 ```
 
 ---
 
-## 📚 REFERÊNCIAS IMPORTANTES
+## ⚠️ PROBLEMAS CONHECIDOS E SOLUÇÕES
+
+### Problema 1: Erro de schema do database
+**Sintoma:** `table has no column named X`
+
+**Solução:**
+```bash
+# Limpar dados do app completamente
+adb shell pm clear com.mobilefinancemanager
+# ou
+adb uninstall com.mobilefinancemanager
+npm run android
+```
+
+### Problema 2: Metro Bundler não inicia
+**Solução:**
+```bash
+# Matar processos Node
+npx react-native start --reset-cache
+
+# No Windows, se necessário:
+taskkill /F /IM node.exe
+```
+
+### Problema 3: Build Android falha
+**Solução:**
+```bash
+cd android
+./gradlew clean
+./gradlew --stop
+cd ..
+npm run android
+```
+
+---
+
+## 📚 REFERÊNCIAS
 
 ### Documentação Oficial
 - React Native: https://reactnative.dev/
@@ -434,40 +346,102 @@ git commit -m "CHECKPOINT: Descrição"
 
 ### Troubleshooting
 - React Native Doctor: `npx react-native doctor`
-- Metro Bundler: https://facebook.github.io/metro/
 
 ---
 
-## 🎯 CHECKLIST DE PRÓXIMA SESSÃO
+## 🎯 CHECKLIST DE DESENVOLVIMENTO
 
-Antes de continuar, certifique-se de:
+### Antes de cada sessão
+- [ ] App está funcionando
+- [ ] Fez pull das últimas mudanças
+- [ ] Leu o status atual
+- [ ] Definiu objetivo da sessão
 
-- [ ] App base está funcionando (tela aparece)
-- [ ] Metro Bundler inicia sem erros
-- [ ] Build Android compila com sucesso
-- [ ] Fez backup/commit do estado atual
-- [ ] Leu este documento completo
-- [ ] Decidiu qual caminho seguir (Downgrade RN ou manter 0.81.4)
+### Durante o desenvolvimento
+- [ ] Testar cada mudança antes de prosseguir
+- [ ] Fazer commits frequentes
+- [ ] Documentar código complexo
+- [ ] Não instalar muitas dependências de uma vez
 
----
-
-## 💡 RECOMENDAÇÃO FINAL
-
-**CAMINHO MAIS SEGURO:**
-1. ✅ Fazer commit do estado atual
-2. ✅ Fazer downgrade para React Native 0.73.6
-3. ✅ Instalar navegação com versões compatíveis
-4. ✅ Implementar telas uma por vez
-5. ✅ Testar cada etapa antes de prosseguir
-
-**NÃO FAZER:**
-- ❌ Instalar várias dependências de uma vez
-- ❌ Pular etapas de teste
-- ❌ Usar versões experimentais em produção
-- ❌ Ignorar avisos do build
+### Após implementação
+- [ ] Testar todos os fluxos principais
+- [ ] Verificar logs de erro
+- [ ] Fazer commit
+- [ ] Atualizar este documento
+- [ ] Push para repositório
 
 ---
 
-**Boa sorte com o projeto! 🚀**
+## 💡 BOAS PRÁTICAS IMPLEMENTADAS
 
-**Próxima sessão:** Comece pela FASE 2 (Instalação de Navegação)
+### Database
+- ✅ Soft delete (não remove registros fisicamente)
+- ✅ Timestamps automáticos (created_at, updated_at)
+- ✅ Sync status para futura sincronização
+- ✅ Indexes em chaves estrangeiras
+- ✅ Relacionamentos bem definidos
+
+### UI/UX
+- ✅ Loading states em todas as operações
+- ✅ Feedback visual (alertas de sucesso/erro)
+- ✅ Confirmações para ações destrutivas
+- ✅ Estados vazios com mensagens claras
+- ✅ Indicadores visuais de ações disponíveis
+- ✅ Cores consistentes por tipo de ação
+
+### Código
+- ✅ TypeScript para type safety
+- ✅ Componentização adequada
+- ✅ Separação de responsabilidades
+- ✅ Tratamento de erros
+- ✅ Logs para debugging
+
+---
+
+## 📊 MÉTRICAS DO PROJETO
+
+**Status Atual:**
+- ✅ 3 telas implementadas
+- ✅ 2 componentes modais reutilizáveis
+- ✅ 4 models de database
+- ✅ CRUD completo de contas
+- ✅ CRUD completo de transações
+- ✅ Sistema de navegação funcional
+- ✅ ~2.000 linhas de código
+
+**Funcionalidades Core:** 100% completas
+**Funcionalidades Extras:** 0% (próximas fases)
+
+---
+
+## 🚀 RESUMO DO QUE O APP FAZ AGORA
+
+**Um app completo de controle financeiro pessoal que permite:**
+
+1. **Gerenciar Contas**
+   - Criar múltiplas contas (dinheiro, banco, poupança, etc.)
+   - Personalizar com cores e tipos
+   - Definir saldo inicial
+   - Ver saldo atual e variação
+
+2. **Registrar Transações**
+   - Adicionar receitas e despesas
+   - Associar a contas específicas
+   - Editar ou excluir lançamentos
+   - Filtrar por tipo
+
+3. **Visualizar Resumo**
+   - Ver saldo total consolidado
+   - Acompanhar quantidade de contas
+   - Navegação rápida
+
+4. **Integridade de Dados**
+   - Saldos sempre corretos
+   - Atualizações automáticas
+   - Histórico completo preservado
+
+---
+
+**Próxima sessão:** Escolher uma das fases sugeridas acima para implementar
+
+**Sugestão:** Começar pela **Fase 1 (Categorias)** para permitir análises mais ricas dos dados! 📊
