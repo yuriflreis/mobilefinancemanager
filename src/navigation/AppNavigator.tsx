@@ -1,0 +1,44 @@
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+
+import HomeScreen from '../screens/HomeScreen';
+import AccountsScreen from '../screens/AccountsScreen';
+import TransactionsScreen from '../screens/TransactionsScreen';
+
+const Stack = createStackNavigator();
+
+export default function AppNavigator() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator
+        initialRouteName="Home"
+        screenOptions={{
+          headerStyle: {
+            backgroundColor: '#2E7D32',
+          },
+          headerTintColor: '#fff',
+          headerTitleStyle: {
+            fontWeight: 'bold',
+          },
+        }}
+      >
+        <Stack.Screen 
+          name="Home" 
+          component={HomeScreen}
+          options={{ title: '🏠 Home' }}
+        />
+        <Stack.Screen 
+          name="Accounts" 
+          component={AccountsScreen}
+          options={{ title: '💼 Minhas Contas' }}
+        />
+        <Stack.Screen 
+          name="Transactions" 
+          component={TransactionsScreen}
+          options={{ title: '💰 Transações' }}
+        />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
