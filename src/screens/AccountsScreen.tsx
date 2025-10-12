@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import AccountModal from '../components/AccountModal';
 import type { Account } from '../database/models/Account';
 import type { User } from '../database/models/User';
 
@@ -16,19 +17,25 @@ export default function AccountsScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [user, setUser] = useState<User | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     loadData();
-  }, []);
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
 
   const loadData = async () => {
     try {
       setLoading(true);
 
-      // Verificar se existe usuário
       let currentUser = await DatabaseService.getCurrentUser();
 
-      // Se não existir, criar um usuário padrão
       if (!currentUser) {
         currentUser = await DatabaseService.createUser({
           email: 'usuario@exemplo.com',
@@ -40,7 +47,6 @@ export default function AccountsScreen({ navigation }: any) {
 
       setUser(currentUser);
 
-      // Carregar contas do usuário
       const userAccounts = await DatabaseService.getUserAccounts(currentUser.id);
       setAccounts(userAccounts);
 
@@ -59,7 +65,7 @@ export default function AccountsScreen({ navigation }: any) {
     try {
       setLoading(true);
       await DatabaseService.createDefaultAccounts(user.id);
-      await loadData(); // Recarregar lista
+      await loadData();
       Alert.alert('✅ Sucesso', 'Contas padrão criadas!');
     } catch (error) {
       console.error('❌ Erro ao criar contas:', error);
@@ -69,8 +75,39 @@ export default function AccountsScreen({ navigation }: any) {
     }
   };
 
+  const handleOpenModal = (account?: Account) => {
+    setSelectedAccount(account || null);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedAccount(null);
+  };
+
+  const handleSaveAccount = () => {
+    loadData();
+  };
+
+  const getTotalBalance = () => {
+    return accounts
+      .filter(acc => acc.includeInTotal)
+      .reduce((sum, acc) => sum + acc.currentBalance, 0);
+  };
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(value);
+  };
+
   const renderAccount = ({ item }: { item: Account }) => (
-    <View style={styles.accountCard}>
+    <TouchableOpacity
+      style={styles.accountCard}
+      onPress={() => handleOpenModal(item)}
+      activeOpacity={0.7}
+    >
       <View style={styles.accountHeader}>
         <View style={[styles.iconCircle, { backgroundColor: item.color }]}>
           <Text style={styles.iconEmoji}>
@@ -84,6 +121,7 @@ export default function AccountsScreen({ navigation }: any) {
             <Text style={styles.accountBank}>{item.bankName}</Text>
           )}
         </View>
+        <Text style={styles.editHint}>✏️</Text>
       </View>
       <View style={styles.accountBalance}>
         <Text style={styles.balanceLabel}>Saldo Atual</Text>
@@ -95,11 +133,11 @@ export default function AccountsScreen({ navigation }: any) {
               { color: item.balanceVariation > 0 ? '#4CAF50' : '#F44336' },
             ]}
           >
-            {item.balanceVariationFormatted}
+            {item.balanceVariationFormatted} do inicial
           </Text>
         )}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   if (loading) {
@@ -113,11 +151,14 @@ export default function AccountsScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
-      {/* Header com info do usuário */}
-      {user && (
-        <View style={styles.userHeader}>
-          <Text style={styles.userName}>👤 {user.name}</Text>
-          <Text style={styles.userEmail}>{user.email}</Text>
+      {/* Header com total */}
+      {user && accounts.length > 0 && (
+        <View style={styles.totalHeader}>
+          <Text style={styles.totalLabel}>Saldo Total</Text>
+          <Text style={styles.totalValue}>{formatCurrency(getTotalBalance())}</Text>
+          <Text style={styles.totalSubtext}>
+            {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'}
+          </Text>
         </View>
       )}
 
@@ -128,13 +169,18 @@ export default function AccountsScreen({ navigation }: any) {
           keyExtractor={item => item.id}
           renderItem={renderAccount}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <Text style={styles.listHint}>
+              💡 Toque em uma conta para editar
+            </Text>
+          }
         />
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>💼</Text>
           <Text style={styles.emptyText}>Nenhuma conta cadastrada</Text>
           <Text style={styles.emptySubtext}>
-            Crie suas contas padrão para começar
+            Crie suas contas para começar a gerenciar suas finanças
           </Text>
         </View>
       )}
@@ -143,7 +189,7 @@ export default function AccountsScreen({ navigation }: any) {
       <View style={styles.buttonContainer}>
         {accounts.length === 0 && (
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={styles.secondaryButton}
             onPress={handleCreateDefaultAccounts}
           >
             <Text style={styles.buttonText}>✨ Criar Contas Padrão</Text>
@@ -151,12 +197,20 @@ export default function AccountsScreen({ navigation }: any) {
         )}
 
         <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => navigation.navigate('Transactions')}
+          style={styles.primaryButton}
+          onPress={() => handleOpenModal()}
         >
-          <Text style={styles.buttonText}>💰 Ver Transações →</Text>
+          <Text style={styles.buttonText}>➕ Nova Conta</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Modal de edição */}
+      <AccountModal
+        visible={modalVisible}
+        account={selectedAccount}
+        onClose={handleCloseModal}
+        onSave={handleSaveAccount}
+      />
     </View>
   );
 }
@@ -177,23 +231,35 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  userHeader: {
+  totalHeader: {
     backgroundColor: '#1976D2',
-    padding: 16,
-    paddingTop: 20,
+    padding: 20,
+    alignItems: 'center',
   },
-  userName: {
-    fontSize: 18,
+  totalLabel: {
+    fontSize: 14,
+    color: '#E3F2FD',
+    marginBottom: 8,
+  },
+  totalValue: {
+    fontSize: 32,
     fontWeight: 'bold',
     color: '#FFF',
     marginBottom: 4,
   },
-  userEmail: {
+  totalSubtext: {
     fontSize: 14,
-    color: '#E3F2FD',
+    color: '#BBDEFB',
   },
   listContent: {
     padding: 16,
+  },
+  listHint: {
+    fontSize: 13,
+    color: '#757575',
+    textAlign: 'center',
+    marginBottom: 16,
+    fontStyle: 'italic',
   },
   accountCard: {
     backgroundColor: '#FFF',
@@ -239,6 +305,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9E9E9E',
     marginTop: 2,
+  },
+  editHint: {
+    fontSize: 20,
+    opacity: 0.4,
   },
   accountBalance: {
     borderTopWidth: 1,
@@ -286,13 +356,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
+    gap: 10,
   },
   primaryButton: {
     backgroundColor: '#1976D2',
     paddingVertical: 16,
     borderRadius: 8,
     alignItems: 'center',
-    marginBottom: 10,
   },
   secondaryButton: {
     backgroundColor: '#757575',
