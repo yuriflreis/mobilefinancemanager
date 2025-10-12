@@ -5,6 +5,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import HomeScreen from '../screens/HomeScreen';
 import AccountsScreen from '../screens/AccountsScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
+import CategoriesScreen from '../screens/CategoriesScreen';
 
 const Stack = createStackNavigator();
 
@@ -37,6 +38,16 @@ export default function AppNavigator() {
           name="Transactions" 
           component={TransactionsScreen}
           options={{ title: '💰 Transações' }}
+        />
+        <Stack.Screen 
+          name="Categories" 
+          component={CategoriesScreen}
+          options={{ 
+            title: '📂 Categorias',
+            headerStyle: {
+              backgroundColor: '#9C27B0',
+            },
+          }}
         />
       </Stack.Navigator>
     </NavigationContainer>

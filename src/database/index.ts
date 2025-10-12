@@ -7,7 +7,7 @@ import { User } from './models/User';
 import { Account } from './models/Account';
 import { Category } from './models/Category';
 import { Transaction } from './models/Transaction';
-import { AccountType, TransactionType } from '../constants/enums';
+import { AccountType, TransactionType, CategoryType } from '../constants/enums';
 
 // Create SQLite adapter
 const adapter = new SQLiteAdapter({
@@ -116,9 +116,163 @@ export const DatabaseService = {
     }
   },
 
+  // ============= CATEGORIAS =============
+  
+  async createDefaultCategories(userId: string): Promise<Category[]> {
+    return await database.write(async () => {
+      const categories = await Promise.all([
+        // RECEITAS
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Salário';
+          cat.type = CategoryType.INCOME;
+          cat.color = '#4CAF50';
+          cat.icon = '💰';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Freelance';
+          cat.type = CategoryType.INCOME;
+          cat.color = '#8BC34A';
+          cat.icon = '💼';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Investimentos';
+          cat.type = CategoryType.INCOME;
+          cat.color = '#009688';
+          cat.icon = '📈';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+
+        // DESPESAS
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Alimentação';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#FF9800';
+          cat.icon = '🍔';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Transporte';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#2196F3';
+          cat.icon = '🚗';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Saúde';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#F44336';
+          cat.icon = '🏥';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Educação';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#9C27B0';
+          cat.icon = '📚';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Lazer';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#E91E63';
+          cat.icon = '🎮';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Moradia';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#795548';
+          cat.icon = '🏠';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Vestuário';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#607D8B';
+          cat.icon = '👔';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+        database.get<Category>('categories').create(cat => {
+          cat.userId = userId;
+          cat.name = 'Outros';
+          cat.type = CategoryType.EXPENSE;
+          cat.color = '#9E9E9E';
+          cat.icon = '📦';
+          cat.isDefault = true;
+          cat.syncStatus = 1;
+        }),
+      ]);
+
+      return categories;
+    });
+  },
+
+  async getUserCategories(userId: string, type?: number): Promise<Category[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+      
+      if (type !== undefined) {
+        conditions.push(Q.where('type', type));
+      }
+
+      return await database
+        .get<Category>('categories')
+        .query(...conditions, Q.sortBy('name', Q.asc))
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting categories:', error);
+      return [];
+    }
+  },
+
+  async createCategory(categoryData: {
+    userId: string;
+    name: string;
+    type: number;
+    color: string;
+    icon?: string;
+  }): Promise<Category> {
+    return await database.write(async () => {
+      return await database.get<Category>('categories').create(cat => {
+        cat.userId = categoryData.userId;
+        cat.name = categoryData.name;
+        cat.type = categoryData.type;
+        cat.color = categoryData.color;
+        cat.icon = categoryData.icon || '📌';
+        cat.isDefault = false;
+        cat.syncStatus = 1;
+      });
+    });
+  },
+
+  // ============= TRANSAÇÕES =============
+
   async createTransaction(transactionData: {
     userId: string;
     accountId: string;
+    categoryId?: string;
     type: number;
     amount: number;
     description: string;
@@ -129,6 +283,7 @@ export const DatabaseService = {
       const transaction = await database.get<Transaction>('transactions').create(txn => {
         txn.userId = transactionData.userId;
         txn.accountId = transactionData.accountId;
+        txn.categoryId = transactionData.categoryId;
         txn.type = transactionData.type;
         txn.amount = transactionData.amount;
         txn.description = transactionData.description;
@@ -189,11 +344,13 @@ export const DatabaseService = {
     try {
       const usersCount = await database.get<User>('users').query().fetchCount();
       const accountsCount = await database.get<Account>('accounts').query().fetchCount();
+      const categoriesCount = await database.get<Category>('categories').query().fetchCount();
       const transactionsCount = await database.get<Transaction>('transactions').query().fetchCount();
       
       return {
         users: usersCount,
         accounts: accountsCount,
+        categories: categoriesCount,
         transactions: transactionsCount,
         status: '✅ Database OK',
       };
@@ -201,6 +358,7 @@ export const DatabaseService = {
       return {
         users: 0,
         accounts: 0,
+        categories: 0,
         transactions: 0,
         status: '❌ Database Error',
       };

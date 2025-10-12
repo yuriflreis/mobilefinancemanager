@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
@@ -13,11 +14,11 @@ export default function HomeScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [totalBalance, setTotalBalance] = useState(0);
   const [accountsCount, setAccountsCount] = useState(0);
+  const [categoriesCount, setCategoriesCount] = useState(0);
 
   useEffect(() => {
     loadSummary();
 
-    // Recarregar quando a tela ganhar foco
     const unsubscribe = navigation.addListener('focus', () => {
       loadSummary();
     });
@@ -33,17 +34,19 @@ export default function HomeScreen({ navigation }: any) {
 
       if (user) {
         const accounts = await DatabaseService.getUserAccounts(user.id);
+        const categories = await DatabaseService.getUserCategories(user.id);
         
-        // Calcular saldo total apenas das contas ativas que devem ser incluídas
         const total = accounts
           .filter(acc => acc.includeInTotal)
           .reduce((sum, acc) => sum + acc.currentBalance, 0);
 
         setTotalBalance(total);
         setAccountsCount(accounts.length);
+        setCategoriesCount(categories.length);
       } else {
         setTotalBalance(0);
         setAccountsCount(0);
+        setCategoriesCount(0);
       }
     } catch (error) {
       console.error('❌ Erro ao carregar resumo:', error);
@@ -60,7 +63,7 @@ export default function HomeScreen({ navigation }: any) {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.emoji}>🏠</Text>
@@ -94,7 +97,7 @@ export default function HomeScreen({ navigation }: any) {
           <Text style={styles.menuIcon}>💼</Text>
           <Text style={styles.menuTitle}>Minhas Contas</Text>
           <Text style={styles.menuSubtitle}>
-            Gerenciar contas bancárias
+            {accountsCount} {accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}
           </Text>
         </TouchableOpacity>
 
@@ -108,6 +111,17 @@ export default function HomeScreen({ navigation }: any) {
             Histórico de movimentações
           </Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.menuCard, styles.categoriesCard]}
+          onPress={() => navigation.navigate('Categories')}
+        >
+          <Text style={styles.menuIcon}>📂</Text>
+          <Text style={styles.menuTitle}>Categorias</Text>
+          <Text style={styles.menuSubtitle}>
+            {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Rodapé */}
@@ -116,7 +130,7 @@ export default function HomeScreen({ navigation }: any) {
           Mobile Finance Manager v1.0
         </Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -124,6 +138,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F5',
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   header: {
     backgroundColor: '#2E7D32',
@@ -181,6 +198,7 @@ const styles = StyleSheet.create({
   menuContainer: {
     paddingHorizontal: 20,
     gap: 16,
+    paddingBottom: 60,
   },
   menuCard: {
     backgroundColor: '#FFF',
@@ -200,6 +218,10 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: '#F57C00',
   },
+  categoriesCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#9C27B0',
+  },
   menuIcon: {
     fontSize: 32,
     marginBottom: 8,
@@ -215,11 +237,8 @@ const styles = StyleSheet.create({
     color: '#757575',
   },
   footer: {
-    position: 'absolute',
-    bottom: 20,
-    left: 0,
-    right: 0,
     alignItems: 'center',
+    paddingVertical: 20,
   },
   footerText: {
     fontSize: 12,
