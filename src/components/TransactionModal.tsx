@@ -12,12 +12,14 @@ import {
 import { database } from '../database';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
-import { TransactionType } from '../constants/enums';
+import type { Category } from '../database/models/Category';
+import { TransactionType, CategoryType } from '../constants/enums';
 
 interface TransactionModalProps {
   visible: boolean;
   transaction: Transaction | null;
   accounts: Account[];
+  categories: Category[];
   onClose: () => void;
   onSave: () => void;
 }
@@ -26,10 +28,12 @@ export default function TransactionModal({
   visible,
   transaction,
   accounts,
+  categories,
   onClose,
   onSave,
 }: TransactionModalProps) {
   const [selectedAccount, setSelectedAccount] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -38,6 +42,7 @@ export default function TransactionModal({
   React.useEffect(() => {
     if (transaction) {
       setSelectedAccount(transaction.accountId);
+      setSelectedCategory(transaction.categoryId || '');
       setTransactionType(transaction.type);
       setAmount(transaction.amount.toString());
       setDescription(transaction.description);
@@ -48,9 +53,14 @@ export default function TransactionModal({
 
   const resetForm = () => {
     setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
+    setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
     setAmount('');
     setDescription('');
+  };
+
+  const getFilteredCategories = () => {
+    return categories.filter(c => c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE));
   };
 
   const handleSave = async () => {
@@ -91,6 +101,7 @@ export default function TransactionModal({
           // Atualizar a transação
           await transaction.update(() => {
             transaction.accountId = selectedAccount;
+            transaction.categoryId = selectedCategory || undefined;
             transaction.type = transactionType;
             transaction.amount = amountValue;
             transaction.description = description.trim();
@@ -171,6 +182,8 @@ export default function TransactionModal({
 
   if (!transaction) return null;
 
+  const filteredCategories = getFilteredCategories();
+
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
@@ -186,7 +199,10 @@ export default function TransactionModal({
                   styles.typeButton,
                   transactionType === TransactionType.INCOME && styles.typeButtonIncome,
                 ]}
-                onPress={() => setTransactionType(TransactionType.INCOME)}
+                onPress={() => {
+                  setTransactionType(TransactionType.INCOME);
+                  setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                }}
               >
                 <Text
                   style={[
@@ -202,7 +218,10 @@ export default function TransactionModal({
                   styles.typeButton,
                   transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
                 ]}
-                onPress={() => setTransactionType(TransactionType.EXPENSE)}
+                onPress={() => {
+                  setTransactionType(TransactionType.EXPENSE);
+                  setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                }}
               >
                 <Text
                   style={[
@@ -214,6 +233,41 @@ export default function TransactionModal({
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {/* Categoria */}
+            {filteredCategories.length > 0 && (
+              <>
+                <Text style={styles.label}>Categoria (opcional)</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+                  <TouchableOpacity
+                    style={[
+                      styles.categoryChip,
+                      !selectedCategory && styles.categoryChipActive,
+                    ]}
+                    onPress={() => setSelectedCategory('')}
+                  >
+                    <Text style={[styles.categoryChipText, !selectedCategory && styles.categoryChipTextActive]}>
+                      Sem categoria
+                    </Text>
+                  </TouchableOpacity>
+                  {filteredCategories.map(cat => (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[
+                        styles.categoryChip,
+                        selectedCategory === cat.id && styles.categoryChipActive,
+                        { borderColor: cat.color },
+                      ]}
+                      onPress={() => setSelectedCategory(cat.id)}
+                    >
+                      <Text style={[styles.categoryChipText, selectedCategory === cat.id && styles.categoryChipTextActive]}>
+                        {cat.icon} {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
 
             {/* Conta */}
             <Text style={styles.label}>Conta</Text>
@@ -313,7 +367,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 24,
-    maxHeight: '85%',
+    maxHeight: '90%',
   },
   modalTitle: {
     fontSize: 24,
@@ -355,6 +409,30 @@ const styles = StyleSheet.create({
   },
   typeButtonTextActive: {
     color: '#FFF',
+  },
+  categoryScroll: {
+    marginBottom: 8,
+  },
+  categoryChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#E0E0E0',
+    marginRight: 8,
+    backgroundColor: '#F5F5F5',
+  },
+  categoryChipActive: {
+    backgroundColor: '#FFF',
+    borderColor: '#9C27B0',
+  },
+  categoryChipText: {
+    fontSize: 14,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  categoryChipTextActive: {
+    color: '#212121',
   },
   accountScroll: {
     marginBottom: 8,

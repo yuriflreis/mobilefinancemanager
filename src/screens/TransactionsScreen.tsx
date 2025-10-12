@@ -15,13 +15,15 @@ import { DatabaseService } from '../database';
 import TransactionModal from '../components/TransactionModal';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
+import type { Category } from '../database/models/Category';
 import type { User } from '../database/models/User';
-import { TransactionType } from '../constants/enums';
+import { TransactionType, CategoryType } from '../constants/enums';
 
 export default function TransactionsScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -30,6 +32,7 @@ export default function TransactionsScreen({ navigation }: any) {
 
   // Form states
   const [selectedAccount, setSelectedAccount] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [transactionType, setTransactionType] = useState<number>(TransactionType.EXPENSE);
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -58,6 +61,9 @@ export default function TransactionsScreen({ navigation }: any) {
 
       const userAccounts = await DatabaseService.getUserAccounts(currentUser.id);
       setAccounts(userAccounts);
+
+      const userCategories = await DatabaseService.getUserCategories(currentUser.id);
+      setCategories(userCategories);
 
       if (userAccounts.length > 0 && !selectedAccount) {
         setSelectedAccount(userAccounts[0].id);
@@ -99,6 +105,7 @@ export default function TransactionsScreen({ navigation }: any) {
       await DatabaseService.createTransaction({
         userId: user.id,
         accountId: selectedAccount,
+        categoryId: selectedCategory || undefined,
         type: transactionType,
         amount: amountValue,
         description: description.trim(),
@@ -134,6 +141,7 @@ export default function TransactionsScreen({ navigation }: any) {
   const resetForm = () => {
     setAmount('');
     setDescription('');
+    setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
   };
 
@@ -145,8 +153,13 @@ export default function TransactionsScreen({ navigation }: any) {
     return transactions.filter(t => t.type === TransactionType.EXPENSE);
   };
 
+  const getFilteredCategories = () => {
+    return categories.filter(c => c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE));
+  };
+
   const renderTransaction = ({ item }: { item: Transaction }) => {
     const account = accounts.find(a => a.id === item.accountId);
+    const category = categories.find(c => c.id === item.categoryId);
     const isIncome = item.type === TransactionType.INCOME;
 
     return (
@@ -159,9 +172,16 @@ export default function TransactionsScreen({ navigation }: any) {
           <View style={[styles.typeIndicator, { backgroundColor: isIncome ? '#4CAF50' : '#F44336' }]} />
           <View style={styles.transactionInfo}>
             <Text style={styles.transactionDescription}>{item.description}</Text>
-            <Text style={styles.transactionAccount}>
-              {account?.name || 'Conta desconhecida'} • {item.formattedDate}
-            </Text>
+            <View style={styles.transactionMeta}>
+              {category && (
+                <View style={[styles.categoryBadge, { backgroundColor: category.color }]}>
+                  <Text style={styles.categoryBadgeText}>{category.icon} {category.name}</Text>
+                </View>
+              )}
+              <Text style={styles.transactionAccount}>
+                {account?.name || 'Conta desconhecida'} • {item.formattedDate}
+              </Text>
+            </View>
           </View>
           <View style={styles.transactionRight}>
             <Text style={[styles.transactionAmount, { color: isIncome ? '#4CAF50' : '#F44336' }]}>
@@ -182,6 +202,8 @@ export default function TransactionsScreen({ navigation }: any) {
       </View>
     );
   }
+
+  const filteredCategories = getFilteredCategories();
 
   return (
     <View style={styles.container}>
@@ -263,7 +285,10 @@ export default function TransactionsScreen({ navigation }: any) {
                     styles.typeButton,
                     transactionType === TransactionType.INCOME && styles.typeButtonIncome,
                   ]}
-                  onPress={() => setTransactionType(TransactionType.INCOME)}
+                  onPress={() => {
+                    setTransactionType(TransactionType.INCOME);
+                    setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                  }}
                 >
                   <Text
                     style={[
@@ -279,7 +304,10 @@ export default function TransactionsScreen({ navigation }: any) {
                     styles.typeButton,
                     transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
                   ]}
-                  onPress={() => setTransactionType(TransactionType.EXPENSE)}
+                  onPress={() => {
+                    setTransactionType(TransactionType.EXPENSE);
+                    setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                  }}
                 >
                   <Text
                     style={[
@@ -291,6 +319,41 @@ export default function TransactionsScreen({ navigation }: any) {
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {/* Categoria */}
+              {filteredCategories.length > 0 && (
+                <>
+                  <Text style={styles.label}>Categoria (opcional)</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+                    <TouchableOpacity
+                      style={[
+                        styles.categoryChip,
+                        !selectedCategory && styles.categoryChipActive,
+                      ]}
+                      onPress={() => setSelectedCategory('')}
+                    >
+                      <Text style={[styles.categoryChipText, !selectedCategory && styles.categoryChipTextActive]}>
+                        Sem categoria
+                      </Text>
+                    </TouchableOpacity>
+                    {filteredCategories.map(cat => (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[
+                          styles.categoryChip,
+                          selectedCategory === cat.id && styles.categoryChipActive,
+                          { borderColor: cat.color },
+                        ]}
+                        onPress={() => setSelectedCategory(cat.id)}
+                      >
+                        <Text style={[styles.categoryChipText, selectedCategory === cat.id && styles.categoryChipTextActive]}>
+                          {cat.icon} {cat.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </>
+              )}
 
               {/* Conta */}
               <Text style={styles.label}>Conta</Text>
@@ -366,6 +429,7 @@ export default function TransactionsScreen({ navigation }: any) {
         visible={editModalVisible}
         transaction={selectedTransaction}
         accounts={accounts}
+        categories={categories}
         onClose={handleCloseEditModal}
         onSave={handleSaveEdit}
       />
@@ -454,7 +518,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#212121',
+    marginBottom: 6,
+  },
+  transactionMeta: {
+    gap: 4,
+  },
+  categoryBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
     marginBottom: 4,
+  },
+  categoryBadgeText: {
+    fontSize: 12,
+    color: '#FFF',
+    fontWeight: '600',
   },
   transactionAccount: {
     fontSize: 13,
@@ -524,7 +603,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 24,
-    maxHeight: '80%',
+    maxHeight: '85%',
   },
   modalTitle: {
     fontSize: 24,
@@ -566,6 +645,30 @@ const styles = StyleSheet.create({
   },
   typeButtonTextActive: {
     color: '#FFF',
+  },
+  categoryScroll: {
+    marginBottom: 8,
+  },
+  categoryChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#E0E0E0',
+    marginRight: 8,
+    backgroundColor: '#F5F5F5',
+  },
+  categoryChipActive: {
+    backgroundColor: '#FFF',
+    borderColor: '#9C27B0',
+  },
+  categoryChipText: {
+    fontSize: 14,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  categoryChipTextActive: {
+    color: '#212121',
   },
   accountScroll: {
     marginBottom: 8,
