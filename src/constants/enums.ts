@@ -35,6 +35,11 @@ export const SyncStatus = {
   ERROR: 4,
 } as const;
 
+export const GoalType = {
+  SAVINGS: 1, // Meta de economia (receitas - despesas)
+  CATEGORY_LIMIT: 2, // Limite de gastos por categoria
+} as const;
+
 // Labels para UI
 export const TransactionTypeLabels = {
   [TransactionType.INCOME]: 'Receita',
@@ -50,7 +55,13 @@ export const AccountTypeLabels = {
   [AccountType.OTHER]: 'Outros',
 } as const;
 
+export const GoalTypeLabels = {
+  [GoalType.SAVINGS]: 'Meta de Economia',
+  [GoalType.CATEGORY_LIMIT]: 'Limite de Gastos',
+} as const;
+
 // Tipos TypeScript
 export type TransactionTypeValue =
   (typeof TransactionType)[keyof typeof TransactionType];
 export type AccountTypeValue = (typeof AccountType)[keyof typeof AccountType];
+export type GoalTypeValue = (typeof GoalType)[keyof typeof GoalType];

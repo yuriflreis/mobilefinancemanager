@@ -7,7 +7,8 @@ import { User } from './models/User';
 import { Account } from './models/Account';
 import { Category } from './models/Category';
 import { Transaction } from './models/Transaction';
-import { AccountType, TransactionType, CategoryType } from '../constants/enums';
+import { Goal } from './models/Goal';
+import { AccountType, TransactionType, CategoryType, GoalType } from '../constants/enums';
 
 // Create SQLite adapter
 const adapter = new SQLiteAdapter({
@@ -21,7 +22,7 @@ const adapter = new SQLiteAdapter({
 // Create database
 export const database = new Database({
   adapter,
-  modelClasses: [User, Account, Category, Transaction],
+  modelClasses: [User, Account, Category, Transaction, Goal],
 });
 
 // Database helper functions
@@ -316,6 +317,45 @@ export const DatabaseService = {
     }
   },
 
+  async createTransfer(transferData: {
+    userId: string;
+    fromAccountId: string;
+    toAccountId: string;
+    amount: number;
+    description: string;
+    transactionDate?: Date;
+  }): Promise<Transaction> {
+    return await database.write(async () => {
+      // Criar a transação de transferência
+      const transaction = await database.get<Transaction>('transactions').create(txn => {
+        txn.userId = transferData.userId;
+        txn.accountId = transferData.fromAccountId;
+        txn.transferToAccountId = transferData.toAccountId;
+        txn.type = TransactionType.TRANSFER;
+        txn.amount = transferData.amount;
+        txn.description = transferData.description;
+        txn.transactionDate = (transferData.transactionDate || new Date()).getTime();
+        txn.syncStatus = 1;
+      });
+
+      // Atualizar saldo da conta de origem (diminui)
+      const fromAccount = await database.get<Account>('accounts').find(transferData.fromAccountId);
+      await fromAccount.update(() => {
+        fromAccount.currentBalance -= transferData.amount;
+        fromAccount.syncStatus = 1;
+      });
+
+      // Atualizar saldo da conta de destino (aumenta)
+      const toAccount = await database.get<Account>('accounts').find(transferData.toAccountId);
+      await toAccount.update(() => {
+        toAccount.currentBalance += transferData.amount;
+        toAccount.syncStatus = 1;
+      });
+
+      return transaction;
+    });
+  },
+
   async getAccountTransactions(accountId: string, limit?: number): Promise<Transaction[]> {
     try {
       const query = database
@@ -355,6 +395,7 @@ export const DatabaseService = {
       let transactionsCount = { income: 0, expense: 0 };
 
       transactions.forEach(txn => {
+        // Ignora transferências nos relatórios
         if (txn.type === TransactionType.INCOME) {
           totalIncome += txn.amount;
           transactionsCount.income++;
@@ -362,6 +403,7 @@ export const DatabaseService = {
           totalExpense += txn.amount;
           transactionsCount.expense++;
         }
+        // TransactionType.TRANSFER é ignorado
       });
 
       const balance = totalIncome - totalExpense;
@@ -475,18 +517,153 @@ export const DatabaseService = {
     }
   },
 
+  // ============= METAS =============
+
+  async getUserGoals(userId: string, activeOnly: boolean = false): Promise<Goal[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+      
+      if (activeOnly) {
+        conditions.push(Q.where('is_active', true));
+      }
+
+      return await database
+        .get<Goal>('goals')
+        .query(...conditions, Q.sortBy('end_date', Q.asc))
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting goals:', error);
+      return [];
+    }
+  },
+
+  async createGoal(goalData: {
+    userId: string;
+    name: string;
+    description?: string;
+    type: number;
+    targetAmount: number;
+    categoryId?: string;
+    startDate: Date;
+    endDate: Date;
+    color?: string;
+    icon?: string;
+  }): Promise<Goal> {
+    return await database.write(async () => {
+      return await database.get<Goal>('goals').create(goal => {
+        goal.userId = goalData.userId;
+        goal.name = goalData.name;
+        goal.description = goalData.description || '';
+        goal.type = goalData.type;
+        goal.targetAmount = goalData.targetAmount;
+        goal.currentAmount = 0;
+        goal.categoryId = goalData.categoryId;
+        goal.startDate = goalData.startDate.getTime();
+        goal.endDate = goalData.endDate.getTime();
+        goal.color = goalData.color || '#4CAF50';
+        goal.icon = goalData.icon || '🎯';
+        goal.isActive = true;
+        goal.isCompleted = false;
+        goal.syncStatus = 1;
+      });
+    });
+  },
+
+  async updateGoalProgress(goalId: string): Promise<void> {
+    try {
+      const goal = await database.get<Goal>('goals').find(goalId);
+      
+      let currentAmount = 0;
+      const now = Date.now();
+
+      // Buscar transações no período da meta
+      const transactions = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('user_id', goal.userId),
+          Q.where('transaction_date', Q.gte(goal.startDate)),
+          Q.where('transaction_date', Q.lte(Math.min(goal.endDate, now)))
+        )
+        .fetch();
+
+      if (goal.type === GoalType.SAVINGS) {
+        // Para metas de economia: receitas - despesas
+        let income = 0;
+        let expense = 0;
+        
+        transactions.forEach(txn => {
+          if (txn.type === TransactionType.INCOME) {
+            income += txn.amount;
+          } else if (txn.type === TransactionType.EXPENSE) {
+            expense += txn.amount;
+          }
+        });
+        
+        currentAmount = income - expense;
+      } else if (goal.type === GoalType.CATEGORY_LIMIT) {
+        // Para limites de categoria: somar despesas da categoria
+        currentAmount = transactions
+          .filter(txn => 
+            txn.type === TransactionType.EXPENSE && 
+            txn.categoryId === goal.categoryId
+          )
+          .reduce((sum, txn) => sum + txn.amount, 0);
+      }
+
+      // Atualizar meta
+      await database.write(async () => {
+        await goal.update(() => {
+          goal.currentAmount = currentAmount;
+          
+          // Marcar como completa se atingiu o objetivo
+          if (goal.type === GoalType.SAVINGS && currentAmount >= goal.targetAmount) {
+            goal.isCompleted = true;
+          }
+          
+          goal.syncStatus = 1;
+        });
+      });
+    } catch (error) {
+      console.error('❌ Error updating goal progress:', error);
+    }
+  },
+
+  async updateAllGoalsProgress(userId: string): Promise<void> {
+    try {
+      const goals = await this.getUserGoals(userId, true);
+      
+      for (const goal of goals) {
+        await this.updateGoalProgress(goal.id);
+      }
+    } catch (error) {
+      console.error('❌ Error updating all goals:', error);
+    }
+  },
+
+  async deleteGoal(goalId: string): Promise<void> {
+    await database.write(async () => {
+      const goal = await database.get<Goal>('goals').find(goalId);
+      await goal.update(() => {
+        goal.isActive = false;
+        goal.syncStatus = 1;
+      });
+    });
+  },
+
   async getDatabaseStats() {
     try {
       const usersCount = await database.get<User>('users').query().fetchCount();
       const accountsCount = await database.get<Account>('accounts').query().fetchCount();
       const categoriesCount = await database.get<Category>('categories').query().fetchCount();
       const transactionsCount = await database.get<Transaction>('transactions').query().fetchCount();
+      const goalsCount = await database.get<Goal>('goals').query().fetchCount();
       
       return {
         users: usersCount,
         accounts: accountsCount,
         categories: categoriesCount,
         transactions: transactionsCount,
+        goals: goalsCount,
         status: '✅ Database OK',
       };
     } catch (error) {
@@ -495,6 +672,7 @@ export const DatabaseService = {
         accounts: 0,
         categories: 0,
         transactions: 0,
+        goals: 0,
         status: '❌ Database Error',
       };
     }

@@ -16,6 +16,7 @@ export class Transaction extends Model {
   @field('amount') amount!: number;
   @field('description') description!: string;
   @field('transaction_date') transactionDate!: number;
+  @field('transfer_to_account_id') transferToAccountId?: string;
   @field('sync_status') syncStatus!: number;
 
   @readonly @date('created_at') createdAt!: Date;
@@ -52,5 +53,9 @@ export class Transaction extends Model {
 
   get isExpense(): boolean {
     return this.type === TransactionType.EXPENSE;
+  }
+
+  get isTransfer(): boolean {
+    return this.type === TransactionType.TRANSFER;
   }
 }

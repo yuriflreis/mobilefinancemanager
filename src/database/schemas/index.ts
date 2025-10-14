@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 1,
+  version: 3,
   tables: [
     // Users table
     tableSchema({
@@ -54,6 +54,29 @@ export const schemas = appSchema({
       ],
     }),
 
+    // Goals table
+    tableSchema({
+      name: 'goals',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'name', type: 'string' },
+        { name: 'description', type: 'string', isOptional: true },
+        { name: 'type', type: 'number' }, // 1=savings, 2=category_limit
+        { name: 'target_amount', type: 'number' },
+        { name: 'current_amount', type: 'number' },
+        { name: 'category_id', type: 'string', isOptional: true, isIndexed: true },
+        { name: 'start_date', type: 'number' },
+        { name: 'end_date', type: 'number' },
+        { name: 'color', type: 'string' },
+        { name: 'icon', type: 'string' },
+        { name: 'is_active', type: 'boolean' },
+        { name: 'is_completed', type: 'boolean' },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
     // Transactions table
     tableSchema({
       name: 'transactions',
@@ -66,10 +89,17 @@ export const schemas = appSchema({
           isIndexed: true,
           isOptional: true,
         },
-        { name: 'type', type: 'number' },
+        { name: 'type', type: 'number' }, // 1=income, 2=expense, 3=transfer
         { name: 'amount', type: 'number' },
         { name: 'description', type: 'string' },
         { name: 'transaction_date', type: 'number' },
+        // Campo novo para transferências - conta de destino
+        { 
+          name: 'transfer_to_account_id', 
+          type: 'string', 
+          isOptional: true,
+          isIndexed: true,
+        },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },

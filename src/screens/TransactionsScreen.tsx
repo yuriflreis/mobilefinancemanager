@@ -14,6 +14,7 @@ import {
 import { DatabaseService } from '../database';
 import TransactionModal from '../components/TransactionModal';
 import FiltersModal, { FilterValues } from '../components/FiltersModal';
+import TransferModal from '../components/TransferModal';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -29,6 +30,7 @@ export default function TransactionsScreen({ navigation }: any) {
   const [modalVisible, setModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [filtersModalVisible, setFiltersModalVisible] = useState(false);
+  const [transferModalVisible, setTransferModalVisible] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
 
@@ -236,6 +238,12 @@ export default function TransactionsScreen({ navigation }: any) {
     const account = accounts.find(a => a.id === item.accountId);
     const category = categories.find(c => c.id === item.categoryId);
     const isIncome = item.type === TransactionType.INCOME;
+    const isTransfer = item.type === TransactionType.TRANSFER;
+
+    // Se for transferência, buscar a conta de destino
+    const toAccount = isTransfer
+      ? accounts.find(a => a.id === item.transferToAccountId)
+      : null;
 
     return (
       <TouchableOpacity
@@ -244,23 +252,51 @@ export default function TransactionsScreen({ navigation }: any) {
         activeOpacity={0.7}
       >
         <View style={styles.transactionHeader}>
-          <View style={[styles.typeIndicator, { backgroundColor: isIncome ? '#4CAF50' : '#F44336' }]} />
+          <View
+            style={[
+              styles.typeIndicator,
+              {
+                backgroundColor: isTransfer ? '#2196F3' : isIncome ? '#4CAF50' : '#F44336',
+              },
+            ]}
+          />
           <View style={styles.transactionInfo}>
             <Text style={styles.transactionDescription}>{item.description}</Text>
             <View style={styles.transactionMeta}>
-              {category && (
-                <View style={[styles.categoryBadge, { backgroundColor: category.color }]}>
-                  <Text style={styles.categoryBadgeText}>{category.icon} {category.name}</Text>
+              {isTransfer && toAccount && (
+                <View style={[styles.categoryBadge, { backgroundColor: '#2196F3' }]}>
+                  <Text style={styles.categoryBadgeText}>
+                    🔄 {account?.name || '?'} → {toAccount.name}
+                  </Text>
                 </View>
               )}
-              <Text style={styles.transactionAccount}>
-                {account?.name || 'Conta desconhecida'} • {item.formattedDate}
-              </Text>
+              {!isTransfer && category && (
+                <View style={[styles.categoryBadge, { backgroundColor: category.color }]}>
+                  <Text style={styles.categoryBadgeText}>
+                    {category.icon} {category.name}
+                  </Text>
+                </View>
+              )}
+              {!isTransfer && (
+                <Text style={styles.transactionAccount}>
+                  {account?.name || 'Conta desconhecida'} • {item.formattedDate}
+                </Text>
+              )}
+              {isTransfer && (
+                <Text style={styles.transactionAccount}>{item.formattedDate}</Text>
+              )}
             </View>
           </View>
           <View style={styles.transactionRight}>
-            <Text style={[styles.transactionAmount, { color: isIncome ? '#4CAF50' : '#F44336' }]}>
-              {isIncome ? '+' : '-'} {item.formattedAmount}
+            <Text
+              style={[
+                styles.transactionAmount,
+                {
+                  color: isTransfer ? '#2196F3' : isIncome ? '#4CAF50' : '#F44336',
+                },
+              ]}
+            >
+              {isTransfer ? '' : isIncome ? '+' : '-'} {item.formattedAmount}
             </Text>
             <Text style={styles.editHint}>✏️</Text>
           </View>
@@ -374,11 +410,24 @@ export default function TransactionsScreen({ navigation }: any) {
         </View>
       )}
 
-      {/* Botão adicionar */}
+      {/* Botões de ação */}
       {accounts.length > 0 && (
-        <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
-          <Text style={styles.fabText}>+</Text>
-        </TouchableOpacity>
+        <>
+          {/* Botão Transferir */}
+          {accounts.length > 1 && (
+            <TouchableOpacity
+              style={styles.fabTransfer}
+              onPress={() => setTransferModalVisible(true)}
+            >
+              <Text style={styles.fabTransferText}>🔄</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Botão Adicionar */}
+          <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+            <Text style={styles.fabText}>+</Text>
+          </TouchableOpacity>
+        </>
       )}
 
       {/* Modal de nova transação */}
@@ -553,6 +602,17 @@ export default function TransactionsScreen({ navigation }: any) {
         accounts={accounts}
         currentFilters={appliedFilters}
       />
+
+      {/* Modal de transferência */}
+      {user && (
+        <TransferModal
+          visible={transferModalVisible}
+          accounts={accounts}
+          userId={user.id}
+          onClose={() => setTransferModalVisible(false)}
+          onSuccess={loadData}
+        />
+      )}
     </View>
   );
 }
@@ -768,6 +828,25 @@ const styles = StyleSheet.create({
     fontSize: 32,
     color: '#FFF',
     fontWeight: '300',
+  },
+  fabTransfer: {
+    position: 'absolute',
+    right: 20,
+    bottom: 90,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#2196F3',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  fabTransferText: {
+    fontSize: 28,
   },
   modalOverlay: {
     flex: 1,

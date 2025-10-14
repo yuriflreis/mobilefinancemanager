@@ -15,6 +15,7 @@ export default function HomeScreen({ navigation }: any) {
   const [totalBalance, setTotalBalance] = useState(0);
   const [accountsCount, setAccountsCount] = useState(0);
   const [categoriesCount, setCategoriesCount] = useState(0);
+  const [goalsCount, setGoalsCount] = useState(0);
 
   useEffect(() => {
     loadSummary();
@@ -35,6 +36,7 @@ export default function HomeScreen({ navigation }: any) {
       if (user) {
         const accounts = await DatabaseService.getUserAccounts(user.id);
         const categories = await DatabaseService.getUserCategories(user.id);
+        const goals = await DatabaseService.getUserGoals(user.id, true);
         
         const total = accounts
           .filter(acc => acc.includeInTotal)
@@ -43,10 +45,12 @@ export default function HomeScreen({ navigation }: any) {
         setTotalBalance(total);
         setAccountsCount(accounts.length);
         setCategoriesCount(categories.length);
+        setGoalsCount(goals.length);
       } else {
         setTotalBalance(0);
         setAccountsCount(0);
         setCategoriesCount(0);
+        setGoalsCount(0);
       }
     } catch (error) {
       console.error('❌ Erro ao carregar resumo:', error);
@@ -131,6 +135,17 @@ export default function HomeScreen({ navigation }: any) {
           <Text style={styles.menuTitle}>Relatórios</Text>
           <Text style={styles.menuSubtitle}>
             Análises e gráficos
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.menuCard, styles.goalsCard]}
+          onPress={() => navigation.navigate('Goals')}
+        >
+          <Text style={styles.menuIcon}>🎯</Text>
+          <Text style={styles.menuTitle}>Metas</Text>
+          <Text style={styles.menuSubtitle}>
+            {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -236,6 +251,10 @@ const styles = StyleSheet.create({
   reportsCard: {
     borderLeftWidth: 4,
     borderLeftColor: '#00897B',
+  },
+  goalsCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#F57C00',
   },
   menuIcon: {
     fontSize: 32,
