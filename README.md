@@ -1,97 +1,324 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# 💰 Mobile Finance Manager
 
-# Getting Started
+> Aplicativo mobile de controle financeiro pessoal desenvolvido em React Native
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+[![React Native](https://img.shields.io/badge/React%20Native-0.81.4-blue.svg)](https://reactnative.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8.3-blue.svg)](https://www.typescriptlang.org/)
+[![WatermelonDB](https://img.shields.io/badge/WatermelonDB-0.28.0-green.svg)](https://nozbe.github.io/WatermelonDB/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## Step 1: Start Metro
+Um aplicativo completo e intuitivo para gerenciar suas finanças pessoais, permitindo controlar contas bancárias, registrar transações e organizar gastos por categorias.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+---
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## ✨ Features
 
-```sh
-# Using npm
+### ✅ Implementadas
+
+#### 💼 Gerenciamento de Contas
+- ✅ Criar, editar e desativar contas
+- ✅ Múltiplos tipos: Dinheiro, Conta Corrente, Poupança, Investimentos
+- ✅ Personalização com cores e ícones
+- ✅ Definição de saldo inicial
+- ✅ Cálculo automático de saldo atual
+- ✅ Visualização de variação em relação ao saldo inicial
+
+#### 💰 Transações
+- ✅ Registrar receitas e despesas
+- ✅ Associar transações a contas específicas
+- ✅ Categorização de transações
+- ✅ Editar e excluir transações
+- ✅ Filtros por tipo (Todas/Receitas/Despesas)
+- ✅ Atualização automática de saldos
+- ✅ Data de transação automática
+
+#### 📂 Categorias
+- ✅ Sistema completo de categorias
+- ✅ 11 categorias padrão pré-configuradas
+  - **Receitas:** Salário, Freelance, Investimentos
+  - **Despesas:** Alimentação, Transporte, Saúde, Educação, Lazer, Moradia, Vestuário, Outros
+- ✅ Ícones e cores personalizadas
+- ✅ Filtros por tipo de categoria
+- ✅ Estatísticas de categorias
+
+#### 🏠 Dashboard
+- ✅ Saldo total consolidado
+- ✅ Resumo de contas cadastradas
+- ✅ Contagem de categorias
+- ✅ Navegação rápida
+
+#### 🎨 Interface
+- ✅ Design moderno e intuitivo
+- ✅ Tema de cores consistente
+- ✅ Feedback visual em todas as ações
+- ✅ Estados de loading
+- ✅ Alertas e confirmações
+- ✅ Ícones e emojis para melhor UX
+
+---
+
+## 🛠️ Tecnologias
+
+### Core
+- **[React Native](https://reactnative.dev/)** 0.81.4 - Framework mobile
+- **[TypeScript](https://www.typescriptlang.org/)** 5.8.3 - Tipagem estática
+- **[React Navigation](https://reactnavigation.org/)** 7.x - Navegação entre telas
+
+### Database
+- **[WatermelonDB](https://nozbe.github.io/WatermelonDB/)** 0.28.0 - Database local reativo
+- **SQLite** - Armazenamento persistente
+
+### UI/UX
+- **React Native Gesture Handler** - Gestos e interações
+- **React Native Safe Area Context** - Áreas seguras
+- **React Native Screens** - Otimização de navegação
+
+### DevTools
+- **Babel** - Transpilação
+- **ESLint** - Linting
+- **Prettier** - Formatação de código
+
+---
+
+## 🚀 Como Rodar
+
+### Pré-requisitos
+
+- Node.js >= 20
+- React Native CLI
+- Android Studio (para emulador Android)
+- Java JDK 11 ou superior
+
+### Instalação
+
+```bash
+# Clone o repositório
+git clone https://github.com/seu-usuario/mobile-finance-manager.git
+
+# Entre na pasta do projeto
+cd mobile-finance-manager/MobileFinanceManager
+
+# Instale as dependências
+npm install
+
+# Configure o Android (apenas primeira vez)
+cd android
+./gradlew clean
+cd ..
+
+# Inicie o Metro Bundler
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
+# Em outro terminal, rode no Android
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
+### Comandos Úteis
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+```bash
+# Limpar cache
+npm start -- --reset-cache
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+# Ver logs do Android
+npx react-native log-android
 
-```sh
-bundle install
+# Limpar dados do app no emulador
+adb shell pm clear com.mobilefinancemanager
+
+# Recarregar app (no emulador)
+adb shell input keyevent 82  # Abre menu dev
 ```
 
-Then, and every time you update your native dependencies, run:
+---
 
-```sh
-bundle exec pod install
+## 📁 Estrutura do Projeto
+
+```
+src/
+├── components/          # Componentes reutilizáveis
+│   ├── AccountModal.tsx
+│   └── TransactionModal.tsx
+├── constants/          
+│   └── enums.ts        # Enums e constantes
+├── database/
+│   ├── models/         # Models do WatermelonDB
+│   │   ├── Account.ts
+│   │   ├── Category.ts
+│   │   ├── Transaction.ts
+│   │   └── User.ts
+│   ├── schemas/        # Schema do database
+│   │   └── index.ts
+│   └── index.ts        # DatabaseService
+├── navigation/
+│   └── AppNavigator.tsx  # Configuração de rotas
+└── screens/            # Telas do app
+    ├── HomeScreen.tsx
+    ├── AccountsScreen.tsx
+    ├── TransactionsScreen.tsx
+    └── CategoriesScreen.tsx
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+---
 
-```sh
-# Using npm
-npm run ios
+## 📱 Telas
 
-# OR using Yarn
-yarn ios
-```
+### 🏠 Home
+- Dashboard com saldo total
+- Resumo de contas e categorias
+- Acesso rápido às principais funcionalidades
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+### 💼 Contas
+- Lista de todas as contas ativas
+- Saldo total no header
+- Criar contas padrão ou personalizadas
+- Editar contas (nome, tipo, banco, saldo inicial, cor)
+- Desativar contas
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### 💰 Transações
+- Lista cronológica de transações
+- Filtros por tipo (Receitas/Despesas)
+- Badges de categoria com cores
+- Criar novas transações com categoria opcional
+- Editar ou excluir transações existentes
 
-## Step 3: Modify your app
+### 📂 Categorias
+- Estatísticas por tipo (Total/Receitas/Despesas)
+- Filtros por tipo de categoria
+- Criar categorias padrão
+- Visualização com ícones e cores
 
-Now that you have successfully run the app, let's make changes!
+---
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## 🎯 Roadmap
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+### 📊 Fase 2 - Relatórios e Gráficos (Planejado)
+- Gráfico de pizza: gastos por categoria
+- Gráfico de barras: evolução mensal
+- Resumo mensal (receitas x despesas)
+- Comparativo entre meses
+- Top 5 maiores despesas
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+### 🔍 Fase 3 - Filtros Avançados (Planejado)
+- Filtro por período (hoje, semana, mês, ano, customizado)
+- Filtro por conta específica
+- Filtro por categoria
+- Filtro por valor (mínimo/máximo)
+- Busca por descrição
 
-## Congratulations! :tada:
+### 🔄 Fase 4 - Transferências (Planejado)
+- Transferências entre contas
+- Histórico de transferências
+- Seleção de conta origem e destino
 
-You've successfully run and modified your React Native App. :partying_face:
+### 🎯 Fase 5 - Metas Financeiras (Planejado)
+- Criar metas de economia
+- Acompanhar progresso
+- Notificações de progresso
 
-### Now what?
+### 📤 Fase 6 - Exportação (Planejado)
+- Exportar para CSV
+- Exportar para PDF
+- Backup e restauração
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+### ⚙️ Fase 7 - Configurações (Planejado)
+- Escolher moeda padrão
+- Tema escuro/claro
+- Tutorial inicial
+- Sobre o app
 
-# Troubleshooting
+### 🔁 Fase 8 - Recorrências (Planejado)
+- Transações recorrentes (mensal, semanal)
+- Geração automática
+- Notificações de vencimento
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+---
 
-# Learn More
+## 🗄️ Banco de Dados
 
-To learn more about React Native, take a look at the following resources:
+### Schema WatermelonDB
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+**Users**
+- email, name, currency, theme, sync_status
+
+**Accounts**
+- user_id, name, type, bank_name, initial_balance, current_balance, color, icon, is_active, include_in_total
+
+**Categories**
+- user_id, name, type, color, icon, is_default
+
+**Transactions**
+- user_id, account_id, category_id, type, amount, description, transaction_date
+
+### Relacionamentos
+- User → Accounts (1:N)
+- User → Categories (1:N)
+- User → Transactions (1:N)
+- Account → Transactions (1:N)
+- Category → Transactions (1:N - opcional)
+
+---
+
+## 💡 Boas Práticas Implementadas
+
+### Database
+- ✅ Soft delete (não remove registros fisicamente)
+- ✅ Timestamps automáticos
+- ✅ Sync status para futura sincronização
+- ✅ Indexes em chaves estrangeiras
+- ✅ Relacionamentos bem definidos
+
+### UI/UX
+- ✅ Loading states em todas as operações
+- ✅ Feedback visual (alertas de sucesso/erro)
+- ✅ Confirmações para ações destrutivas
+- ✅ Estados vazios com mensagens claras
+- ✅ Indicadores visuais de ações disponíveis
+
+### Código
+- ✅ TypeScript para type safety
+- ✅ Componentização adequada
+- ✅ Separação de responsabilidades
+- ✅ Tratamento de erros
+- ✅ Logs para debugging
+
+---
+
+## 🤝 Como Contribuir
+
+1. Fork o projeto
+2. Crie uma branch para sua feature (`git checkout -b feature/AmazingFeature`)
+3. Commit suas mudanças (`git commit -m 'Add some AmazingFeature'`)
+4. Push para a branch (`git push origin feature/AmazingFeature`)
+5. Abra um Pull Request
+
+---
+
+## 📝 Licença
+
+Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+---
+
+## 👨‍💻 Autor
+
+Desenvolvido com ❤️ usando React Native
+
+---
+
+## 📞 Suporte
+
+Se encontrar algum problema ou tiver sugestões:
+- Abra uma [Issue](https://github.com/seu-usuario/mobile-finance-manager/issues)
+- Entre em contato via email
+
+---
+
+## 🙏 Agradecimentos
+
+- [React Native](https://reactnative.dev/) - Framework incrível
+- [WatermelonDB](https://nozbe.github.io/WatermelonDB/) - Database reativo e performático
+- [React Navigation](https://reactnavigation.org/) - Navegação fluida
+
+---
+
+**⭐ Se este projeto te ajudou, considere dar uma estrela!**
