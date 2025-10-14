@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import TransactionModal from '../components/TransactionModal';
+import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -27,8 +28,14 @@ export default function TransactionsScreen({ navigation }: any) {
   const [user, setUser] = useState<User | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [filtersModalVisible, setFiltersModalVisible] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
+
+  // Filtros avançados
+  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
+    period: 'all',
+  });
 
   // Form states
   const [selectedAccount, setSelectedAccount] = useState<string>('');
@@ -138,6 +145,10 @@ export default function TransactionsScreen({ navigation }: any) {
     loadData();
   };
 
+  const handleApplyFilters = (filters: FilterValues) => {
+    setAppliedFilters(filters);
+  };
+
   const resetForm = () => {
     setAmount('');
     setDescription('');
@@ -146,15 +157,79 @@ export default function TransactionsScreen({ navigation }: any) {
   };
 
   const getFilteredTransactions = () => {
-    if (filter === 'all') return transactions;
+    let filtered = transactions;
+
+    // Filtro por tipo (receita/despesa)
     if (filter === 'income') {
-      return transactions.filter(t => t.type === TransactionType.INCOME);
+      filtered = filtered.filter(t => t.type === TransactionType.INCOME);
+    } else if (filter === 'expense') {
+      filtered = filtered.filter(t => t.type === TransactionType.EXPENSE);
     }
-    return transactions.filter(t => t.type === TransactionType.EXPENSE);
+
+    // Filtro por período
+    if (appliedFilters.period !== 'all') {
+      const now = new Date();
+      let startDate: Date;
+
+      switch (appliedFilters.period) {
+        case 'today':
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          break;
+        case 'week':
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          break;
+        case 'month':
+          startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+          break;
+        default:
+          startDate = new Date(0);
+      }
+
+      filtered = filtered.filter(t => t.transactionDate >= startDate.getTime());
+    }
+
+    // Filtro por categoria
+    if (appliedFilters.categoryId) {
+      filtered = filtered.filter(t => t.categoryId === appliedFilters.categoryId);
+    }
+
+    // Filtro por conta
+    if (appliedFilters.accountId) {
+      filtered = filtered.filter(t => t.accountId === appliedFilters.accountId);
+    }
+
+    // Filtro por texto (busca na descrição)
+    if (appliedFilters.searchText) {
+      const searchLower = appliedFilters.searchText.toLowerCase();
+      filtered = filtered.filter(t => t.description.toLowerCase().includes(searchLower));
+    }
+
+    // Filtro por valor mínimo
+    if (appliedFilters.minAmount !== undefined) {
+      filtered = filtered.filter(t => t.amount >= appliedFilters.minAmount!);
+    }
+
+    // Filtro por valor máximo
+    if (appliedFilters.maxAmount !== undefined) {
+      filtered = filtered.filter(t => t.amount <= appliedFilters.maxAmount!);
+    }
+
+    return filtered;
   };
 
   const getFilteredCategories = () => {
     return categories.filter(c => c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE));
+  };
+
+  const getActiveFiltersCount = () => {
+    let count = 0;
+    if (appliedFilters.period !== 'all') count++;
+    if (appliedFilters.categoryId) count++;
+    if (appliedFilters.accountId) count++;
+    if (appliedFilters.searchText) count++;
+    if (appliedFilters.minAmount !== undefined) count++;
+    if (appliedFilters.maxAmount !== undefined) count++;
+    return count;
   };
 
   const renderTransaction = ({ item }: { item: Transaction }) => {
@@ -204,57 +279,98 @@ export default function TransactionsScreen({ navigation }: any) {
   }
 
   const filteredCategories = getFilteredCategories();
+  const filteredTransactions = getFilteredTransactions();
+  const activeFiltersCount = getActiveFiltersCount();
 
   return (
     <View style={styles.container}>
-      {/* Filtros */}
+      {/* Barra de filtros */}
       <View style={styles.filterContainer}>
+        <View style={styles.typeFilters}>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+            onPress={() => setFilter('all')}
+          >
+            <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+              Todas
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'income' && styles.filterButtonActive]}
+            onPress={() => setFilter('income')}
+          >
+            <Text style={[styles.filterText, filter === 'income' && styles.filterTextActive]}>
+              ↑ Receitas
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'expense' && styles.filterButtonActive]}
+            onPress={() => setFilter('expense')}
+          >
+            <Text style={[styles.filterText, filter === 'expense' && styles.filterTextActive]}>
+              ↓ Despesas
+            </Text>
+          </TouchableOpacity>
+        </View>
+        
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
-          onPress={() => setFilter('all')}
+          style={styles.advancedFilterButton}
+          onPress={() => setFiltersModalVisible(true)}
         >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
-            Todas
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'income' && styles.filterButtonActive]}
-          onPress={() => setFilter('income')}
-        >
-          <Text style={[styles.filterText, filter === 'income' && styles.filterTextActive]}>
-            ↑ Receitas
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'expense' && styles.filterButtonActive]}
-          onPress={() => setFilter('expense')}
-        >
-          <Text style={[styles.filterText, filter === 'expense' && styles.filterTextActive]}>
-            ↓ Despesas
-          </Text>
+          <Text style={styles.advancedFilterText}>🔍</Text>
+          {activeFiltersCount > 0 && (
+            <View style={styles.filterBadge}>
+              <Text style={styles.filterBadgeText}>{activeFiltersCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
       {/* Lista de transações */}
-      {getFilteredTransactions().length > 0 ? (
+      {filteredTransactions.length > 0 ? (
         <FlatList
-          data={getFilteredTransactions()}
+          data={filteredTransactions}
           keyExtractor={item => item.id}
           renderItem={renderTransaction}
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
-            <Text style={styles.listHint}>💡 Toque em uma transação para editar</Text>
+            <>
+              <View style={styles.resultInfo}>
+                <Text style={styles.resultText}>
+                  {filteredTransactions.length} {filteredTransactions.length === 1 ? 'transação encontrada' : 'transações encontradas'}
+                </Text>
+                {activeFiltersCount > 0 && (
+                  <TouchableOpacity
+                    onPress={() => setAppliedFilters({ period: 'all' })}
+                  >
+                    <Text style={styles.clearFiltersText}>Limpar filtros</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </>
           }
         />
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>💰</Text>
-          <Text style={styles.emptyText}>Nenhuma transação</Text>
+          <Text style={styles.emptyText}>
+            {activeFiltersCount > 0 ? 'Nenhuma transação encontrada' : 'Nenhuma transação'}
+          </Text>
           <Text style={styles.emptySubtext}>
-            {accounts.length === 0
+            {activeFiltersCount > 0
+              ? 'Tente ajustar os filtros'
+              : accounts.length === 0
               ? 'Crie uma conta primeiro'
               : 'Adicione sua primeira transação'}
           </Text>
+          {activeFiltersCount > 0 && (
+            <TouchableOpacity
+              style={styles.clearButton}
+              onPress={() => setAppliedFilters({ period: 'all' })}
+            >
+              <Text style={styles.clearButtonText}>Limpar Filtros</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -277,7 +393,6 @@ export default function TransactionsScreen({ navigation }: any) {
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.modalTitle}>Nova Transação</Text>
 
-              {/* Tipo de transação */}
               <Text style={styles.label}>Tipo</Text>
               <View style={styles.typeContainer}>
                 <TouchableOpacity
@@ -287,7 +402,7 @@ export default function TransactionsScreen({ navigation }: any) {
                   ]}
                   onPress={() => {
                     setTransactionType(TransactionType.INCOME);
-                    setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                    setSelectedCategory('');
                   }}
                 >
                   <Text
@@ -306,7 +421,7 @@ export default function TransactionsScreen({ navigation }: any) {
                   ]}
                   onPress={() => {
                     setTransactionType(TransactionType.EXPENSE);
-                    setSelectedCategory(''); // Limpar categoria ao mudar tipo
+                    setSelectedCategory('');
                   }}
                 >
                   <Text
@@ -320,7 +435,6 @@ export default function TransactionsScreen({ navigation }: any) {
                 </TouchableOpacity>
               </View>
 
-              {/* Categoria */}
               {filteredCategories.length > 0 && (
                 <>
                   <Text style={styles.label}>Categoria (opcional)</Text>
@@ -355,7 +469,6 @@ export default function TransactionsScreen({ navigation }: any) {
                 </>
               )}
 
-              {/* Conta */}
               <Text style={styles.label}>Conta</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountScroll}>
                 {accounts.map(account => (
@@ -380,7 +493,6 @@ export default function TransactionsScreen({ navigation }: any) {
                 ))}
               </ScrollView>
 
-              {/* Valor */}
               <Text style={styles.label}>Valor (R$)</Text>
               <TextInput
                 style={styles.input}
@@ -390,7 +502,6 @@ export default function TransactionsScreen({ navigation }: any) {
                 onChangeText={setAmount}
               />
 
-              {/* Descrição */}
               <Text style={styles.label}>Descrição</Text>
               <TextInput
                 style={[styles.input, styles.inputMultiline]}
@@ -401,7 +512,6 @@ export default function TransactionsScreen({ navigation }: any) {
                 numberOfLines={3}
               />
 
-              {/* Botões */}
               <View style={styles.modalButtons}>
                 <TouchableOpacity
                   style={[styles.modalButton, styles.cancelButton]}
@@ -433,6 +543,16 @@ export default function TransactionsScreen({ navigation }: any) {
         onClose={handleCloseEditModal}
         onSave={handleSaveEdit}
       />
+
+      {/* Modal de filtros avançados */}
+      <FiltersModal
+        visible={filtersModalVisible}
+        onClose={() => setFiltersModalVisible(false)}
+        onApply={handleApplyFilters}
+        categories={categories}
+        accounts={accounts}
+        currentFilters={appliedFilters}
+      />
     </View>
   );
 }
@@ -460,11 +580,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E0E0E0',
+    alignItems: 'center',
+  },
+  typeFilters: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
   },
   filterButton: {
     flex: 1,
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: '#F5F5F5',
     alignItems: 'center',
@@ -473,22 +599,60 @@ const styles = StyleSheet.create({
     backgroundColor: '#F57C00',
   },
   filterText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#757575',
     fontWeight: '600',
   },
   filterTextActive: {
     color: '#FFF',
   },
+  advancedFilterButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F57C00',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  advancedFilterText: {
+    fontSize: 20,
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#F44336',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFF',
+  },
+  filterBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
   listContent: {
     padding: 16,
   },
-  listHint: {
+  resultInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  resultText: {
     fontSize: 13,
     color: '#757575',
-    textAlign: 'center',
-    marginBottom: 16,
     fontStyle: 'italic',
+  },
+  clearFiltersText: {
+    fontSize: 13,
+    color: '#F57C00',
+    fontWeight: '600',
   },
   transactionCard: {
     backgroundColor: '#FFF',
@@ -571,6 +735,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#757575',
     textAlign: 'center',
+    marginBottom: 20,
+  },
+  clearButton: {
+    backgroundColor: '#F57C00',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  clearButtonText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
   fab: {
     position: 'absolute',
