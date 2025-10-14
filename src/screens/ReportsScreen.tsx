@@ -1,0 +1,488 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  TouchableOpacity,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import type { User } from '../database/models/User';
+import type { Transaction } from '../database/models/Transaction';
+import type { Category } from '../database/models/Category';
+
+export default function ReportsScreen({ navigation }: any) {
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+
+  const [monthlyReport, setMonthlyReport] = useState<any>(null);
+  const [expensesByCategory, setExpensesByCategory] = useState<any[]>([]);
+  const [topExpenses, setTopExpenses] = useState<Transaction[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  useEffect(() => {
+    loadData();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation, selectedMonth, selectedYear]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+
+      let currentUser = await DatabaseService.getCurrentUser();
+
+      if (!currentUser) {
+        currentUser = await DatabaseService.createUser({
+          email: 'usuario@exemplo.com',
+          name: 'Usuário Padrão',
+          currency: 'BRL',
+        });
+      }
+
+      setUser(currentUser);
+
+      // Carregar relatório mensal
+      const report = await DatabaseService.getMonthlyReport(
+        currentUser.id,
+        selectedYear,
+        selectedMonth
+      );
+      setMonthlyReport(report);
+
+      // Carregar despesas por categoria
+      const byCategory = await DatabaseService.getExpensesByCategory(
+        currentUser.id,
+        selectedYear,
+        selectedMonth
+      );
+      setExpensesByCategory(byCategory);
+
+      // Carregar top 5 despesas
+      const top = await DatabaseService.getTopExpenses(currentUser.id, 5);
+      setTopExpenses(top);
+
+      // Carregar categorias
+      const cats = await DatabaseService.getUserCategories(currentUser.id);
+      setCategories(cats);
+
+      console.log('📊 Relatórios carregados');
+    } catch (error) {
+      console.error('❌ Erro ao carregar relatórios:', error);
+      Alert.alert('Erro', 'Não foi possível carregar os relatórios');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(value);
+  };
+
+  const getMonthName = (month: number) => {
+    const months = [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+    ];
+    return months[month - 1];
+  };
+
+  const changeMonth = (direction: number) => {
+    let newMonth = selectedMonth + direction;
+    let newYear = selectedYear;
+
+    if (newMonth > 12) {
+      newMonth = 1;
+      newYear++;
+    } else if (newMonth < 1) {
+      newMonth = 12;
+      newYear--;
+    }
+
+    setSelectedMonth(newMonth);
+    setSelectedYear(newYear);
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#00897B" />
+        <Text style={styles.loadingText}>Gerando relatórios...</Text>
+      </View>
+    );
+  }
+
+  const hasData = monthlyReport && (monthlyReport.totalIncome > 0 || monthlyReport.totalExpense > 0);
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      {/* Seletor de Mês */}
+      <View style={styles.monthSelector}>
+        <TouchableOpacity style={styles.monthButton} onPress={() => changeMonth(-1)}>
+          <Text style={styles.monthButtonText}>←</Text>
+        </TouchableOpacity>
+        <View style={styles.monthDisplay}>
+          <Text style={styles.monthText}>{getMonthName(selectedMonth)}</Text>
+          <Text style={styles.yearText}>{selectedYear}</Text>
+        </View>
+        <TouchableOpacity style={styles.monthButton} onPress={() => changeMonth(1)}>
+          <Text style={styles.monthButtonText}>→</Text>
+        </TouchableOpacity>
+      </View>
+
+      {hasData ? (
+        <>
+          {/* Resumo Mensal */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>📊 Resumo do Mês</Text>
+            <View style={styles.summaryCard}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Receitas</Text>
+                <Text style={[styles.summaryValue, styles.incomeValue]}>
+                  {formatCurrency(monthlyReport.totalIncome)}
+                </Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Despesas</Text>
+                <Text style={[styles.summaryValue, styles.expenseValue]}>
+                  {formatCurrency(monthlyReport.totalExpense)}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, styles.balanceRow]}>
+                <Text style={styles.balanceLabel}>Saldo</Text>
+                <Text
+                  style={[
+                    styles.balanceValue,
+                    { color: monthlyReport.balance >= 0 ? '#4CAF50' : '#F44336' },
+                  ]}
+                >
+                  {formatCurrency(monthlyReport.balance)}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Despesas por Categoria */}
+          {expensesByCategory.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>🍕 Despesas por Categoria</Text>
+              <View style={styles.categoryCard}>
+                {expensesByCategory.map((item, index) => (
+                  <View key={index} style={styles.categoryItem}>
+                    <View style={styles.categoryHeader}>
+                      <View style={[styles.categoryIcon, { backgroundColor: item.categoryColor }]}>
+                        <Text style={styles.categoryEmoji}>{item.categoryIcon}</Text>
+                      </View>
+                      <View style={styles.categoryInfo}>
+                        <Text style={styles.categoryName}>{item.categoryName}</Text>
+                        <Text style={styles.categoryPercentage}>
+                          {item.percentage.toFixed(1)}%
+                        </Text>
+                      </View>
+                      <Text style={styles.categoryAmount}>{formatCurrency(item.amount)}</Text>
+                    </View>
+                    {/* Barra de progresso */}
+                    <View style={styles.progressBar}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          {
+                            width: `${item.percentage}%`,
+                            backgroundColor: item.categoryColor,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {/* Top 5 Despesas */}
+          {topExpenses.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>💸 Maiores Despesas</Text>
+              <View style={styles.topCard}>
+                {topExpenses.map((txn, index) => {
+                  const category = categories.find(c => c.id === txn.categoryId);
+                  return (
+                    <View key={txn.id} style={styles.topItem}>
+                      <View style={styles.topRank}>
+                        <Text style={styles.topRankText}>{index + 1}</Text>
+                      </View>
+                      <View style={styles.topInfo}>
+                        <Text style={styles.topDescription}>{txn.description}</Text>
+                        {category && (
+                          <Text style={styles.topCategory}>
+                            {category.icon} {category.name}
+                          </Text>
+                        )}
+                      </View>
+                      <Text style={styles.topAmount}>{formatCurrency(txn.amount)}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+        </>
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyEmoji}>📊</Text>
+          <Text style={styles.emptyText}>Sem dados para este mês</Text>
+          <Text style={styles.emptySubtext}>
+            Adicione transações para visualizar relatórios
+          </Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5F5F5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  monthSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#00897B',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  monthButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 20,
+  },
+  monthButtonText: {
+    fontSize: 24,
+    color: '#FFF',
+    fontWeight: 'bold',
+  },
+  monthDisplay: {
+    alignItems: 'center',
+  },
+  monthText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  yearText: {
+    fontSize: 14,
+    color: '#E0F2F1',
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 12,
+  },
+  summaryCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
+  },
+  balanceRow: {
+    borderBottomWidth: 0,
+    paddingTop: 16,
+    marginTop: 8,
+    borderTopWidth: 2,
+    borderTopColor: '#E0E0E0',
+  },
+  summaryLabel: {
+    fontSize: 16,
+    color: '#757575',
+  },
+  summaryValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  incomeValue: {
+    color: '#4CAF50',
+  },
+  expenseValue: {
+    color: '#F44336',
+  },
+  balanceLabel: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#212121',
+  },
+  balanceValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  categoryCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  categoryItem: {
+    marginBottom: 20,
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  categoryIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  categoryEmoji: {
+    fontSize: 20,
+  },
+  categoryInfo: {
+    flex: 1,
+  },
+  categoryName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#212121',
+  },
+  categoryPercentage: {
+    fontSize: 14,
+    color: '#757575',
+  },
+  categoryAmount: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#F44336',
+  },
+  progressBar: {
+    height: 8,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  topCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  topItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
+  },
+  topRank: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#00897B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  topRankText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  topInfo: {
+    flex: 1,
+  },
+  topDescription: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#212121',
+    marginBottom: 2,
+  },
+  topCategory: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  topAmount: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#F44336',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyEmoji: {
+    fontSize: 80,
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#757575',
+    textAlign: 'center',
+  },
+});

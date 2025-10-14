@@ -6,6 +6,7 @@ import HomeScreen from '../screens/HomeScreen';
 import AccountsScreen from '../screens/AccountsScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
 import CategoriesScreen from '../screens/CategoriesScreen';
+import ReportsScreen from '../screens/ReportsScreen';
 
 const Stack = createStackNavigator();
 
@@ -46,6 +47,16 @@ export default function AppNavigator() {
             title: '📂 Categorias',
             headerStyle: {
               backgroundColor: '#9C27B0',
+            },
+          }}
+        />
+        <Stack.Screen 
+          name="Reports" 
+          component={ReportsScreen}
+          options={{ 
+            title: '📊 Relatórios',
+            headerStyle: {
+              backgroundColor: '#00897B',
             },
           }}
         />

@@ -122,6 +122,17 @@ export default function HomeScreen({ navigation }: any) {
             {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
           </Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.menuCard, styles.reportsCard]}
+          onPress={() => navigation.navigate('Reports')}
+        >
+          <Text style={styles.menuIcon}>📊</Text>
+          <Text style={styles.menuTitle}>Relatórios</Text>
+          <Text style={styles.menuSubtitle}>
+            Análises e gráficos
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Rodapé */}
@@ -221,6 +232,10 @@ const styles = StyleSheet.create({
   categoriesCard: {
     borderLeftWidth: 4,
     borderLeftColor: '#9C27B0',
+  },
+  reportsCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#00897B',
   },
   menuIcon: {
     fontSize: 32,
