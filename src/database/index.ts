@@ -517,6 +517,66 @@ export const DatabaseService = {
     }
   },
 
+  async getLastMonthsReport(userId: string, monthsCount: number = 6) {
+    try {
+      const result = [];
+      const today = new Date();
+      
+      // Buscar dados dos últimos N meses
+      for (let i = monthsCount - 1; i >= 0; i--) {
+        const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const year = date.getFullYear();
+        const month = date.getMonth() + 1;
+        
+        const report = await this.getMonthlyReport(userId, year, month);
+        
+        result.push({
+          month: month,
+          year: year,
+          monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+          totalIncome: report.totalIncome,
+          totalExpense: report.totalExpense,
+          balance: report.balance,
+        });
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('❌ Error getting last months report:', error);
+      return [];
+    }
+  },
+
+  async getBalanceEvolution(userId: string, monthsCount: number = 6) {
+    try {
+      const result = [];
+      const today = new Date();
+      let accumulatedBalance = 0;
+      
+      // Calcular saldo acumulado mês a mês
+      for (let i = monthsCount - 1; i >= 0; i--) {
+        const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const year = date.getFullYear();
+        const month = date.getMonth() + 1;
+        
+        const report = await this.getMonthlyReport(userId, year, month);
+        accumulatedBalance += report.balance;
+        
+        result.push({
+          month: month,
+          year: year,
+          monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+          balance: accumulatedBalance,
+        });
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('❌ Error getting balance evolution:', error);
+      return [];
+    }
+  },
+
   // ============= METAS =============
 
   async getUserGoals(userId: string, activeOnly: boolean = false): Promise<Goal[]> {

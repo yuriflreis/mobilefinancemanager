@@ -12,6 +12,9 @@ import { DatabaseService } from '../database';
 import type { User } from '../database/models/User';
 import type { Transaction } from '../database/models/Transaction';
 import type { Category } from '../database/models/Category';
+import ExpensesPieChart from '../components/ExpensesPieChart';
+import MonthlyBarChart from '../components/MonthlyBarChart';
+import BalanceLineChart from '../components/BalanceLineChart';
 
 export default function ReportsScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
@@ -23,6 +26,8 @@ export default function ReportsScreen({ navigation }: any) {
   const [expensesByCategory, setExpensesByCategory] = useState<any[]>([]);
   const [topExpenses, setTopExpenses] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [lastMonthsData, setLastMonthsData] = useState<any[]>([]);
+  const [balanceEvolution, setBalanceEvolution] = useState<any[]>([]);
 
   useEffect(() => {
     loadData();
@@ -73,6 +78,14 @@ export default function ReportsScreen({ navigation }: any) {
       // Carregar categorias
       const cats = await DatabaseService.getUserCategories(currentUser.id);
       setCategories(cats);
+
+      // Carregar dados dos últimos 6 meses
+      const lastMonths = await DatabaseService.getLastMonthsReport(currentUser.id, 6);
+      setLastMonthsData(lastMonths);
+
+      // Carregar evolução do saldo
+      const balanceEvo = await DatabaseService.getBalanceEvolution(currentUser.id, 6);
+      setBalanceEvolution(balanceEvo);
 
       console.log('📊 Relatórios carregados');
     } catch (error) {
@@ -141,6 +154,22 @@ export default function ReportsScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
+      {/* Gráfico de Evolução do Saldo */}
+      {balanceEvolution.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>📈 Tendência Financeira</Text>
+          <BalanceLineChart data={balanceEvolution} />
+        </View>
+      )}
+
+      {/* Gráfico de Evolução Mensal */}
+      {lastMonthsData.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>📊 Receitas vs Despesas</Text>
+          <MonthlyBarChart data={lastMonthsData} />
+        </View>
+      )}
+
       {hasData ? (
         <>
           {/* Resumo Mensal */}
@@ -177,6 +206,10 @@ export default function ReportsScreen({ navigation }: any) {
           {expensesByCategory.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>🍕 Despesas por Categoria</Text>
+              
+              {/* Gráfico de Pizza */}
+              <ExpensesPieChart data={expensesByCategory} />
+              
               <View style={styles.categoryCard}>
                 {expensesByCategory.map((item, index) => (
                   <View key={index} style={styles.categoryItem}>
