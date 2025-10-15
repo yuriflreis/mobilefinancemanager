@@ -1,0 +1,477 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+  ActivityIndicator,
+  FlatList,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import { ExportService } from '../services/ExportService';
+import RNFS from 'react-native-fs';
+import type { User } from '../database/models/User';
+
+export default function SettingsScreen({ navigation }: any) {
+  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState<any>(null);
+  const [backupFiles, setBackupFiles] = useState<string[]>([]);
+  const [showBackupList, setShowBackupList] = useState(false);
+
+  useEffect(() => {
+    loadData();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  const loadData = async () => {
+    try {
+      const currentUser = await DatabaseService.getCurrentUser();
+      setUser(currentUser);
+
+      const dbStats = await DatabaseService.getDatabaseStats();
+      setStats(dbStats);
+    } catch (error) {
+      console.error('❌ Erro ao carregar dados:', error);
+    }
+  };
+
+  const loadBackupFiles = async () => {
+    try {
+      const downloadsPath = RNFS.DownloadDirectoryPath;
+      const files = await RNFS.readDir(downloadsPath);
+      
+      // Filtrar apenas arquivos .json que começam com "backup_finance_"
+      const backups = files
+        .filter(file => 
+          file.name.startsWith('backup_finance_') && 
+          file.name.endsWith('.json')
+        )
+        .map(file => file.name)
+        .sort()
+        .reverse(); // Mais recente primeiro
+
+      setBackupFiles(backups);
+      setShowBackupList(true);
+    } catch (error) {
+      console.error('❌ Erro ao listar backups:', error);
+      Alert.alert('Erro', 'Não foi possível listar os arquivos de backup');
+    }
+  };
+
+  const handleCreateBackup = async () => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
+
+      const accounts = await DatabaseService.getUserAccounts(user.id);
+      const categories = await DatabaseService.getUserCategories(user.id);
+      const transactions = await DatabaseService.getUserTransactions(user.id);
+      const goals = await DatabaseService.getUserGoals(user.id);
+
+      await ExportService.createBackup(
+        user,
+        accounts,
+        categories,
+        transactions,
+        goals
+      );
+    } catch (error) {
+      console.error('❌ Erro ao criar backup:', error);
+      Alert.alert('Erro', 'Não foi possível criar o backup');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectBackup = async (fileName: string) => {
+    Alert.alert(
+      '⚠️ Confirmar Restauração',
+      `Deseja restaurar o backup:\n"${fileName}"?\n\nISTO IRÁ SUBSTITUIR TODOS OS DADOS ATUAIS!`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Restaurar',
+          style: 'destructive',
+          onPress: () => restoreBackup(fileName),
+        },
+      ]
+    );
+  };
+
+  const restoreBackup = async (fileName: string) => {
+    try {
+      setLoading(true);
+      setShowBackupList(false);
+
+      const filePath = `${RNFS.DownloadDirectoryPath}/${fileName}`;
+
+      // Ler backup
+      const backup = await ExportService.readBackupFile(filePath);
+
+      // Mostrar detalhes
+      Alert.alert(
+        'Confirmar Dados',
+        `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
+        `📊 Conteúdo:\n` +
+        `• ${backup.data.accounts.length} contas\n` +
+        `• ${backup.data.categories.length} categorias\n` +
+        `• ${backup.data.transactions.length} transações\n` +
+        `• ${backup.data.goals.length} metas\n\n` +
+        `Confirma a restauração?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Sim, Restaurar',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await DatabaseService.restoreFromBackup(backup);
+                
+                Alert.alert(
+                  '✅ Sucesso!',
+                  'Backup restaurado com sucesso!\n\nO app será recarregado.',
+                  [
+                    {
+                      text: 'OK',
+                      onPress: () => {
+                        loadData();
+                        navigation.navigate('Home');
+                      },
+                    },
+                  ]
+                );
+              } catch (error) {
+                console.error('❌ Erro ao restaurar:', error);
+                Alert.alert('Erro', 'Não foi possível restaurar o backup');
+              } finally {
+                setLoading(false);
+              }
+            },
+          },
+        ]
+      );
+    } catch (error: any) {
+      console.error('❌ Erro ao processar backup:', error);
+      Alert.alert('Erro', error.message || 'Não foi possível ler o arquivo de backup');
+      setLoading(false);
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    Alert.alert(
+      '📥 Restaurar Backup',
+      'Para restaurar um backup:\n\n1. Certifique-se de que o arquivo de backup (.json) está na pasta Downloads\n2. Selecione o arquivo na lista\n\nDeseja continuar?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Ver Backups',
+          onPress: loadBackupFiles,
+        },
+      ]
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#00897B" />
+        <Text style={styles.loadingText}>Processando...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      {/* Informações do Usuário */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>👤 Usuário</Text>
+        <View style={styles.card}>
+          <Text style={styles.userName}>{user?.name || 'Usuário'}</Text>
+          <Text style={styles.userEmail}>{user?.email || 'email@exemplo.com'}</Text>
+        </View>
+      </View>
+
+      {/* Estatísticas */}
+      {stats && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>📊 Estatísticas</Text>
+          <View style={styles.card}>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Contas:</Text>
+              <Text style={styles.statValue}>{stats.accounts}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Categorias:</Text>
+              <Text style={styles.statValue}>{stats.categories}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Transações:</Text>
+              <Text style={styles.statValue}>{stats.transactions}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Metas:</Text>
+              <Text style={styles.statValue}>{stats.goals}</Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Backup e Restauração */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>💾 Backup</Text>
+        
+        <TouchableOpacity style={styles.button} onPress={handleCreateBackup}>
+          <Text style={styles.buttonIcon}>📦</Text>
+          <View style={styles.buttonContent}>
+            <Text style={styles.buttonTitle}>Criar Backup</Text>
+            <Text style={styles.buttonSubtitle}>
+              Exportar todos os dados
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.button, styles.buttonDanger]} 
+          onPress={handleRestoreBackup}
+        >
+          <Text style={styles.buttonIcon}>📥</Text>
+          <View style={styles.buttonContent}>
+            <Text style={styles.buttonTitle}>Restaurar Backup</Text>
+            <Text style={styles.buttonSubtitle}>
+              Importar dados da pasta Downloads
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* Lista de Backups */}
+        {showBackupList && (
+          <View style={styles.backupListContainer}>
+            <View style={styles.backupListHeader}>
+              <Text style={styles.backupListTitle}>📋 Backups Disponíveis</Text>
+              <TouchableOpacity onPress={() => setShowBackupList(false)}>
+                <Text style={styles.backupListClose}>✖</Text>
+              </TouchableOpacity>
+            </View>
+            
+            {backupFiles.length > 0 ? (
+              <FlatList
+                data={backupFiles}
+                keyExtractor={item => item}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={styles.backupItem}
+                    onPress={() => handleSelectBackup(item)}
+                  >
+                    <Text style={styles.backupItemIcon}>📄</Text>
+                    <Text style={styles.backupItemName} numberOfLines={2}>
+                      {item}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                scrollEnabled={false}
+              />
+            ) : (
+              <View style={styles.emptyBackups}>
+                <Text style={styles.emptyBackupsText}>
+                  Nenhum backup encontrado na pasta Downloads
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+
+      {/* Sobre */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>ℹ️ Sobre</Text>
+        <View style={styles.card}>
+          <Text style={styles.aboutTitle}>Mobile Finance Manager</Text>
+          <Text style={styles.aboutVersion}>Versão 1.0</Text>
+          <Text style={styles.aboutDescription}>
+            Aplicativo de controle financeiro pessoal
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5F5F5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 12,
+  },
+  card: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  userName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#757575',
+  },
+  statRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
+  },
+  statLabel: {
+    fontSize: 16,
+    color: '#424242',
+  },
+  statValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#00897B',
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  buttonDanger: {
+    borderWidth: 2,
+    borderColor: '#FF9800',
+  },
+  buttonIcon: {
+    fontSize: 32,
+    marginRight: 16,
+  },
+  buttonContent: {
+    flex: 1,
+  },
+  buttonTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  buttonSubtitle: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  backupListContainer: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  backupListHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  backupListTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#212121',
+  },
+  backupListClose: {
+    fontSize: 18,
+    color: '#757575',
+  },
+  backupItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F5F5F5',
+    marginBottom: 8,
+  },
+  backupItemIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  backupItemName: {
+    flex: 1,
+    fontSize: 13,
+    color: '#424242',
+  },
+  emptyBackups: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyBackupsText: {
+    fontSize: 14,
+    color: '#757575',
+    textAlign: 'center',
+  },
+  aboutTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  aboutVersion: {
+    fontSize: 14,
+    color: '#757575',
+    marginBottom: 8,
+  },
+  aboutDescription: {
+    fontSize: 14,
+    color: '#424242',
+  },
+});

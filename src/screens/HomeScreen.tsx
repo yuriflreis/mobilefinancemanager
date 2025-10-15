@@ -148,6 +148,17 @@ export default function HomeScreen({ navigation }: any) {
             {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
           </Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.menuCard, styles.settingsCard]}
+          onPress={() => navigation.navigate('Settings')}
+        >
+          <Text style={styles.menuIcon}>⚙️</Text>
+          <Text style={styles.menuTitle}>Configurações</Text>
+          <Text style={styles.menuSubtitle}>
+            Backup e preferências
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Rodapé */}
@@ -255,6 +266,10 @@ const styles = StyleSheet.create({
   goalsCard: {
     borderLeftWidth: 4,
     borderLeftColor: '#F57C00',
+  },
+  settingsCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#607D8B',
   },
   menuIcon: {
     fontSize: 32,

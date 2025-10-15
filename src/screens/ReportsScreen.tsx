@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import { ExportService } from '../services/ExportService';
 import type { User } from '../database/models/User';
 import type { Transaction } from '../database/models/Transaction';
 import type { Category } from '../database/models/Category';
@@ -127,6 +128,33 @@ export default function ReportsScreen({ navigation }: any) {
     setSelectedYear(newYear);
   };
 
+  const handleExportReport = async () => {
+    if (!hasData) {
+      Alert.alert('Aviso', 'Não há dados para exportar neste mês');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      await ExportService.exportMonthlyReportText(
+        getMonthName(selectedMonth),
+        selectedYear,
+        monthlyReport.totalIncome,
+        monthlyReport.totalExpense,
+        monthlyReport.balance,
+        expensesByCategory,
+        topExpenses,
+        categories
+      );
+    } catch (error) {
+      console.error('❌ Erro ao exportar:', error);
+      Alert.alert('Erro', 'Não foi possível exportar o relatório');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
@@ -153,6 +181,17 @@ export default function ReportsScreen({ navigation }: any) {
           <Text style={styles.monthButtonText}>→</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Botão de Exportar */}
+      {hasData && (
+        <TouchableOpacity
+          style={styles.exportButton}
+          onPress={handleExportReport}
+        >
+          <Text style={styles.exportButtonIcon}>📄</Text>
+          <Text style={styles.exportButtonText}>Exportar Relatório</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Gráfico de Evolução do Saldo */}
       {balanceEvolution.length > 0 && (
@@ -336,6 +375,29 @@ const styles = StyleSheet.create({
   yearText: {
     fontSize: 14,
     color: '#E0F2F1',
+  },
+  exportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#4CAF50',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  exportButtonIcon: {
+    fontSize: 20,
+    marginRight: 8,
+  },
+  exportButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
   },
   section: {
     marginBottom: 24,

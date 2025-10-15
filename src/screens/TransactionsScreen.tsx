@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import { ExportService } from '../services/ExportService';
 import TransactionModal from '../components/TransactionModal';
 import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import TransferModal from '../components/TransferModal';
@@ -149,6 +150,40 @@ export default function TransactionsScreen({ navigation }: any) {
 
   const handleApplyFilters = (filters: FilterValues) => {
     setAppliedFilters(filters);
+  };
+
+  const handleExport = async () => {
+    if (filteredTransactions.length === 0) {
+      Alert.alert('Aviso', 'Não há transações para exportar');
+      return;
+    }
+
+    try {
+      const summary = ExportService.getExportSummary(filteredTransactions);
+      
+      Alert.alert(
+        'Exportar Transações',
+        `Deseja exportar ${filteredTransactions.length} transações?\n\n${summary}`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Exportar',
+            onPress: async () => {
+              setLoading(true);
+              await ExportService.exportTransactionsToCSV(
+                filteredTransactions,
+                accounts,
+                categories
+              );
+              setLoading(false);
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('❌ Erro ao exportar:', error);
+      Alert.alert('Erro', 'Não foi possível exportar');
+    }
   };
 
   const resetForm = () => {
@@ -348,6 +383,13 @@ export default function TransactionsScreen({ navigation }: any) {
             </Text>
           </TouchableOpacity>
         </View>
+        
+        <TouchableOpacity
+          style={styles.exportButton}
+          onPress={handleExport}
+        >
+          <Text style={styles.exportButtonText}>📄</Text>
+        </TouchableOpacity>
         
         <TouchableOpacity
           style={styles.advancedFilterButton}
@@ -673,6 +715,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#F57C00',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  exportButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  exportButtonText: {
+    fontSize: 20,
   },
   advancedFilterText: {
     fontSize: 20,

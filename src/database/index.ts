@@ -737,4 +737,140 @@ export const DatabaseService = {
       };
     }
   },
+
+  async restoreFromBackup(backup: any): Promise<void> {
+    try {
+      await database.write(async () => {
+        // Limpar dados existentes (soft delete)
+        const accounts = await database.get<Account>('accounts').query().fetch();
+        const transactions = await database.get<Transaction>('transactions').query().fetch();
+        const goals = await database.get<Goal>('goals').query().fetch();
+        
+        for (const account of accounts) {
+          await account.update(() => {
+            account.isActive = false;
+          });
+        }
+
+        // Restaurar user (atualizar o existente)
+        const users = await database.get<User>('users').query().fetch();
+        if (users.length > 0) {
+          const user = users[0];
+          await user.update(() => {
+            user.name = backup.data.user.name;
+            user.email = backup.data.user.email;
+            user.currency = backup.data.user.currency;
+          });
+        }
+
+        const userId = users.length > 0 ? users[0].id : '';
+
+        // Restaurar accounts
+        for (const accData of backup.data.accounts) {
+          await database.get<Account>('accounts').create(account => {
+            account.userId = userId;
+            account.name = accData.name;
+            account.type = accData.type;
+            account.bankName = accData.bankName || '';
+            account.initialBalance = accData.initialBalance;
+            account.currentBalance = accData.currentBalance;
+            account.color = accData.color;
+            account.icon = accData.icon;
+            account.isActive = accData.isActive !== false;
+            account.includeInTotal = true;
+            account.syncStatus = 1;
+          });
+        }
+
+        // Mapear IDs antigos para novos
+        const newAccounts = await database.get<Account>('accounts')
+          .query(Q.where('user_id', userId), Q.where('is_active', true))
+          .fetch();
+        
+        const accountIdMap = new Map();
+        backup.data.accounts.forEach((oldAcc: any, index: number) => {
+          if (newAccounts[index]) {
+            accountIdMap.set(oldAcc.id, newAccounts[index].id);
+          }
+        });
+
+        // Restaurar categories (apenas as customizadas)
+        const customCategories = backup.data.categories.filter((c: any) => !c.isDefault);
+        for (const catData of customCategories) {
+          await database.get<Category>('categories').create(category => {
+            category.userId = userId;
+            category.name = catData.name;
+            category.type = catData.type;
+            category.color = catData.color;
+            category.icon = catData.icon;
+            category.isDefault = false;
+            category.syncStatus = 1;
+          });
+        }
+
+        // Mapear IDs de categorias
+        const allCategories = await database.get<Category>('categories')
+          .query(Q.where('user_id', userId))
+          .fetch();
+        
+        const categoryIdMap = new Map();
+        backup.data.categories.forEach((oldCat: any) => {
+          const newCat = allCategories.find(c => 
+            c.name === oldCat.name && c.type === oldCat.type
+          );
+          if (newCat) {
+            categoryIdMap.set(oldCat.id, newCat.id);
+          }
+        });
+
+        // Restaurar transactions
+        for (const txnData of backup.data.transactions) {
+          const newAccountId = accountIdMap.get(txnData.accountId);
+          if (!newAccountId) continue;
+
+          const newCategoryId = txnData.categoryId ? categoryIdMap.get(txnData.categoryId) : undefined;
+          const newTransferToId = txnData.transferToAccountId ? accountIdMap.get(txnData.transferToAccountId) : undefined;
+
+          await database.get<Transaction>('transactions').create(txn => {
+            txn.userId = userId;
+            txn.accountId = newAccountId;
+            txn.categoryId = newCategoryId;
+            txn.transferToAccountId = newTransferToId;
+            txn.type = txnData.type;
+            txn.amount = txnData.amount;
+            txn.description = txnData.description;
+            txn.transactionDate = txnData.transactionDate;
+            txn.syncStatus = 1;
+          });
+        }
+
+        // Restaurar goals
+        for (const goalData of backup.data.goals) {
+          const newCategoryId = goalData.categoryId ? categoryIdMap.get(goalData.categoryId) : undefined;
+
+          await database.get<Goal>('goals').create(goal => {
+            goal.userId = userId;
+            goal.name = goalData.name;
+            goal.description = goalData.description || '';
+            goal.type = goalData.type;
+            goal.targetAmount = goalData.targetAmount;
+            goal.currentAmount = goalData.currentAmount;
+            goal.categoryId = newCategoryId;
+            goal.startDate = goalData.startDate;
+            goal.endDate = goalData.endDate;
+            goal.color = goalData.color;
+            goal.icon = goalData.icon;
+            goal.isActive = goalData.isActive !== false;
+            goal.isCompleted = goalData.isCompleted || false;
+            goal.syncStatus = 1;
+          });
+        }
+      });
+
+      console.log('✅ Backup restaurado com sucesso');
+    } catch (error) {
+      console.error('❌ Erro ao restaurar backup:', error);
+      throw error;
+    }
+  },
 };
