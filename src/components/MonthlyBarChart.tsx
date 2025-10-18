@@ -17,7 +17,7 @@ interface Props {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-export default function MonthlyBarChart({ data }: Props) {
+function MonthlyBarChart({ data }: Props) {
   // Se não houver dados, não renderizar
   if (data.length === 0) {
     return null;
@@ -136,3 +136,5 @@ const styles = StyleSheet.create({
     color: '#424242',
   },
 });
+
+export default React.memo(MonthlyBarChart);

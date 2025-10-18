@@ -1,18 +1,23 @@
-// src/components/GoalModal.tsx
-import React, { useState, useEffect } from 'react';
+// src/components/GoalModal.tsx (REFATORADO)
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
-  ScrollView,
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Category } from '../database/models/Category';
 import { GoalType, CategoryType } from '../constants/enums';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import BaseModal from './common/BaseModal';
+import ChipSelector from './common/ChipSelector';
+import MoneyInput from './common/MoneyInput';
+import FormInput from './common/FormInput';
+import FormButtons from './common/FormButtons';
+import { parseMoneyToNumber } from '../utils/currency';
 
 interface GoalModalProps {
   visible: boolean;
@@ -43,37 +48,46 @@ export default function GoalModal({
     }
   }, [visible]);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setGoalType(GoalType.SAVINGS);
     setName('');
     setDescription('');
     setTargetAmount('');
     setSelectedCategory('');
     setDurationMonths('6');
-  };
+  }, []);
 
-  const handleCreate = async () => {
+  const validateForm = useCallback(() => {
     if (!name.trim()) {
       Alert.alert('Erro', 'Informe o nome da meta');
-      return;
+      return false;
     }
 
-    const amount = parseFloat(targetAmount.replace(',', '.'));
+    const amount = parseMoneyToNumber(targetAmount);
     if (!amount || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
-      return;
+      return false;
     }
 
     if (goalType === GoalType.CATEGORY_LIMIT && !selectedCategory) {
       Alert.alert('Erro', 'Selecione uma categoria');
-      return;
+      return false;
     }
 
     const months = parseInt(durationMonths);
     if (!months || months < 1) {
       Alert.alert('Erro', 'Duração deve ser pelo menos 1 mês');
-      return;
+      return false;
     }
+
+    return true;
+  }, [name, targetAmount, goalType, selectedCategory, durationMonths]);
+
+  const handleCreate = useCallback(async () => {
+    if (!validateForm()) return;
+
+    const amount = parseMoneyToNumber(targetAmount);
+    const months = parseInt(durationMonths);
 
     try {
       setLoading(true);
@@ -91,7 +105,7 @@ export default function GoalModal({
         categoryId: goalType === GoalType.CATEGORY_LIMIT ? selectedCategory : undefined,
         startDate,
         endDate,
-        color: goalType === GoalType.SAVINGS ? '#4CAF50' : '#FF9800',
+        color: goalType === GoalType.SAVINGS ? Colors.success : Colors.warning,
         icon: goalType === GoalType.SAVINGS ? '💰' : '🎯',
       });
 
@@ -104,421 +118,265 @@ export default function GoalModal({
       onClose();
     } catch (error) {
       console.error('❌ Erro ao criar meta:', error);
-      Alert.alert('Erro', 'Não foi possível criar a meta');
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível criar a meta');
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId, name, description, targetAmount, goalType, selectedCategory, durationMonths, validateForm, onSuccess, onClose, resetForm]);
+
+  const handleCancel = useCallback(() => {
+    resetForm();
+    onClose();
+  }, [onClose, resetForm]);
+
+  const handleTypeChange = useCallback((type: number) => {
+    setGoalType(type);
+    setSelectedCategory('');
+  }, []);
+
+  const incrementDuration = useCallback(() => {
+    setDurationMonths(String(parseInt(durationMonths || '0') + 1));
+  }, [durationMonths]);
+
+  const decrementDuration = useCallback(() => {
+    setDurationMonths(String(Math.max(1, parseInt(durationMonths || '1') - 1)));
+  }, [durationMonths]);
 
   const expenseCategories = categories.filter(c => c.type === CategoryType.EXPENSE);
 
+  const getPreviewText = () => {
+    if (!targetAmount || !durationMonths) return '';
+    
+    const amount = parseMoneyToNumber(targetAmount).toFixed(2);
+    const months = parseInt(durationMonths);
+    const monthLabel = months === 1 ? 'mês' : 'meses';
+    
+    if (goalType === GoalType.SAVINGS) {
+      return `💰 Economize R$ ${amount} em ${months} ${monthLabel}`;
+    } else {
+      const categoryName = expenseCategories.find(c => c.id === selectedCategory)?.name || 'categoria';
+      return `🎯 Gaste no máximo R$ ${amount}/mês em ${categoryName}`;
+    }
+  };
+
   return (
-    <Modal
+    <BaseModal
       visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
+      title="🎯 Nova Meta Financeira"
+      subtitle="Defina um objetivo e acompanhe seu progresso"
+      onClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <Text style={styles.modalTitle}>🎯 Nova Meta Financeira</Text>
-              <Text style={styles.modalSubtitle}>
-                Defina um objetivo e acompanhe seu progresso
-              </Text>
-            </View>
+      <Text style={styles.label}>Tipo de Meta</Text>
+      <View style={styles.typeContainer}>
+        <TouchableOpacity
+          style={[
+            styles.typeButton,
+            goalType === GoalType.SAVINGS && styles.typeButtonActive,
+          ]}
+          onPress={() => handleTypeChange(GoalType.SAVINGS)}
+        >
+          <Text style={styles.typeIcon}>💰</Text>
+          <Text
+            style={[
+              styles.typeButtonText,
+              goalType === GoalType.SAVINGS && styles.typeButtonTextActive,
+            ]}
+          >
+            Economia
+          </Text>
+          <Text style={styles.typeButtonSubtext}>Guardar dinheiro</Text>
+        </TouchableOpacity>
 
-            {/* Tipo de Meta */}
-            <Text style={styles.label}>Tipo de Meta</Text>
-            <View style={styles.typeContainer}>
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  goalType === GoalType.SAVINGS && styles.typeButtonActive,
-                ]}
-                onPress={() => {
-                  setGoalType(GoalType.SAVINGS);
-                  setSelectedCategory('');
-                }}
-              >
-                <Text style={styles.typeIcon}>💰</Text>
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    goalType === GoalType.SAVINGS && styles.typeButtonTextActive,
-                  ]}
-                >
-                  Economia
-                </Text>
-                <Text style={styles.typeButtonSubtext}>
-                  Guardar dinheiro
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  goalType === GoalType.CATEGORY_LIMIT && styles.typeButtonActive,
-                ]}
-                onPress={() => setGoalType(GoalType.CATEGORY_LIMIT)}
-              >
-                <Text style={styles.typeIcon}>🎯</Text>
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    goalType === GoalType.CATEGORY_LIMIT && styles.typeButtonTextActive,
-                  ]}
-                >
-                  Limite
-                </Text>
-                <Text style={styles.typeButtonSubtext}>
-                  Controlar gastos
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Nome */}
-            <Text style={styles.label}>Nome da Meta</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={
-                goalType === GoalType.SAVINGS
-                  ? 'Ex: Guardar para viagem'
-                  : 'Ex: Economizar em alimentação'
-              }
-              value={name}
-              onChangeText={setName}
-            />
-
-            {/* Categoria (só para limites) */}
-            {goalType === GoalType.CATEGORY_LIMIT && (
-              <>
-                <Text style={styles.label}>Categoria</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.categoryScroll}
-                >
-                  {expenseCategories.map(cat => (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[
-                        styles.categoryChip,
-                        selectedCategory === cat.id && styles.categoryChipActive,
-                        { borderColor: cat.color },
-                      ]}
-                      onPress={() => setSelectedCategory(cat.id)}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryChipText,
-                          selectedCategory === cat.id && styles.categoryChipTextActive,
-                        ]}
-                      >
-                        {cat.icon} {cat.name}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            {/* Valor */}
-            <Text style={styles.label}>
-              {goalType === GoalType.SAVINGS ? 'Quanto quer guardar?' : 'Limite máximo de gastos'}
-            </Text>
-            <View style={styles.amountContainer}>
-              <Text style={styles.currencySymbol}>R$</Text>
-              <TextInput
-                style={styles.amountInput}
-                placeholder="0,00"
-                keyboardType="decimal-pad"
-                value={targetAmount}
-                onChangeText={setTargetAmount}
-              />
-            </View>
-
-            {/* Duração */}
-            <Text style={styles.label}>Duração (meses)</Text>
-            <View style={styles.durationContainer}>
-              <TouchableOpacity
-                style={styles.durationButton}
-                onPress={() => setDurationMonths(String(Math.max(1, parseInt(durationMonths || '1') - 1)))}
-              >
-                <Text style={styles.durationButtonText}>-</Text>
-              </TouchableOpacity>
-              <TextInput
-                style={styles.durationInput}
-                keyboardType="number-pad"
-                value={durationMonths}
-                onChangeText={setDurationMonths}
-                textAlign="center"
-              />
-              <TouchableOpacity
-                style={styles.durationButton}
-                onPress={() => setDurationMonths(String(parseInt(durationMonths || '0') + 1))}
-              >
-                <Text style={styles.durationButtonText}>+</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Descrição */}
-            <Text style={styles.label}>Descrição (opcional)</Text>
-            <TextInput
-              style={[styles.input, styles.inputMultiline]}
-              placeholder="Ex: Juntar R$ 5.000 para viajar nas férias"
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={3}
-            />
-
-            {/* Preview */}
-            {targetAmount && durationMonths && (
-              <View style={styles.previewBox}>
-                <Text style={styles.previewTitle}>Preview:</Text>
-                <Text style={styles.previewText}>
-                  {goalType === GoalType.SAVINGS
-                    ? `💰 Economize R$ ${parseFloat(targetAmount.replace(',', '.')).toFixed(2)} em ${durationMonths} ${parseInt(durationMonths) === 1 ? 'mês' : 'meses'}`
-                    : `🎯 Gaste no máximo R$ ${parseFloat(targetAmount.replace(',', '.')).toFixed(2)}/mês em ${expenseCategories.find(c => c.id === selectedCategory)?.name || 'categoria'}`
-                  }
-                </Text>
-              </View>
-            )}
-
-            {/* Botões */}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => {
-                  resetForm();
-                  onClose();
-                }}
-                disabled={loading}
-              >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalButton,
-                  styles.saveButton,
-                  loading && styles.disabledButton,
-                ]}
-                onPress={handleCreate}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Criando...' : 'Criar Meta'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
+        <TouchableOpacity
+          style={[
+            styles.typeButton,
+            goalType === GoalType.CATEGORY_LIMIT && styles.typeButtonActive,
+          ]}
+          onPress={() => handleTypeChange(GoalType.CATEGORY_LIMIT)}
+        >
+          <Text style={styles.typeIcon}>🎯</Text>
+          <Text
+            style={[
+              styles.typeButtonText,
+              goalType === GoalType.CATEGORY_LIMIT && styles.typeButtonTextActive,
+            ]}
+          >
+            Limite
+          </Text>
+          <Text style={styles.typeButtonSubtext}>Controlar gastos</Text>
+        </TouchableOpacity>
       </View>
-    </Modal>
+
+      <FormInput
+        label="Nome da Meta"
+        placeholder={
+          goalType === GoalType.SAVINGS
+            ? 'Ex: Guardar para viagem'
+            : 'Ex: Economizar em alimentação'
+        }
+        value={name}
+        onChangeText={setName}
+      />
+
+      {goalType === GoalType.CATEGORY_LIMIT && (
+        <ChipSelector
+          label="Categoria"
+          items={expenseCategories.map(cat => ({
+            id: cat.id,
+            label: cat.name,
+            icon: cat.icon,
+            color: cat.color,
+          }))}
+          selectedId={selectedCategory}
+          onSelect={setSelectedCategory}
+        />
+      )}
+
+      <MoneyInput
+        label={goalType === GoalType.SAVINGS ? 'Quanto quer guardar?' : 'Limite máximo de gastos'}
+        value={targetAmount}
+        onChangeText={setTargetAmount}
+      />
+
+      <Text style={styles.label}>Duração (meses)</Text>
+      <View style={styles.durationContainer}>
+        <TouchableOpacity
+          style={styles.durationButton}
+          onPress={decrementDuration}
+        >
+          <Text style={styles.durationButtonText}>-</Text>
+        </TouchableOpacity>
+        <TextInput
+          style={styles.durationInput}
+          keyboardType="number-pad"
+          value={durationMonths}
+          onChangeText={setDurationMonths}
+          textAlign="center"
+        />
+        <TouchableOpacity
+          style={styles.durationButton}
+          onPress={incrementDuration}
+        >
+          <Text style={styles.durationButtonText}>+</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FormInput
+        label="Descrição (opcional)"
+        placeholder="Ex: Juntar R$ 5.000 para viajar nas férias"
+        value={description}
+        onChangeText={setDescription}
+        multiline
+        numberOfLines={3}
+      />
+
+      {getPreviewText() && (
+        <View style={styles.previewBox}>
+          <Text style={styles.previewTitle}>Preview:</Text>
+          <Text style={styles.previewText}>{getPreviewText()}</Text>
+        </View>
+      )}
+
+      <FormButtons
+        onCancel={handleCancel}
+        onSave={handleCreate}
+        saveLabel="Criar Meta"
+        loading={loading}
+      />
+    </BaseModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '90%',
-  },
-  header: {
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    color: '#757575',
-  },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#424242',
-    marginBottom: 8,
-    marginTop: 16,
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.lg,
   },
   typeContainer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   typeButton: {
     flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
     borderWidth: 2,
-    borderColor: '#E0E0E0',
-    backgroundColor: '#F5F5F5',
+    borderColor: Colors.veryLightGray,
+    backgroundColor: Colors.background,
     alignItems: 'center',
   },
   typeButtonActive: {
-    borderColor: '#4CAF50',
-    backgroundColor: '#FFF',
+    borderColor: Colors.success,
+    backgroundColor: Colors.white,
   },
   typeIcon: {
     fontSize: 32,
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   typeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#757575',
-    marginBottom: 4,
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.semibold,
+    color: Colors.gray,
+    marginBottom: Spacing.xs,
   },
   typeButtonTextActive: {
-    color: '#212121',
+    color: Colors.black,
   },
   typeButtonSubtext: {
-    fontSize: 12,
-    color: '#9E9E9E',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
-  },
-  inputMultiline: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  categoryScroll: {
-    marginBottom: 8,
-  },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 2,
-    marginRight: 8,
-    backgroundColor: '#F5F5F5',
-  },
-  categoryChipActive: {
-    backgroundColor: '#FFF',
-    borderWidth: 3,
-  },
-  categoryChipText: {
-    fontSize: 14,
-    color: '#757575',
-    fontWeight: '600',
-  },
-  categoryChipTextActive: {
-    color: '#212121',
-  },
-  amountContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    backgroundColor: '#FAFAFA',
-    paddingLeft: 12,
-  },
-  currencySymbol: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#424242',
-    marginRight: 8,
-  },
-  amountInput: {
-    flex: 1,
-    padding: 12,
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: FontSizes.xs,
+    color: Colors.lightGray,
   },
   durationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   durationButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F57C00',
+    backgroundColor: Colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   durationButtonText: {
     fontSize: 24,
-    color: '#FFF',
-    fontWeight: '600',
+    color: Colors.white,
+    fontWeight: FontWeights.semibold,
   },
   durationInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
+    borderColor: Colors.veryLightGray,
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
     fontSize: 24,
-    fontWeight: 'bold',
-    backgroundColor: '#FAFAFA',
+    fontWeight: FontWeights.bold,
+    backgroundColor: Colors.backgroundLight,
   },
   previewBox: {
     backgroundColor: '#FFF3E0',
-    padding: 12,
-    borderRadius: 8,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: '#FFE0B2',
-    marginTop: 16,
+    marginTop: Spacing.lg,
   },
   previewTitle: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
     color: '#E65100',
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   previewText: {
-    fontSize: 14,
+    fontSize: FontSizes.sm,
     color: '#E65100',
-    fontWeight: '500',
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#E0E0E0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-  },
-  saveButton: {
-    backgroundColor: '#F57C00',
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-  },
-  disabledButton: {
-    opacity: 0.5,
+    fontWeight: FontWeights.medium,
   },
 });

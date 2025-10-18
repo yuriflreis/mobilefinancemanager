@@ -26,8 +26,91 @@ export const database = new Database({
   modelClasses: [User, Account, Category, Transaction, Goal, RecurringRule],
 });
 
+// ============= CONFIGURAÇÕES PADRÃO =============
+
+const DEFAULT_ACCOUNTS = [
+  {
+    name: 'Dinheiro',
+    type: AccountType.CASH,
+    color: '#4CAF50',
+    icon: 'attach-money',
+    bankName: '',
+  },
+  {
+    name: 'Conta Corrente',
+    type: AccountType.CHECKING,
+    color: '#2196F3',
+    icon: 'account-balance',
+    bankName: 'Banco',
+  },
+  {
+    name: 'Poupança',
+    type: AccountType.SAVINGS,
+    color: '#FF9800',
+    icon: 'savings',
+    bankName: 'Banco',
+  },
+];
+
+const DEFAULT_CATEGORIES = [
+  // RECEITAS
+  { name: 'Salário', type: CategoryType.INCOME, color: '#4CAF50', icon: '💰' },
+  { name: 'Freelance', type: CategoryType.INCOME, color: '#8BC34A', icon: '💼' },
+  { name: 'Investimentos', type: CategoryType.INCOME, color: '#009688', icon: '📈' },
+  // DESPESAS
+  { name: 'Alimentação', type: CategoryType.EXPENSE, color: '#FF9800', icon: '🍔' },
+  { name: 'Transporte', type: CategoryType.EXPENSE, color: '#2196F3', icon: '🚗' },
+  { name: 'Saúde', type: CategoryType.EXPENSE, color: '#F44336', icon: '🏥' },
+  { name: 'Educação', type: CategoryType.EXPENSE, color: '#9C27B0', icon: '📚' },
+  { name: 'Lazer', type: CategoryType.EXPENSE, color: '#E91E63', icon: '🎮' },
+  { name: 'Moradia', type: CategoryType.EXPENSE, color: '#795548', icon: '🏠' },
+  { name: 'Vestuário', type: CategoryType.EXPENSE, color: '#607D8B', icon: '👔' },
+  { name: 'Outros', type: CategoryType.EXPENSE, color: '#9E9E9E', icon: '📦' },
+];
+
+// ============= VALIDAÇÕES =============
+
+const Validations = {
+  /**
+   * Valida se o valor é positivo
+   */
+  isPositiveAmount(amount: number): boolean {
+    return amount > 0;
+  },
+
+  /**
+   * Valida se as contas são diferentes (para transferências)
+   */
+  areDifferentAccounts(fromId: string, toId: string): boolean {
+    return fromId !== toId;
+  },
+
+  /**
+   * Valida se há saldo suficiente
+   */
+  hasSufficientBalance(currentBalance: number, amount: number): boolean {
+    return currentBalance >= amount;
+  },
+
+  /**
+   * Valida data
+   */
+  isValidDate(date: Date): boolean {
+    return date instanceof Date && !isNaN(date.getTime());
+  },
+
+  /**
+   * Valida período (startDate < endDate)
+   */
+  isValidPeriod(startDate: Date, endDate: Date): boolean {
+    return startDate < endDate;
+  },
+};
+
 // Database helper functions
 export const DatabaseService = {
+  // ============= USUÁRIOS =============
+
   async getCurrentUser(): Promise<User | null> {
     try {
       const users = await database.get<User>('users').query().fetch();
@@ -54,58 +137,44 @@ export const DatabaseService = {
     });
   },
 
+  // ============= CONTAS =============
+
+  /**
+   * Cria contas padrão (otimizado com array config)
+   */
   async createDefaultAccounts(userId: string): Promise<Account[]> {
     return await database.write(async () => {
-      const accounts = await Promise.all([
-        database.get<Account>('accounts').create(account => {
-          account.userId = userId;
-          account.name = 'Dinheiro';
-          account.type = AccountType.CASH;
-          account.initialBalance = 0;
-          account.currentBalance = 0;
-          account.color = '#4CAF50';
-          account.icon = 'attach-money';
-          account.isActive = true;
-          account.includeInTotal = true;
-          account.syncStatus = 1;
-        }),
-        database.get<Account>('accounts').create(account => {
-          account.userId = userId;
-          account.name = 'Conta Corrente';
-          account.type = AccountType.CHECKING;
-          account.bankName = 'Banco';
-          account.initialBalance = 0;
-          account.currentBalance = 0;
-          account.color = '#2196F3';
-          account.icon = 'account-balance';
-          account.isActive = true;
-          account.includeInTotal = true;
-          account.syncStatus = 1;
-        }),
-        database.get<Account>('accounts').create(account => {
-          account.userId = userId;
-          account.name = 'Poupança';
-          account.type = AccountType.SAVINGS;
-          account.bankName = 'Banco';
-          account.initialBalance = 0;
-          account.currentBalance = 0;
-          account.color = '#FF9800';
-          account.icon = 'savings';
-          account.isActive = true;
-          account.includeInTotal = true;
-          account.syncStatus = 1;
-        }),
-      ]);
-
-      return accounts;
+      return await Promise.all(
+        DEFAULT_ACCOUNTS.map(config =>
+          database.get<Account>('accounts').create(account => {
+            account.userId = userId;
+            account.name = config.name;
+            account.type = config.type;
+            account.bankName = config.bankName;
+            account.initialBalance = 0;
+            account.currentBalance = 0;
+            account.color = config.color;
+            account.icon = config.icon;
+            account.isActive = true;
+            account.includeInTotal = true;
+            account.syncStatus = 1;
+          })
+        )
+      );
     });
   },
 
-  async getUserAccounts(userId: string): Promise<Account[]> {
+  async getUserAccounts(userId: string, activeOnly: boolean = true): Promise<Account[]> {
     try {
+      const conditions = [Q.where('user_id', userId)];
+      
+      if (activeOnly) {
+        conditions.push(Q.where('is_active', true));
+      }
+
       return await database
         .get<Account>('accounts')
-        .query(Q.where('user_id', userId), Q.where('is_active', true))
+        .query(...conditions, Q.sortBy('name', Q.asc))
         .fetch();
     } catch (error) {
       console.error('❌ Error getting user accounts:', error);
@@ -113,116 +182,100 @@ export const DatabaseService = {
     }
   },
 
+  async createAccount(accountData: {
+    userId: string;
+    name: string;
+    type: number;
+    bankName?: string;
+    initialBalance?: number;
+    color?: string;
+    icon?: string;
+  }): Promise<Account> {
+    return await database.write(async () => {
+      return await database.get<Account>('accounts').create(account => {
+        account.userId = accountData.userId;
+        account.name = accountData.name;
+        account.type = accountData.type;
+        account.bankName = accountData.bankName || '';
+        account.initialBalance = accountData.initialBalance || 0;
+        account.currentBalance = accountData.initialBalance || 0;
+        account.color = accountData.color || '#2196F3';
+        account.icon = accountData.icon || 'account-balance';
+        account.isActive = true;
+        account.includeInTotal = true;
+        account.syncStatus = 1;
+      });
+    });
+  },
+
+  async updateAccount(
+    accountId: string,
+    updates: {
+      name?: string;
+      type?: number;
+      bankName?: string;
+      color?: string;
+      icon?: string;
+      includeInTotal?: boolean;
+      initialBalance?: number;
+      balanceDifference?: number;
+    }
+  ): Promise<Account> {
+    return await database.write(async () => {
+      const account = await database.get<Account>('accounts').find(accountId);
+      await account.update(() => {
+        if (updates.name !== undefined) account.name = updates.name;
+        if (updates.type !== undefined) account.type = updates.type;
+        if (updates.bankName !== undefined) account.bankName = updates.bankName;
+        if (updates.color !== undefined) account.color = updates.color;
+        if (updates.icon !== undefined) account.icon = updates.icon;
+        if (updates.includeInTotal !== undefined) account.includeInTotal = updates.includeInTotal;
+        
+        // Atualizar saldos se fornecido
+        if (updates.initialBalance !== undefined) {
+          const difference = updates.initialBalance - account.initialBalance;
+          account.initialBalance = updates.initialBalance;
+          account.currentBalance += difference;
+        } else if (updates.balanceDifference !== undefined) {
+          account.currentBalance += updates.balanceDifference;
+        }
+        
+        account.syncStatus = 1;
+      });
+      return account;
+    });
+  },
+
+  async deleteAccount(accountId: string): Promise<void> {
+    await database.write(async () => {
+      const account = await database.get<Account>('accounts').find(accountId);
+      await account.update(() => {
+        account.isActive = false;
+        account.syncStatus = 1;
+      });
+    });
+  },
+
   // ============= CATEGORIAS =============
-  
+
+  /**
+   * Cria categorias padrão (otimizado com array config)
+   */
   async createDefaultCategories(userId: string): Promise<Category[]> {
     return await database.write(async () => {
-      const categories = await Promise.all([
-        // RECEITAS
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Salário';
-          cat.type = CategoryType.INCOME;
-          cat.color = '#4CAF50';
-          cat.icon = '💰';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Freelance';
-          cat.type = CategoryType.INCOME;
-          cat.color = '#8BC34A';
-          cat.icon = '💼';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Investimentos';
-          cat.type = CategoryType.INCOME;
-          cat.color = '#009688';
-          cat.icon = '📈';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-
-        // DESPESAS
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Alimentação';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#FF9800';
-          cat.icon = '🍔';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Transporte';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#2196F3';
-          cat.icon = '🚗';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Saúde';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#F44336';
-          cat.icon = '🏥';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Educação';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#9C27B0';
-          cat.icon = '📚';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Lazer';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#E91E63';
-          cat.icon = '🎮';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Moradia';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#795548';
-          cat.icon = '🏠';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Vestuário';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#607D8B';
-          cat.icon = '👔';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-        database.get<Category>('categories').create(cat => {
-          cat.userId = userId;
-          cat.name = 'Outros';
-          cat.type = CategoryType.EXPENSE;
-          cat.color = '#9E9E9E';
-          cat.icon = '📦';
-          cat.isDefault = true;
-          cat.syncStatus = 1;
-        }),
-      ]);
-
-      return categories;
+      return await Promise.all(
+        DEFAULT_CATEGORIES.map(config =>
+          database.get<Category>('categories').create(cat => {
+            cat.userId = userId;
+            cat.name = config.name;
+            cat.type = config.type;
+            cat.color = config.color;
+            cat.icon = config.icon;
+            cat.isDefault = true;
+            cat.syncStatus = 1;
+          })
+        )
+      );
     });
   },
 
@@ -264,8 +317,31 @@ export const DatabaseService = {
     });
   },
 
+  async updateCategory(
+    categoryId: string,
+    updates: {
+      name?: string;
+      color?: string;
+      icon?: string;
+    }
+  ): Promise<Category> {
+    return await database.write(async () => {
+      const category = await database.get<Category>('categories').find(categoryId);
+      await category.update(() => {
+        if (updates.name !== undefined) category.name = updates.name;
+        if (updates.color !== undefined) category.color = updates.color;
+        if (updates.icon !== undefined) category.icon = updates.icon;
+        category.syncStatus = 1;
+      });
+      return category;
+    });
+  },
+
   // ============= TRANSAÇÕES =============
 
+  /**
+   * Cria transação com validações
+   */
   async createTransaction(transactionData: {
     userId: string;
     accountId: string;
@@ -274,8 +350,28 @@ export const DatabaseService = {
     amount: number;
     description: string;
     transactionDate?: Date;
+    recurrenceRuleId?: string;
   }): Promise<Transaction> {
+    // Validações
+    if (!Validations.isPositiveAmount(transactionData.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    if (transactionData.transactionDate && !Validations.isValidDate(transactionData.transactionDate)) {
+      throw new Error('Data inválida');
+    }
+
     return await database.write(async () => {
+      const account = await database.get<Account>('accounts').find(transactionData.accountId);
+
+      // Validar saldo para despesas
+      if (
+        transactionData.type === TransactionType.EXPENSE &&
+        !Validations.hasSufficientBalance(account.currentBalance, transactionData.amount)
+      ) {
+        console.warn('⚠️ Saldo insuficiente, mas criando transação mesmo assim');
+      }
+
       const transaction = await database.get<Transaction>('transactions').create(txn => {
         txn.userId = transactionData.userId;
         txn.accountId = transactionData.accountId;
@@ -284,10 +380,11 @@ export const DatabaseService = {
         txn.amount = transactionData.amount;
         txn.description = transactionData.description;
         txn.transactionDate = (transactionData.transactionDate || new Date()).getTime();
+        txn.recurrenceRuleId = transactionData.recurrenceRuleId;
         txn.syncStatus = 1;
       });
 
-      const account = await database.get<Account>('accounts').find(transactionData.accountId);
+      // Atualizar saldo da conta
       await account.update(() => {
         if (transactionData.type === TransactionType.INCOME) {
           account.currentBalance += transactionData.amount;
@@ -298,6 +395,107 @@ export const DatabaseService = {
       });
 
       return transaction;
+    });
+  },
+
+  /**
+   * Atualiza transação (com recalculo de saldos)
+   */
+  async updateTransaction(
+    transactionId: string,
+    updates: {
+      accountId?: string;
+      categoryId?: string;
+      amount?: number;
+      description?: string;
+      transactionDate?: Date;
+    }
+  ): Promise<Transaction> {
+    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    return await database.write(async () => {
+      const transaction = await database.get<Transaction>('transactions').find(transactionId);
+      const oldAccountId = transaction.accountId;
+      const oldAmount = transaction.amount;
+      const oldAccount = await database.get<Account>('accounts').find(oldAccountId);
+
+      // Reverter saldo antigo
+      await oldAccount.update(() => {
+        if (transaction.type === TransactionType.INCOME) {
+          oldAccount.currentBalance -= oldAmount;
+        } else if (transaction.type === TransactionType.EXPENSE) {
+          oldAccount.currentBalance += oldAmount;
+        }
+      });
+
+      // Atualizar transação
+      await transaction.update(() => {
+        if (updates.accountId !== undefined) transaction.accountId = updates.accountId;
+        if (updates.categoryId !== undefined) transaction.categoryId = updates.categoryId;
+        if (updates.amount !== undefined) transaction.amount = updates.amount;
+        if (updates.description !== undefined) transaction.description = updates.description;
+        if (updates.transactionDate !== undefined) {
+          transaction.transactionDate = updates.transactionDate.getTime();
+        }
+        transaction.syncStatus = 1;
+      });
+
+      // Aplicar novo saldo
+      const newAccountId = updates.accountId || oldAccountId;
+      const newAmount = updates.amount || oldAmount;
+      const newAccount = await database.get<Account>('accounts').find(newAccountId);
+
+      await newAccount.update(() => {
+        if (transaction.type === TransactionType.INCOME) {
+          newAccount.currentBalance += newAmount;
+        } else if (transaction.type === TransactionType.EXPENSE) {
+          newAccount.currentBalance -= newAmount;
+        }
+        newAccount.syncStatus = 1;
+      });
+
+      return transaction;
+    });
+  },
+
+  /**
+   * Deleta transação (soft delete + recalcula saldo)
+   */
+  async deleteTransaction(transactionId: string): Promise<void> {
+    await database.write(async () => {
+      const transaction = await database.get<Transaction>('transactions').find(transactionId);
+      
+      // Reverter saldo antes de deletar
+      if (transaction.type !== TransactionType.TRANSFER) {
+        const account = await database.get<Account>('accounts').find(transaction.accountId);
+        await account.update(() => {
+          if (transaction.type === TransactionType.INCOME) {
+            account.currentBalance -= transaction.amount;
+          } else if (transaction.type === TransactionType.EXPENSE) {
+            account.currentBalance += transaction.amount;
+          }
+          account.syncStatus = 1;
+        });
+      } else {
+        // Para transferências, reverter ambas as contas
+        const fromAccount = await database.get<Account>('accounts').find(transaction.accountId);
+        const toAccount = await database.get<Account>('accounts').find(transaction.transferToAccountId!);
+        
+        await fromAccount.update(() => {
+          fromAccount.currentBalance += transaction.amount;
+          fromAccount.syncStatus = 1;
+        });
+        
+        await toAccount.update(() => {
+          toAccount.currentBalance -= transaction.amount;
+          toAccount.syncStatus = 1;
+        });
+      }
+
+      // Soft delete
+      await transaction.markAsDeleted();
     });
   },
 
@@ -318,6 +516,9 @@ export const DatabaseService = {
     }
   },
 
+  /**
+   * Cria transferência entre contas com validações
+   */
   async createTransfer(transferData: {
     userId: string;
     fromAccountId: string;
@@ -326,7 +527,22 @@ export const DatabaseService = {
     description: string;
     transactionDate?: Date;
   }): Promise<Transaction> {
+    // Validações
+    if (!Validations.isPositiveAmount(transferData.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    if (!Validations.areDifferentAccounts(transferData.fromAccountId, transferData.toAccountId)) {
+      throw new Error('As contas de origem e destino devem ser diferentes');
+    }
+
     return await database.write(async () => {
+      const fromAccount = await database.get<Account>('accounts').find(transferData.fromAccountId);
+
+      if (!Validations.hasSufficientBalance(fromAccount.currentBalance, transferData.amount)) {
+        throw new Error('Saldo insuficiente na conta de origem');
+      }
+
       // Criar a transação de transferência
       const transaction = await database.get<Transaction>('transactions').create(txn => {
         txn.userId = transferData.userId;
@@ -340,7 +556,6 @@ export const DatabaseService = {
       });
 
       // Atualizar saldo da conta de origem (diminui)
-      const fromAccount = await database.get<Account>('accounts').find(transferData.fromAccountId);
       await fromAccount.update(() => {
         fromAccount.currentBalance -= transferData.amount;
         fromAccount.syncStatus = 1;
@@ -374,7 +589,7 @@ export const DatabaseService = {
     }
   },
 
-  // ============= RELATÓRIOS E ANÁLISES =============
+  // ============= RELATÓRIOS E ANÁLISES (OTIMIZADO) =============
 
   async getMonthlyReport(userId: string, year: number, month: number) {
     try {
@@ -404,7 +619,6 @@ export const DatabaseService = {
           totalExpense += txn.amount;
           transactionsCount.expense++;
         }
-        // TransactionType.TRANSFER é ignorado
       });
 
       const balance = totalIncome - totalExpense;
@@ -518,60 +732,57 @@ export const DatabaseService = {
     }
   },
 
+  /**
+   * Relatório de múltiplos meses (OTIMIZADO com Promise.all)
+   */
   async getLastMonthsReport(userId: string, monthsCount: number = 6) {
     try {
-      const result = [];
       const today = new Date();
       
-      // Buscar dados dos últimos N meses
+      // Gerar array de promessas
+      const promises = [];
       for (let i = monthsCount - 1; i >= 0; i--) {
         const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
         const year = date.getFullYear();
         const month = date.getMonth() + 1;
         
-        const report = await this.getMonthlyReport(userId, year, month);
-        
-        result.push({
-          month: month,
-          year: year,
-          monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
-          totalIncome: report.totalIncome,
-          totalExpense: report.totalExpense,
-          balance: report.balance,
-        });
+        promises.push(
+          this.getMonthlyReport(userId, year, month).then(report => ({
+            month: month,
+            year: year,
+            monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+            totalIncome: report.totalIncome,
+            totalExpense: report.totalExpense,
+            balance: report.balance,
+          }))
+        );
       }
       
-      return result;
+      // Executar todas em paralelo
+      return await Promise.all(promises);
     } catch (error) {
       console.error('❌ Error getting last months report:', error);
       return [];
     }
   },
 
+  /**
+   * Evolução do saldo (OTIMIZADO com Promise.all)
+   */
   async getBalanceEvolution(userId: string, monthsCount: number = 6) {
     try {
-      const result = [];
-      const today = new Date();
+      const reports = await this.getLastMonthsReport(userId, monthsCount);
+      
       let accumulatedBalance = 0;
-      
-      // Calcular saldo acumulado mês a mês
-      for (let i = monthsCount - 1; i >= 0; i--) {
-        const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
-        
-        const report = await this.getMonthlyReport(userId, year, month);
+      return reports.map(report => {
         accumulatedBalance += report.balance;
-        
-        result.push({
-          month: month,
-          year: year,
-          monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+        return {
+          month: report.month,
+          year: report.year,
+          monthName: report.monthName,
           balance: accumulatedBalance,
-        });
-      }
-      
-      return result;
+        };
+      });
     } catch (error) {
       console.error('❌ Error getting balance evolution:', error);
       return [];
@@ -610,6 +821,15 @@ export const DatabaseService = {
     color?: string;
     icon?: string;
   }): Promise<Goal> {
+    // Validações
+    if (!Validations.isPositiveAmount(goalData.targetAmount)) {
+      throw new Error('Valor da meta deve ser positivo');
+    }
+
+    if (!Validations.isValidPeriod(goalData.startDate, goalData.endDate)) {
+      throw new Error('Data final deve ser posterior à data inicial');
+    }
+
     return await database.write(async () => {
       return await database.get<Goal>('goals').create(goal => {
         goal.userId = goalData.userId;
@@ -689,13 +909,15 @@ export const DatabaseService = {
     }
   },
 
+  /**
+   * Atualiza progresso de todas as metas (OTIMIZADO com Promise.all)
+   */
   async updateAllGoalsProgress(userId: string): Promise<void> {
     try {
       const goals = await this.getUserGoals(userId, true);
       
-      for (const goal of goals) {
-        await this.updateGoalProgress(goal.id);
-      }
+      // Executar atualizações em paralelo
+      await Promise.all(goals.map(goal => this.updateGoalProgress(goal.id)));
     } catch (error) {
       console.error('❌ Error updating all goals:', error);
     }
@@ -711,13 +933,18 @@ export const DatabaseService = {
     });
   },
 
+  // ============= UTILITÁRIOS =============
+
   async getDatabaseStats() {
     try {
-      const usersCount = await database.get<User>('users').query().fetchCount();
-      const accountsCount = await database.get<Account>('accounts').query().fetchCount();
-      const categoriesCount = await database.get<Category>('categories').query().fetchCount();
-      const transactionsCount = await database.get<Transaction>('transactions').query().fetchCount();
-      const goalsCount = await database.get<Goal>('goals').query().fetchCount();
+      // Executar todas as contagens em paralelo
+      const [usersCount, accountsCount, categoriesCount, transactionsCount, goalsCount] = await Promise.all([
+        database.get<User>('users').query().fetchCount(),
+        database.get<Account>('accounts').query().fetchCount(),
+        database.get<Category>('categories').query().fetchCount(),
+        database.get<Transaction>('transactions').query().fetchCount(),
+        database.get<Goal>('goals').query().fetchCount(),
+      ]);
       
       return {
         users: usersCount,
@@ -744,8 +971,6 @@ export const DatabaseService = {
       await database.write(async () => {
         // Limpar dados existentes (soft delete)
         const accounts = await database.get<Account>('accounts').query().fetch();
-        const transactions = await database.get<Transaction>('transactions').query().fetch();
-        const goals = await database.get<Goal>('goals').query().fetch();
         
         for (const account of accounts) {
           await account.update(() => {

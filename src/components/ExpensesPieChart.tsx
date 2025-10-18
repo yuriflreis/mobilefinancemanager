@@ -16,7 +16,7 @@ interface Props {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-export default function ExpensesPieChart({ data }: Props) {
+function ExpensesPieChart({ data }: Props) {
   // Preparar dados para o gráfico
   const chartData = data.map((item, index) => ({
     name: item.categoryIcon,
@@ -103,3 +103,5 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+export default React.memo(ExpensesPieChart);

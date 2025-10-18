@@ -1,17 +1,23 @@
-import React, { useState } from 'react';
+// src/components/AccountModal.tsx (REFATORADO)
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Modal,
-  TextInput,
   ScrollView,
   Alert,
 } from 'react-native';
-import { DatabaseService, database } from '../database';
+import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
 import { AccountType, AccountTypeLabels } from '../constants/enums';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import BaseModal from './common/BaseModal';
+import FormInput from './common/FormInput';
+import MoneyInput from './common/MoneyInput';
+import FormButtons from './common/FormButtons';
+import { parseMoneyToNumber } from '../utils/currency';
+import { formatNumberToMoney } from '../utils/currency';
 
 interface AccountModalProps {
   visible: boolean;
@@ -21,14 +27,8 @@ interface AccountModalProps {
 }
 
 const COLORS = [
-  '#4CAF50', // Verde
-  '#2196F3', // Azul
-  '#FF9800', // Laranja
-  '#9C27B0', // Roxo
-  '#F44336', // Vermelho
-  '#00BCD4', // Ciano
-  '#FFC107', // Amarelo
-  '#795548', // Marrom
+  '#4CAF50', '#2196F3', '#FF9800', '#9C27B0',
+  '#F44336', '#00BCD4', '#FFC107', '#795548',
 ];
 
 export default function AccountModal({ visible, account, onClose, onSave }: AccountModalProps) {
@@ -44,47 +44,52 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
       setName(account.name);
       setType(account.type);
       setBankName(account.bankName || '');
-      setInitialBalance(account.initialBalance.toString());
+      setInitialBalance(formatNumberToMoney(account.initialBalance)); // Formatar valor
       setColor(account.color);
     } else {
       resetForm();
     }
   }, [account, visible]);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setName('');
     setType(AccountType.CHECKING);
     setBankName('');
     setInitialBalance('0');
     setColor('#2196F3');
-  };
+  }, []);
 
-  const handleSave = async () => {
+  const validateForm = useCallback(() => {
     if (!name.trim()) {
       Alert.alert('Erro', 'Informe o nome da conta');
-      return;
+      return false;
     }
 
-    const balance = parseFloat(initialBalance.replace(',', '.')) || 0;
+    const balance = parseMoneyToNumber(initialBalance);
+    if (isNaN(balance)) {
+      Alert.alert('Erro', 'Valor inválido');
+      return false;
+    }
+
+    return true;
+  }, [name, initialBalance]);
+
+  const handleSave = useCallback(async () => {
+    if (!validateForm()) return;
+
+    const balance = parseMoneyToNumber(initialBalance);
 
     try {
       setLoading(true);
 
       if (account) {
-        // Editar conta existente
-        await database.write(async () => {
-          await account.update(() => {
-            account.name = name.trim();
-            account.type = type;
-            account.bankName = bankName.trim() || undefined;
-            account.color = color;
-            
-            // Se mudou o saldo inicial, ajustar o saldo atual pela diferença
-            const difference = balance - account.initialBalance;
-            account.initialBalance = balance;
-            account.currentBalance += difference;
-            account.syncStatus = 1;
-          });
+        // Editar conta existente usando DatabaseService
+        await DatabaseService.updateAccount(account.id, {
+          name: name.trim(),
+          type,
+          bankName: bankName.trim() || undefined,
+          color,
+          initialBalance: balance,
         });
 
         Alert.alert('✅ Sucesso', 'Conta atualizada!');
@@ -96,20 +101,14 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           return;
         }
 
-        await database.write(async () => {
-          await database.get<Account>('accounts').create(newAccount => {
-            newAccount.userId = user.id;
-            newAccount.name = name.trim();
-            newAccount.type = type;
-            newAccount.bankName = bankName.trim() || undefined;
-            newAccount.initialBalance = balance;
-            newAccount.currentBalance = balance;
-            newAccount.color = color;
-            newAccount.icon = 'account-balance';
-            newAccount.isActive = true;
-            newAccount.includeInTotal = true;
-            newAccount.syncStatus = 1;
-          });
+        await DatabaseService.createAccount({
+          userId: user.id,
+          name: name.trim(),
+          type,
+          bankName: bankName.trim() || undefined,
+          initialBalance: balance,
+          color,
+          icon: 'account-balance',
         });
 
         Alert.alert('✅ Sucesso', 'Conta criada!');
@@ -124,9 +123,9 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
     } finally {
       setLoading(false);
     }
-  };
+  }, [account, name, type, bankName, initialBalance, color, validateForm, onSave, onClose, resetForm]);
 
-  const handleDelete = async () => {
+  const handleDelete = useCallback(async () => {
     if (!account) return;
 
     Alert.alert(
@@ -139,13 +138,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           style: 'destructive',
           onPress: async () => {
             try {
-              await database.write(async () => {
-                await account.update(() => {
-                  account.isActive = false;
-                  account.syncStatus = 1;
-                });
-              });
-
+              await DatabaseService.deleteAccount(account.id);
               Alert.alert('✅ Sucesso', 'Conta desativada!');
               onSave();
               onClose();
@@ -157,233 +150,152 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
         },
       ]
     );
-  };
+  }, [account, onSave, onClose]);
+
+  const handleCancel = useCallback(() => {
+    onClose();
+    resetForm();
+  }, [onClose, resetForm]);
 
   return (
-    <Modal
+    <BaseModal
       visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
+      title={account ? 'Editar Conta' : 'Nova Conta'}
+      onClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.modalTitle}>
-              {account ? 'Editar Conta' : 'Nova Conta'}
-            </Text>
+      <FormInput
+        label="Nome da Conta *"
+        placeholder="Ex: Conta Corrente, Carteira, etc."
+        value={name}
+        onChangeText={setName}
+      />
 
-            {/* Nome */}
-            <Text style={styles.label}>Nome da Conta *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Ex: Conta Corrente, Carteira, etc."
-              value={name}
-              onChangeText={setName}
-            />
-
-            {/* Tipo de Conta */}
-            <Text style={styles.label}>Tipo de Conta</Text>
-            <View style={styles.typeGrid}>
-              {Object.entries(AccountTypeLabels).map(([key, label]) => {
-                const typeValue = parseInt(key);
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={[
-                      styles.typeChip,
-                      type === typeValue && styles.typeChipActive,
-                    ]}
-                    onPress={() => setType(typeValue)}
-                  >
-                    <Text
-                      style={[
-                        styles.typeChipText,
-                        type === typeValue && styles.typeChipTextActive,
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Nome do Banco (opcional) */}
-            {(type === AccountType.CHECKING || type === AccountType.SAVINGS) && (
-              <>
-                <Text style={styles.label}>Banco (opcional)</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Ex: Nubank, Inter, Caixa..."
-                  value={bankName}
-                  onChangeText={setBankName}
-                />
-              </>
-            )}
-
-            {/* Saldo Inicial */}
-            <Text style={styles.label}>
-              Saldo Inicial (R$) *
-              {account && (
-                <Text style={styles.labelHint}>
-                  {' '}
-                  - Atual: {account.formattedInitialBalance}
-                </Text>
-              )}
-            </Text>
-            <TextInput
-              style={styles.input}
-              placeholder="0,00"
-              keyboardType="decimal-pad"
-              value={initialBalance}
-              onChangeText={setInitialBalance}
-            />
-
-            {/* Cor */}
-            <Text style={styles.label}>Cor</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.colorContainer}>
-                {COLORS.map(colorOption => (
-                  <TouchableOpacity
-                    key={colorOption}
-                    style={[
-                      styles.colorCircle,
-                      { backgroundColor: colorOption },
-                      color === colorOption && styles.colorCircleActive,
-                    ]}
-                    onPress={() => setColor(colorOption)}
-                  />
-                ))}
-              </View>
-            </ScrollView>
-
-            {/* Preview */}
-            <View style={styles.preview}>
-              <Text style={styles.previewLabel}>Preview:</Text>
-              <View style={styles.previewCard}>
-                <View style={[styles.previewIcon, { backgroundColor: color }]}>
-                  <Text style={styles.previewEmoji}>
-                    {type === AccountType.CASH ? '💵' : 
-                     type === AccountType.CHECKING ? '🏦' : 
-                     type === AccountType.SAVINGS ? '🐖' : '💼'}
-                  </Text>
-                </View>
-                <View style={styles.previewInfo}>
-                  <Text style={styles.previewName}>{name || 'Nome da conta'}</Text>
-                  <Text style={styles.previewType}>
-                    {AccountTypeLabels[type as keyof typeof AccountTypeLabels]}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Botões */}
-            <View style={styles.modalButtons}>
-              {account && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.deleteButton]}
-                  onPress={handleDelete}
-                  disabled={loading}
-                >
-                  <Text style={styles.deleteButtonText}>Desativar</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton, account && { flex: 1 }]}
-                onPress={() => {
-                  onClose();
-                  resetForm();
-                }}
-                disabled={loading}
+      <Text style={styles.label}>Tipo de Conta</Text>
+      <View style={styles.typeGrid}>
+        {Object.entries(AccountTypeLabels).map(([key, label]) => {
+          const typeValue = parseInt(key);
+          return (
+            <TouchableOpacity
+              key={key}
+              style={[
+                styles.typeChip,
+                type === typeValue && styles.typeChipActive,
+              ]}
+              onPress={() => setType(typeValue)}
+            >
+              <Text
+                style={[
+                  styles.typeChipText,
+                  type === typeValue && styles.typeChipTextActive,
+                ]}
               >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.saveButton, account && { flex: 1 }]}
-                onPress={handleSave}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Salvando...' : 'Salvar'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {(type === AccountType.CHECKING || type === AccountType.SAVINGS) && (
+        <FormInput
+          label="Banco (opcional)"
+          placeholder="Ex: Nubank, Inter, Caixa..."
+          value={bankName}
+          onChangeText={setBankName}
+        />
+      )}
+
+      <MoneyInput
+        label={`Saldo Inicial (R$) *${account ? ` - Atual: ${account.formattedInitialBalance}` : ''}`}
+        value={initialBalance}
+        onChangeText={setInitialBalance}
+      />
+
+      <Text style={styles.label}>Cor</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.colorContainer}>
+          {COLORS.map(colorOption => (
+            <TouchableOpacity
+              key={colorOption}
+              style={[
+                styles.colorCircle,
+                { backgroundColor: colorOption },
+                color === colorOption && styles.colorCircleActive,
+              ]}
+              onPress={() => setColor(colorOption)}
+            />
+          ))}
+        </View>
+      </ScrollView>
+
+      <View style={styles.preview}>
+        <Text style={styles.previewLabel}>Preview:</Text>
+        <View style={styles.previewCard}>
+          <View style={[styles.previewIcon, { backgroundColor: color }]}>
+            <Text style={styles.previewEmoji}>
+              {type === AccountType.CASH ? '💵' : 
+               type === AccountType.CHECKING ? '🏦' : 
+               type === AccountType.SAVINGS ? '🐖' : '💼'}
+            </Text>
+          </View>
+          <View style={styles.previewInfo}>
+            <Text style={styles.previewName}>{name || 'Nome da conta'}</Text>
+            <Text style={styles.previewType}>
+              {AccountTypeLabels[type as keyof typeof AccountTypeLabels]}
+            </Text>
+          </View>
         </View>
       </View>
-    </Modal>
+
+      <FormButtons
+        onCancel={handleCancel}
+        onSave={handleSave}
+        onDelete={account ? handleDelete : undefined}
+        saveLabel="Salvar"
+        deleteLabel="Desativar"
+        loading={loading}
+      />
+    </BaseModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '90%',
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 24,
-  },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#424242',
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  labelHint: {
-    fontSize: 12,
-    fontWeight: 'normal',
-    color: '#757575',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.lg,
   },
   typeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: Spacing.sm,
   },
   typeChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md - 2,
+    borderRadius: BorderRadius.xl,
     borderWidth: 2,
-    borderColor: '#E0E0E0',
-    backgroundColor: '#F5F5F5',
+    borderColor: Colors.veryLightGray,
+    backgroundColor: Colors.background,
   },
   typeChipActive: {
-    borderColor: '#1976D2',
+    borderColor: Colors.accent,
     backgroundColor: '#E3F2FD',
   },
   typeChipText: {
-    fontSize: 14,
-    color: '#757575',
-    fontWeight: '600',
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    fontWeight: FontWeights.semibold,
   },
   typeChipTextActive: {
-    color: '#1976D2',
+    color: Colors.accent,
   },
   colorContainer: {
     flexDirection: 'row',
-    gap: 12,
-    paddingVertical: 8,
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
   colorCircle: {
     width: 50,
@@ -393,19 +305,19 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   colorCircleActive: {
-    borderColor: '#212121',
+    borderColor: Colors.black,
   },
   preview: {
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 12,
+    marginTop: Spacing.xl,
+    padding: Spacing.lg,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.md,
   },
   previewLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#757575',
-    marginBottom: 12,
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
+    color: Colors.gray,
+    marginBottom: Spacing.md,
   },
   previewCard: {
     flexDirection: 'row',
@@ -417,7 +329,7 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: Spacing.md,
   },
   previewEmoji: {
     fontSize: 24,
@@ -426,50 +338,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   previewName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#212121',
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: Colors.black,
     marginBottom: 2,
   },
   previewType: {
-    fontSize: 14,
-    color: '#757575',
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#E0E0E0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-  },
-  saveButton: {
-    backgroundColor: '#1976D2',
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-  },
-  deleteButton: {
-    backgroundColor: '#F44336',
-    flex: 0,
-    paddingHorizontal: 20,
-  },
-  deleteButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
   },
 });

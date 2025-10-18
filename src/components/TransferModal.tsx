@@ -1,17 +1,20 @@
-// src/components/TransferModal.tsx
-import React, { useState, useEffect } from 'react';
+// src/components/TransferModal.tsx (REFATORADO)
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import BaseModal from './common/BaseModal';
+import ChipSelector from './common/ChipSelector';
+import MoneyInput from './common/MoneyInput';
+import FormInput from './common/FormInput';
+import FormButtons from './common/FormButtons';
+import { parseMoneyToNumber } from '../utils/currency';
 
 interface TransferModalProps {
   visible: boolean;
@@ -43,22 +46,26 @@ export default function TransferModal({
     }
   }, [visible, accounts]);
 
-  const handleTransfer = async () => {
+  const resetForm = useCallback(() => {
+    setAmount('');
+    setDescription('');
+  }, []);
+
+  const validateForm = useCallback(() => {
     if (!fromAccountId || !toAccountId) {
       Alert.alert('Erro', 'Selecione as contas de origem e destino');
-      return;
+      return false;
     }
 
     if (fromAccountId === toAccountId) {
       Alert.alert('Erro', 'As contas de origem e destino devem ser diferentes');
-      return;
+      return false;
     }
 
-    const amountValue = parseFloat(amount.replace(',', '.'));
-
+    const amountValue = parseMoneyToNumber(amount);
     if (!amountValue || amountValue <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
-      return;
+      return false;
     }
 
     const fromAccount = accounts.find(a => a.id === fromAccountId);
@@ -67,8 +74,16 @@ export default function TransferModal({
         'Saldo Insuficiente',
         `A conta ${fromAccount.name} não possui saldo suficiente para esta transferência.\n\nSaldo disponível: ${fromAccount.formattedBalance}`
       );
-      return;
+      return false;
     }
+
+    return true;
+  }, [fromAccountId, toAccountId, amount, accounts]);
+
+  const handleTransfer = useCallback(async () => {
+    if (!validateForm()) return;
+
+    const amountValue = parseMoneyToNumber(amount);
 
     try {
       setLoading(true);
@@ -87,345 +102,160 @@ export default function TransferModal({
       onClose();
     } catch (error) {
       console.error('❌ Erro ao realizar transferência:', error);
-      Alert.alert('Erro', 'Não foi possível realizar a transferência');
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível realizar a transferência');
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId, fromAccountId, toAccountId, amount, description, validateForm, onSuccess, onClose, resetForm]);
 
-  const resetForm = () => {
-    setAmount('');
-    setDescription('');
-  };
+  const handleCancel = useCallback(() => {
+    resetForm();
+    onClose();
+  }, [onClose, resetForm]);
 
-  const getAvailableDestinationAccounts = () => {
+  const handleFromAccountChange = useCallback((accountId: string) => {
+    setFromAccountId(accountId);
+    // Se a conta de destino é igual, mudar para outra
+    if (toAccountId === accountId && accounts.length > 1) {
+      const otherAccount = accounts.find(a => a.id !== accountId);
+      if (otherAccount) setToAccountId(otherAccount.id);
+    }
+  }, [toAccountId, accounts]);
+
+  const getAvailableDestinationAccounts = useCallback(() => {
     return accounts.filter(a => a.id !== fromAccountId);
-  };
+  }, [accounts, fromAccountId]);
 
   const fromAccount = accounts.find(a => a.id === fromAccountId);
   const toAccount = accounts.find(a => a.id === toAccountId);
   const availableDestinations = getAvailableDestinationAccounts();
 
   return (
-    <Modal
+    <BaseModal
       visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
+      title="🔄 Transferir entre Contas"
+      subtitle="Mova dinheiro de uma conta para outra"
+      onClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <Text style={styles.modalTitle}>🔄 Transferir entre Contas</Text>
-              <Text style={styles.modalSubtitle}>
-                Mova dinheiro de uma conta para outra
-              </Text>
-            </View>
+      <ChipSelector
+        label="De (Origem)"
+        items={accounts.map(acc => ({
+          id: acc.id,
+          label: `${acc.name}\n${acc.formattedBalance}`,
+          color: acc.color,
+        }))}
+        selectedId={fromAccountId}
+        onSelect={handleFromAccountChange}
+      />
 
-            {/* Conta Origem */}
-            <Text style={styles.label}>De (Origem)</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.accountScroll}
-            >
-              {accounts.map(account => (
-                <TouchableOpacity
-                  key={account.id}
-                  style={[
-                    styles.accountChip,
-                    fromAccountId === account.id && styles.accountChipActive,
-                    { borderColor: account.color },
-                  ]}
-                  onPress={() => {
-                    setFromAccountId(account.id);
-                    if (toAccountId === account.id && accounts.length > 1) {
-                      const otherAccount = accounts.find(a => a.id !== account.id);
-                      if (otherAccount) setToAccountId(otherAccount.id);
-                    }
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.accountChipText,
-                      fromAccountId === account.id && styles.accountChipTextActive,
-                    ]}
-                  >
-                    {account.name}
-                  </Text>
-                  <Text style={styles.accountBalance}>
-                    {account.formattedBalance}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Indicador visual de transferência */}
-            <View style={styles.transferIndicator}>
-              <View style={styles.transferLine} />
-              <Text style={styles.transferArrow}>↓</Text>
-            </View>
-
-            {/* Conta Destino */}
-            <Text style={styles.label}>Para (Destino)</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.accountScroll}
-            >
-              {availableDestinations.map(account => (
-                <TouchableOpacity
-                  key={account.id}
-                  style={[
-                    styles.accountChip,
-                    toAccountId === account.id && styles.accountChipActive,
-                    { borderColor: account.color },
-                  ]}
-                  onPress={() => setToAccountId(account.id)}
-                >
-                  <Text
-                    style={[
-                      styles.accountChipText,
-                      toAccountId === account.id && styles.accountChipTextActive,
-                    ]}
-                  >
-                    {account.name}
-                  </Text>
-                  <Text style={styles.accountBalance}>
-                    {account.formattedBalance}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Preview da transferência */}
-            {fromAccount && toAccount && (
-              <View style={styles.previewBox}>
-                <Text style={styles.previewTitle}>Preview:</Text>
-                <Text style={styles.previewText}>
-                  📤 {fromAccount.name} → 📥 {toAccount.name}
-                </Text>
-              </View>
-            )}
-
-            {/* Valor */}
-            <Text style={styles.label}>Valor (R$)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="0,00"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-            />
-
-            {/* Descrição */}
-            <Text style={styles.label}>Descrição (opcional)</Text>
-            <TextInput
-              style={[styles.input, styles.inputMultiline]}
-              placeholder="Ex: Transferência para poupança"
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={2}
-            />
-
-            {/* Informação */}
-            <View style={styles.infoBox}>
-              <Text style={styles.infoIcon}>ℹ️</Text>
-              <Text style={styles.infoText}>
-                Transferências não aparecem como receitas ou despesas nos relatórios
-              </Text>
-            </View>
-
-            {/* Botões */}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => {
-                  resetForm();
-                  onClose();
-                }}
-                disabled={loading}
-              >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalButton,
-                  styles.saveButton,
-                  loading && styles.disabledButton,
-                ]}
-                onPress={handleTransfer}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Transferindo...' : 'Transferir'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
+      <View style={styles.transferIndicator}>
+        <View style={styles.transferLine} />
+        <Text style={styles.transferArrow}>↓</Text>
       </View>
-    </Modal>
+
+      <ChipSelector
+        label="Para (Destino)"
+        items={availableDestinations.map(acc => ({
+          id: acc.id,
+          label: `${acc.name}\n${acc.formattedBalance}`,
+          color: acc.color,
+        }))}
+        selectedId={toAccountId}
+        onSelect={setToAccountId}
+      />
+
+      {fromAccount && toAccount && (
+        <View style={styles.previewBox}>
+          <Text style={styles.previewTitle}>Preview:</Text>
+          <Text style={styles.previewText}>
+            📤 {fromAccount.name} → 📥 {toAccount.name}
+          </Text>
+        </View>
+      )}
+
+      <MoneyInput
+        label="Valor (R$)"
+        value={amount}
+        onChangeText={setAmount}
+      />
+
+      <FormInput
+        label="Descrição (opcional)"
+        placeholder="Ex: Transferência para poupança"
+        value={description}
+        onChangeText={setDescription}
+        multiline
+        numberOfLines={2}
+      />
+
+      <View style={styles.infoBox}>
+        <Text style={styles.infoIcon}>ℹ️</Text>
+        <Text style={styles.infoText}>
+          Transferências não aparecem como receitas ou despesas nos relatórios
+        </Text>
+      </View>
+
+      <FormButtons
+        onCancel={handleCancel}
+        onSave={handleTransfer}
+        saveLabel="Transferir"
+        loading={loading}
+      />
+    </BaseModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '90%',
-  },
-  header: {
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    color: '#757575',
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#424242',
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  accountScroll: {
-    marginBottom: 8,
-  },
-  accountChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 2,
-    marginRight: 8,
-    backgroundColor: '#F5F5F5',
-    minWidth: 140,
-  },
-  accountChipActive: {
-    backgroundColor: '#FFF',
-    borderWidth: 3,
-  },
-  accountChipText: {
-    fontSize: 14,
-    color: '#757575',
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  accountChipTextActive: {
-    color: '#212121',
-  },
-  accountBalance: {
-    fontSize: 12,
-    color: '#9E9E9E',
-    fontWeight: '500',
-  },
   transferIndicator: {
     alignItems: 'center',
-    marginVertical: 8,
+    marginVertical: Spacing.sm,
   },
   transferLine: {
     width: 2,
     height: 20,
-    backgroundColor: '#BDBDBD',
+    backgroundColor: Colors.lightGray,
   },
   transferArrow: {
     fontSize: 24,
-    color: '#F57C00',
-    fontWeight: 'bold',
+    color: Colors.primary,
+    fontWeight: FontWeights.bold,
     marginTop: -8,
   },
   previewBox: {
     backgroundColor: '#FFF3E0',
-    padding: 12,
-    borderRadius: 8,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: '#FFE0B2',
-    marginTop: 16,
+    marginTop: Spacing.lg,
   },
   previewTitle: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
     color: '#E65100',
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   previewText: {
-    fontSize: 14,
+    fontSize: FontSizes.sm,
     color: '#E65100',
-    fontWeight: '500',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
-  },
-  inputMultiline: {
-    minHeight: 60,
-    textAlignVertical: 'top',
+    fontWeight: FontWeights.medium,
   },
   infoBox: {
     flexDirection: 'row',
     backgroundColor: '#E3F2FD',
-    padding: 12,
-    borderRadius: 8,
-    marginTop: 16,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.lg,
     alignItems: 'center',
   },
   infoIcon: {
     fontSize: 20,
-    marginRight: 8,
+    marginRight: Spacing.sm,
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: FontSizes.xs + 1,
     color: '#1565C0',
     lineHeight: 18,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#E0E0E0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-  },
-  saveButton: {
-    backgroundColor: '#F57C00',
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-  },
-  disabledButton: {
-    opacity: 0.5,
   },
 });

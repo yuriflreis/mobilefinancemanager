@@ -15,7 +15,7 @@ interface Props {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-export default function BalanceLineChart({ data }: Props) {
+function BalanceLineChart({ data }: Props) {
   // Se não houver dados, não renderizar
   if (data.length === 0) {
     return null;
@@ -145,3 +145,5 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 });
+
+export default React.memo(BalanceLineChart);

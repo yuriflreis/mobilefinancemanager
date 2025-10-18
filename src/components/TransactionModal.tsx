@@ -1,19 +1,25 @@
-import React, { useState } from 'react';
+// src/components/TransactionModal.tsx (REFATORADO)
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Modal,
-  TextInput,
-  ScrollView,
   Alert,
 } from 'react-native';
-import { database } from '../database';
+import { DatabaseService } from '../database';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType } from '../constants/enums';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import BaseModal from './common/BaseModal';
+import ChipSelector from './common/ChipSelector';
+import FormInput from './common/FormInput';
+import MoneyInput from './common/MoneyInput';
+import FormButtons from './common/FormButtons';
+import { parseMoneyToNumber } from '../utils/currency';
+import { formatNumberToMoney } from '../utils/currency';
 
 interface TransactionModalProps {
   visible: boolean;
@@ -44,97 +50,75 @@ export default function TransactionModal({
       setSelectedAccount(transaction.accountId);
       setSelectedCategory(transaction.categoryId || '');
       setTransactionType(transaction.type);
-      setAmount(transaction.amount.toString());
+      setAmount(formatNumberToMoney(transaction.amount)); // Formatar valor
       setDescription(transaction.description);
     } else {
       resetForm();
     }
   }, [transaction, visible]);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
     setAmount('');
     setDescription('');
-  };
+  }, [accounts]);
 
-  const getFilteredCategories = () => {
-    return categories.filter(c => c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE));
-  };
+  const getFilteredCategories = useCallback(() => {
+    return categories.filter(c => 
+      c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE)
+    );
+  }, [categories, transactionType]);
 
-  const handleSave = async () => {
+  const validateForm = useCallback(() => {
     if (!selectedAccount) {
       Alert.alert('Erro', 'Selecione uma conta');
-      return;
+      return false;
     }
 
-    const amountValue = parseFloat(amount.replace(',', '.'));
-
+    const amountValue = parseMoneyToNumber(amount);
     if (!amountValue || amountValue <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
-      return;
+      return false;
     }
 
     if (!description.trim()) {
       Alert.alert('Erro', 'Informe uma descrição');
-      return;
+      return false;
     }
+
+    return true;
+  }, [selectedAccount, amount, description]);
+
+  const handleSave = useCallback(async () => {
+    if (!transaction || !validateForm()) return;
+
+    const amountValue = parseMoneyToNumber(amount);
 
     try {
       setLoading(true);
 
-      if (transaction) {
-        // Editar transação existente
-        await database.write(async () => {
-          // Reverter o impacto da transação antiga na conta antiga
-          const oldAccount = await database.get<Account>('accounts').find(transaction.accountId);
-          await oldAccount.update(() => {
-            if (transaction.type === TransactionType.INCOME) {
-              oldAccount.currentBalance -= transaction.amount;
-            } else if (transaction.type === TransactionType.EXPENSE) {
-              oldAccount.currentBalance += transaction.amount;
-            }
-            oldAccount.syncStatus = 1;
-          });
+      await DatabaseService.updateTransaction(transaction.id, {
+        accountId: selectedAccount,
+        categoryId: selectedCategory || undefined,
+        amount: amountValue,
+        description: description.trim(),
+      });
 
-          // Atualizar a transação
-          await transaction.update(() => {
-            transaction.accountId = selectedAccount;
-            transaction.categoryId = selectedCategory || undefined;
-            transaction.type = transactionType;
-            transaction.amount = amountValue;
-            transaction.description = description.trim();
-            transaction.syncStatus = 1;
-          });
-
-          // Aplicar o impacto da transação nova na conta nova
-          const newAccount = await database.get<Account>('accounts').find(selectedAccount);
-          await newAccount.update(() => {
-            if (transactionType === TransactionType.INCOME) {
-              newAccount.currentBalance += amountValue;
-            } else if (transactionType === TransactionType.EXPENSE) {
-              newAccount.currentBalance -= amountValue;
-            }
-            newAccount.syncStatus = 1;
-          });
-        });
-
-        Alert.alert('✅ Sucesso', 'Transação atualizada!');
-      }
-
+      Alert.alert('✅ Sucesso', 'Transação atualizada!');
       onSave();
       onClose();
       resetForm();
     } catch (error) {
       console.error('❌ Erro ao salvar transação:', error);
-      Alert.alert('Erro', 'Não foi possível salvar a transação');
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível salvar a transação');
     } finally {
       setLoading(false);
     }
-  };
+  }, [transaction, selectedAccount, selectedCategory, amount, description, validateForm, onSave, onClose, resetForm]);
 
-  const handleDelete = async () => {
+  const handleDelete = useCallback(async () => {
     if (!transaction) return;
 
     Alert.alert(
@@ -148,23 +132,7 @@ export default function TransactionModal({
           onPress: async () => {
             try {
               setLoading(true);
-
-              await database.write(async () => {
-                // Reverter o impacto da transação na conta
-                const account = await database.get<Account>('accounts').find(transaction.accountId);
-                await account.update(() => {
-                  if (transaction.type === TransactionType.INCOME) {
-                    account.currentBalance -= transaction.amount;
-                  } else if (transaction.type === TransactionType.EXPENSE) {
-                    account.currentBalance += transaction.amount;
-                  }
-                  account.syncStatus = 1;
-                });
-
-                // Marcar como excluída (soft delete)
-                await transaction.markAsDeleted();
-              });
-
+              await DatabaseService.deleteTransaction(transaction.id);
               Alert.alert('✅ Sucesso', 'Transação excluída!');
               onSave();
               onClose();
@@ -178,339 +146,165 @@ export default function TransactionModal({
         },
       ]
     );
-  };
+  }, [transaction, onSave, onClose]);
+
+  const handleCancel = useCallback(() => {
+    onClose();
+    resetForm();
+  }, [onClose, resetForm]);
+
+  const handleTypeChange = useCallback((type: number) => {
+    setTransactionType(type);
+    setSelectedCategory(''); // Limpar categoria ao mudar tipo
+  }, []);
 
   if (!transaction) return null;
 
   const filteredCategories = getFilteredCategories();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.modalTitle}>Editar Transação</Text>
-
-            {/* Tipo de transação */}
-            <Text style={styles.label}>Tipo</Text>
-            <View style={styles.typeContainer}>
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  transactionType === TransactionType.INCOME && styles.typeButtonIncome,
-                ]}
-                onPress={() => {
-                  setTransactionType(TransactionType.INCOME);
-                  setSelectedCategory(''); // Limpar categoria ao mudar tipo
-                }}
-              >
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    transactionType === TransactionType.INCOME && styles.typeButtonTextActive,
-                  ]}
-                >
-                  ↑ Receita
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
-                ]}
-                onPress={() => {
-                  setTransactionType(TransactionType.EXPENSE);
-                  setSelectedCategory(''); // Limpar categoria ao mudar tipo
-                }}
-              >
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    transactionType === TransactionType.EXPENSE && styles.typeButtonTextActive,
-                  ]}
-                >
-                  ↓ Despesa
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Categoria */}
-            {filteredCategories.length > 0 && (
-              <>
-                <Text style={styles.label}>Categoria (opcional)</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
-                  <TouchableOpacity
-                    style={[
-                      styles.categoryChip,
-                      !selectedCategory && styles.categoryChipActive,
-                    ]}
-                    onPress={() => setSelectedCategory('')}
-                  >
-                    <Text style={[styles.categoryChipText, !selectedCategory && styles.categoryChipTextActive]}>
-                      Sem categoria
-                    </Text>
-                  </TouchableOpacity>
-                  {filteredCategories.map(cat => (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[
-                        styles.categoryChip,
-                        selectedCategory === cat.id && styles.categoryChipActive,
-                        { borderColor: cat.color },
-                      ]}
-                      onPress={() => setSelectedCategory(cat.id)}
-                    >
-                      <Text style={[styles.categoryChipText, selectedCategory === cat.id && styles.categoryChipTextActive]}>
-                        {cat.icon} {cat.name}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            {/* Conta */}
-            <Text style={styles.label}>Conta</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountScroll}>
-              {accounts.map(account => (
-                <TouchableOpacity
-                  key={account.id}
-                  style={[
-                    styles.accountChip,
-                    selectedAccount === account.id && styles.accountChipActive,
-                    { borderColor: account.color },
-                  ]}
-                  onPress={() => setSelectedAccount(account.id)}
-                >
-                  <Text
-                    style={[
-                      styles.accountChipText,
-                      selectedAccount === account.id && styles.accountChipTextActive,
-                    ]}
-                  >
-                    {account.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Valor */}
-            <Text style={styles.label}>Valor (R$)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="0,00"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-            />
-
-            {/* Descrição */}
-            <Text style={styles.label}>Descrição</Text>
-            <TextInput
-              style={[styles.input, styles.inputMultiline]}
-              placeholder="Ex: Salário, Mercado, etc..."
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={3}
-            />
-
-            {/* Data */}
-            <Text style={styles.info}>
-              📅 Data: {transaction.formattedDate}
-            </Text>
-
-            {/* Botões */}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.deleteButton]}
-                onPress={handleDelete}
-                disabled={loading}
-              >
-                <Text style={styles.deleteButtonText}>Excluir</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => {
-                  onClose();
-                  resetForm();
-                }}
-                disabled={loading}
-              >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.saveButton]}
-                onPress={handleSave}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Salvando...' : 'Salvar'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
+    <BaseModal
+      visible={visible}
+      title="Editar Transação"
+      onClose={onClose}
+    >
+      <Text style={styles.label}>Tipo</Text>
+      <View style={styles.typeContainer}>
+        <TouchableOpacity
+          style={[
+            styles.typeButton,
+            transactionType === TransactionType.INCOME && styles.typeButtonIncome,
+          ]}
+          onPress={() => handleTypeChange(TransactionType.INCOME)}
+        >
+          <Text
+            style={[
+              styles.typeButtonText,
+              transactionType === TransactionType.INCOME && styles.typeButtonTextActive,
+            ]}
+          >
+            ↑ Receita
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.typeButton,
+            transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
+          ]}
+          onPress={() => handleTypeChange(TransactionType.EXPENSE)}
+        >
+          <Text
+            style={[
+              styles.typeButtonText,
+              transactionType === TransactionType.EXPENSE && styles.typeButtonTextActive,
+            ]}
+          >
+            ↓ Despesa
+          </Text>
+        </TouchableOpacity>
       </View>
-    </Modal>
+
+      {filteredCategories.length > 0 && (
+        <ChipSelector
+          label="Categoria (opcional)"
+          items={filteredCategories.map(cat => ({
+            id: cat.id,
+            label: cat.name,
+            icon: cat.icon,
+            color: cat.color,
+          }))}
+          selectedId={selectedCategory}
+          onSelect={setSelectedCategory}
+          showAll
+          allLabel="Sem categoria"
+        />
+      )}
+
+      <ChipSelector
+        label="Conta"
+        items={accounts.map(acc => ({
+          id: acc.id,
+          label: acc.name,
+          color: acc.color,
+        }))}
+        selectedId={selectedAccount}
+        onSelect={setSelectedAccount}
+      />
+
+      <MoneyInput
+        label="Valor (R$)"
+        value={amount}
+        onChangeText={setAmount}
+      />
+
+      <FormInput
+        label="Descrição"
+        placeholder="Ex: Salário, Mercado, etc..."
+        value={description}
+        onChangeText={setDescription}
+        multiline
+        numberOfLines={3}
+      />
+
+      <Text style={styles.info}>
+        📅 Data: {transaction.formattedDate}
+      </Text>
+
+      <FormButtons
+        onCancel={handleCancel}
+        onSave={handleSave}
+        onDelete={handleDelete}
+        saveLabel="Salvar"
+        deleteLabel="Excluir"
+        loading={loading}
+      />
+    </BaseModal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '90%',
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 24,
-  },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#424242',
-    marginBottom: 8,
-    marginTop: 16,
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.lg,
   },
   typeContainer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   typeButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.sm,
     borderWidth: 2,
-    borderColor: '#E0E0E0',
+    borderColor: Colors.veryLightGray,
     alignItems: 'center',
   },
   typeButtonIncome: {
-    borderColor: '#4CAF50',
-    backgroundColor: '#4CAF50',
+    borderColor: Colors.success,
+    backgroundColor: Colors.success,
   },
   typeButtonExpense: {
-    borderColor: '#F44336',
-    backgroundColor: '#F44336',
+    borderColor: Colors.error,
+    backgroundColor: Colors.error,
   },
   typeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#757575',
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.semibold,
+    color: Colors.gray,
   },
   typeButtonTextActive: {
-    color: '#FFF',
-  },
-  categoryScroll: {
-    marginBottom: 8,
-  },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#E0E0E0',
-    marginRight: 8,
-    backgroundColor: '#F5F5F5',
-  },
-  categoryChipActive: {
-    backgroundColor: '#FFF',
-    borderColor: '#9C27B0',
-  },
-  categoryChipText: {
-    fontSize: 14,
-    color: '#757575',
-    fontWeight: '600',
-  },
-  categoryChipTextActive: {
-    color: '#212121',
-  },
-  accountScroll: {
-    marginBottom: 8,
-  },
-  accountChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 2,
-    marginRight: 8,
-    backgroundColor: '#F5F5F5',
-  },
-  accountChipActive: {
-    backgroundColor: '#FFF',
-  },
-  accountChipText: {
-    fontSize: 14,
-    color: '#757575',
-    fontWeight: '600',
-  },
-  accountChipTextActive: {
-    color: '#212121',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
-  },
-  inputMultiline: {
-    minHeight: 80,
-    textAlignVertical: 'top',
+    color: Colors.white,
   },
   info: {
-    fontSize: 14,
-    color: '#757575',
-    marginTop: 16,
-    padding: 12,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 8,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  deleteButton: {
-    backgroundColor: '#F44336',
-    flex: 0,
-    paddingHorizontal: 20,
-  },
-  deleteButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-  },
-  cancelButton: {
-    backgroundColor: '#E0E0E0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-  },
-  saveButton: {
-    backgroundColor: '#F57C00',
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.sm,
   },
 });
