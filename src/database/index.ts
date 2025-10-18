@@ -8,6 +8,7 @@ import { Account } from './models/Account';
 import { Category } from './models/Category';
 import { Transaction } from './models/Transaction';
 import { Goal } from './models/Goal';
+import RecurringRule from './models/RecurringRule';
 import { AccountType, TransactionType, CategoryType, GoalType } from '../constants/enums';
 
 // Create SQLite adapter
@@ -22,7 +23,7 @@ const adapter = new SQLiteAdapter({
 // Create database
 export const database = new Database({
   adapter,
-  modelClasses: [User, Account, Category, Transaction, Goal],
+  modelClasses: [User, Account, Category, Transaction, Goal, RecurringRule],
 });
 
 // Database helper functions

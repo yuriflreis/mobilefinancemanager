@@ -40,6 +40,13 @@ export const GoalType = {
   CATEGORY_LIMIT: 2, // Limite de gastos por categoria
 } as const;
 
+export const RecurrenceFrequency = {
+  DAILY: 1,
+  WEEKLY: 2,
+  MONTHLY: 3,
+  YEARLY: 4,
+} as const;
+
 // Labels para UI
 export const TransactionTypeLabels = {
   [TransactionType.INCOME]: 'Receita',
@@ -60,8 +67,17 @@ export const GoalTypeLabels = {
   [GoalType.CATEGORY_LIMIT]: 'Limite de Gastos',
 } as const;
 
+export const RecurrenceFrequencyLabels = {
+  [RecurrenceFrequency.DAILY]: 'Diária',
+  [RecurrenceFrequency.WEEKLY]: 'Semanal',
+  [RecurrenceFrequency.MONTHLY]: 'Mensal',
+  [RecurrenceFrequency.YEARLY]: 'Anual',
+} as const;
+
 // Tipos TypeScript
 export type TransactionTypeValue =
   (typeof TransactionType)[keyof typeof TransactionType];
 export type AccountTypeValue = (typeof AccountType)[keyof typeof AccountType];
 export type GoalTypeValue = (typeof GoalType)[keyof typeof GoalType];
+export type RecurrenceFrequencyValue =
+  (typeof RecurrenceFrequency)[keyof typeof RecurrenceFrequency];
