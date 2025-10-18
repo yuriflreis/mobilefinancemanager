@@ -933,6 +933,277 @@ export const DatabaseService = {
     });
   },
 
+  // ============= RECORRÊNCIAS =============
+
+  /**
+   * Cria regra de recorrência
+   */
+  async createRecurringRule(ruleData: {
+    userId: string;
+    accountId: string;
+    categoryId?: string;
+    name: string;
+    description?: string;
+    amount: number;
+    type: number;
+    frequency: number;
+    intervalValue?: number;
+    dayOfMonth?: number;
+    dayOfWeek?: number;
+    startDate: Date;
+    endDate?: Date;
+    maxOccurrences?: number;
+  }): Promise<RecurringRule> {
+    // Validações
+    if (!Validations.isPositiveAmount(ruleData.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    if (!Validations.isValidDate(ruleData.startDate)) {
+      throw new Error('Data inicial inválida');
+    }
+
+    if (ruleData.endDate && !Validations.isValidPeriod(ruleData.startDate, ruleData.endDate)) {
+      throw new Error('Data final deve ser posterior à data inicial');
+    }
+
+    return await database.write(async () => {
+      return await database.get<RecurringRule>('recurrence_rules').create(rule => {
+        rule.userId = ruleData.userId;
+        rule.accountId = ruleData.accountId;
+        rule.categoryId = ruleData.categoryId;
+        rule.name = ruleData.name;
+        rule.description = ruleData.description || '';
+        rule.amount = ruleData.amount;
+        rule.type = ruleData.type;
+        rule.frequency = ruleData.frequency;
+        rule.intervalValue = ruleData.intervalValue || 1;
+        rule.dayOfMonth = ruleData.dayOfMonth;
+        rule.dayOfWeek = ruleData.dayOfWeek;
+        rule.startDate = ruleData.startDate.getTime();
+        rule.endDate = ruleData.endDate ? ruleData.endDate.getTime() : undefined;
+        rule.maxOccurrences = ruleData.maxOccurrences;
+        rule.nextOccurrenceDate = ruleData.startDate.getTime();
+        rule.lastExecution = undefined;
+        rule.isActive = true;
+        rule.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Lista regras de recorrência do usuário
+   */
+  async getUserRecurringRules(userId: string, activeOnly: boolean = true): Promise<RecurringRule[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+      
+      if (activeOnly) {
+        conditions.push(Q.where('is_active', true));
+      }
+
+      return await database
+        .get<RecurringRule>('recurrence_rules')
+        .query(...conditions, Q.sortBy('next_occurrence_date', Q.asc))
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting recurring rules:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Busca regras ativas que devem ser processadas hoje
+   */
+  async getActiveRecurringRules(userId: string): Promise<RecurringRule[]> {
+    try {
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      const todayTimestamp = today.getTime();
+
+      return await database
+        .get<RecurringRule>('recurrence_rules')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('is_active', true),
+          Q.where('next_occurrence_date', Q.lte(todayTimestamp))
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting active recurring rules:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Atualiza regra de recorrência
+   */
+  async updateRecurringRule(
+    ruleId: string,
+    updates: {
+      name?: string;
+      description?: string;
+      amount?: number;
+      accountId?: string;
+      categoryId?: string;
+      endDate?: Date;
+      maxOccurrences?: number;
+      isActive?: boolean;
+    }
+  ): Promise<RecurringRule> {
+    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    return await database.write(async () => {
+      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      await rule.update(() => {
+        if (updates.name !== undefined) rule.name = updates.name;
+        if (updates.description !== undefined) rule.description = updates.description;
+        if (updates.amount !== undefined) rule.amount = updates.amount;
+        if (updates.accountId !== undefined) rule.accountId = updates.accountId;
+        if (updates.categoryId !== undefined) rule.categoryId = updates.categoryId;
+        if (updates.endDate !== undefined) rule.endDate = updates.endDate.getTime();
+        if (updates.maxOccurrences !== undefined) rule.maxOccurrences = updates.maxOccurrences;
+        if (updates.isActive !== undefined) rule.isActive = updates.isActive;
+        rule.syncStatus = 1;
+      });
+      return rule;
+    });
+  },
+
+  /**
+   * Desativa regra de recorrência (soft delete)
+   */
+  async deleteRecurringRule(ruleId: string): Promise<void> {
+    await database.write(async () => {
+      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      await rule.update(() => {
+        rule.isActive = false;
+        rule.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Calcula próxima data de ocorrência baseado na frequência
+   */
+  calculateNextOccurrence(currentDate: Date, frequency: number, intervalValue: number = 1): Date {
+    const next = new Date(currentDate);
+    
+    switch (frequency) {
+      case 1: // DAILY
+        next.setDate(next.getDate() + intervalValue);
+        break;
+      case 2: // WEEKLY
+        next.setDate(next.getDate() + (7 * intervalValue));
+        break;
+      case 3: // MONTHLY
+        next.setMonth(next.getMonth() + intervalValue);
+        break;
+      case 4: // YEARLY
+        next.setFullYear(next.getFullYear() + intervalValue);
+        break;
+    }
+    
+    return next;
+  },
+
+  /**
+   * Processa regra de recorrência e cria transação
+   */
+  async processRecurringRule(ruleId: string): Promise<Transaction | null> {
+    try {
+      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      
+      // Validar se a regra ainda é válida
+      if (!rule.isActive) {
+        console.log('⏭️ Regra desativada, pulando...');
+        return null;
+      }
+
+      const now = Date.now();
+      
+      // Verificar se já passou da data final
+      if (rule.endDate && now > rule.endDate) {
+        console.log('⏭️ Regra expirada, desativando...');
+        await this.deleteRecurringRule(ruleId);
+        return null;
+      }
+
+      // Verificar número máximo de ocorrências
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        const transactions = await database
+          .get<Transaction>('transactions')
+          .query(Q.where('recurrence_rule_id', ruleId))
+          .fetchCount();
+        
+        if (transactions >= rule.maxOccurrences) {
+          console.log('⏭️ Limite de ocorrências atingido, desativando...');
+          await this.deleteRecurringRule(ruleId);
+          return null;
+        }
+      }
+
+      // Criar transação
+      const transaction = await this.createTransaction({
+        userId: rule.userId,
+        accountId: rule.accountId,
+        categoryId: rule.categoryId,
+        type: rule.type,
+        amount: rule.amount,
+        description: `${rule.name} (Recorrente)`,
+        transactionDate: new Date(rule.nextOccurrenceDate),
+        recurrenceRuleId: ruleId,
+      });
+
+      // Atualizar próxima ocorrência
+      await database.write(async () => {
+        await rule.update(() => {
+          const nextDate = this.calculateNextOccurrence(
+            new Date(rule.nextOccurrenceDate),
+            rule.frequency,
+            rule.intervalValue
+          );
+          rule.nextOccurrenceDate = nextDate.getTime();
+          rule.lastExecution = now;
+          rule.syncStatus = 1;
+        });
+      });
+
+      console.log(`✅ Transação recorrente criada: ${rule.name}`);
+      return transaction;
+    } catch (error) {
+      console.error('❌ Error processing recurring rule:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Processa todas as regras de recorrência pendentes
+   */
+  async processAllRecurringRules(userId: string): Promise<Transaction[]> {
+    try {
+      const rules = await this.getActiveRecurringRules(userId);
+      console.log(`🔄 Processando ${rules.length} regras de recorrência...`);
+      
+      const transactions: Transaction[] = [];
+      
+      for (const rule of rules) {
+        const transaction = await this.processRecurringRule(rule.id);
+        if (transaction) {
+          transactions.push(transaction);
+        }
+      }
+      
+      console.log(`✅ ${transactions.length} transações recorrentes criadas`);
+      return transactions;
+    } catch (error) {
+      console.error('❌ Error processing all recurring rules:', error);
+      return [];
+    }
+  },
+
   // ============= UTILITÁRIOS =============
 
   async getDatabaseStats() {

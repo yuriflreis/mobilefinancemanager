@@ -8,6 +8,7 @@ import TransactionsScreen from '../screens/TransactionsScreen';
 import CategoriesScreen from '../screens/CategoriesScreen';
 import ReportsScreen from '../screens/ReportsScreen';
 import GoalsScreen from '../screens/GoalsScreen';
+import RecurrencesScreen from '../screens/RecurrencesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 
 const Stack = createStackNavigator();
@@ -69,6 +70,16 @@ export default function AppNavigator() {
             title: '🎯 Metas',
             headerStyle: {
               backgroundColor: '#F57C00',
+            },
+          }}
+        />
+        <Stack.Screen 
+          name="Recurrences" 
+          component={RecurrencesScreen}
+          options={{ 
+            title: '🔄 Recorrências',
+            headerStyle: {
+              backgroundColor: '#9C27B0',
             },
           }}
         />

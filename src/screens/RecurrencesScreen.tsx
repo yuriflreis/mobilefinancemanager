@@ -1,0 +1,618 @@
+// src/screens/RecurrencesScreen.tsx
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import type RecurringRule from '../database/models/RecurringRule';
+import type { User } from '../database/models/User';
+import type { Account } from '../database/models/Account';
+import type { Category } from '../database/models/Category';
+import { TransactionType } from '../constants/enums';
+import { formatNumberToCurrency } from '../utils/currency';
+
+export default function RecurrencesScreen({ navigation }: any) {
+  const [loading, setLoading] = useState(true);
+  const [rules, setRules] = useState<RecurringRule[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('active');
+
+  useEffect(() => {
+    loadData();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+        return;
+      }
+
+      setUser(currentUser);
+
+      // Carregar contas e categorias
+      const [userAccounts, userCategories] = await Promise.all([
+        DatabaseService.getUserAccounts(currentUser.id, false),
+        DatabaseService.getUserCategories(currentUser.id),
+      ]);
+
+      setAccounts(userAccounts);
+      setCategories(userCategories);
+
+      // Carregar regras de recorrência
+      const userRules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
+      setRules(userRules);
+
+      console.log(`🔄 ${userRules.length} regras de recorrência carregadas`);
+    } catch (error) {
+      console.error('❌ Erro ao carregar recorrências:', error);
+      Alert.alert('Erro', 'Não foi possível carregar as recorrências');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteRule = async (ruleId: string, ruleName: string) => {
+    Alert.alert(
+      'Desativar Recorrência',
+      `Tem certeza que deseja desativar "${ruleName}"?\n\nAs transações já criadas não serão afetadas.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Desativar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await DatabaseService.deleteRecurringRule(ruleId);
+              await loadData();
+              Alert.alert('✅ Sucesso', 'Recorrência desativada!');
+            } catch (error) {
+              console.error('❌ Erro ao desativar recorrência:', error);
+              Alert.alert('Erro', 'Não foi possível desativar a recorrência');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleProcessRules = async () => {
+    if (!user) return;
+
+    Alert.alert(
+      'Processar Recorrências',
+      'Deseja processar todas as recorrências pendentes agora?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Processar',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              const transactions = await DatabaseService.processAllRecurringRules(user.id);
+              
+              if (transactions.length > 0) {
+                Alert.alert(
+                  '✅ Sucesso',
+                  `${transactions.length} transação(ões) criada(s)!`
+                );
+              } else {
+                Alert.alert('ℹ️ Informação', 'Nenhuma recorrência pendente para processar');
+              }
+              
+              await loadData();
+            } catch (error) {
+              console.error('❌ Erro ao processar recorrências:', error);
+              Alert.alert('Erro', 'Não foi possível processar as recorrências');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const getFilteredRules = () => {
+    let filtered = rules;
+
+    if (filter === 'active') {
+      filtered = filtered.filter(r => r.isActive);
+    } else if (filter === 'inactive') {
+      filtered = filtered.filter(r => !r.isActive);
+    }
+
+    return filtered;
+  };
+
+  const getTypeColor = (type: number) => {
+    return type === TransactionType.INCOME ? '#4CAF50' : '#F44336';
+  };
+
+  const getTypeLabel = (type: number) => {
+    return type === TransactionType.INCOME ? 'Receita' : 'Despesa';
+  };
+
+  const formatNextDate = (timestamp: number) => {
+    const date = new Date(timestamp);
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    // Zerar as horas para comparação
+    today.setHours(0, 0, 0, 0);
+    tomorrow.setHours(0, 0, 0, 0);
+    date.setHours(0, 0, 0, 0);
+
+    if (date.getTime() === today.getTime()) {
+      return 'Hoje';
+    } else if (date.getTime() === tomorrow.getTime()) {
+      return 'Amanhã';
+    } else if (date < today) {
+      return 'Vencida';
+    } else {
+      return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+    }
+  };
+
+  const renderRule = ({ item }: { item: RecurringRule }) => {
+    const account = accounts.find(a => a.id === item.accountId);
+    const category = item.categoryId ? categories.find(c => c.id === item.categoryId) : null;
+    const typeColor = getTypeColor(item.type);
+    const nextDate = formatNextDate(item.nextOccurrenceDate);
+    const isOverdue = item.nextOccurrenceDate < Date.now() && item.isActive;
+
+    return (
+      <TouchableOpacity
+        style={[styles.ruleCard, !item.isActive && styles.ruleCardInactive]}
+        onLongPress={() => item.isActive && handleDeleteRule(item.id, item.name)}
+        activeOpacity={0.7}
+      >
+        {/* Header */}
+        <View style={styles.ruleHeader}>
+          <View style={styles.ruleInfo}>
+            <Text style={styles.ruleName}>{item.name}</Text>
+            <View style={styles.ruleMetaRow}>
+              <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
+                <Text style={styles.typeBadgeText}>{getTypeLabel(item.type)}</Text>
+              </View>
+              <View style={styles.frequencyBadge}>
+                <Text style={styles.frequencyBadgeText}>
+                  🔄 {item.getFrequencyLabel()}
+                </Text>
+              </View>
+            </View>
+          </View>
+          <View style={styles.amountContainer}>
+            <Text style={[styles.amount, { color: typeColor }]}>
+              {formatNumberToCurrency(item.amount)}
+            </Text>
+          </View>
+        </View>
+
+        {/* Descrição */}
+        {item.description && (
+          <Text style={styles.description} numberOfLines={2}>
+            {item.description}
+          </Text>
+        )}
+
+        {/* Conta e Categoria */}
+        <View style={styles.detailsRow}>
+          {account && (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Conta:</Text>
+              <Text style={styles.detailValue} numberOfLines={1}>
+                {account.name}
+              </Text>
+            </View>
+          )}
+          {category && (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Categoria:</Text>
+              <Text style={styles.detailValue} numberOfLines={1}>
+                {category.icon} {category.name}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Próxima Ocorrência */}
+        {item.isActive && (
+          <View style={styles.nextOccurrence}>
+            <Text style={styles.nextLabel}>Próxima:</Text>
+            <Text style={[styles.nextDate, isOverdue && styles.nextDateOverdue]}>
+              {isOverdue && '⚠️ '}
+              {nextDate}
+            </Text>
+          </View>
+        )}
+
+        {/* Status Inativo */}
+        {!item.isActive && (
+          <View style={styles.inactiveBadge}>
+            <Text style={styles.inactiveBadgeText}>❌ Desativada</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  if (loading && rules.length === 0) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#9C27B0" />
+        <Text style={styles.loadingText}>Carregando...</Text>
+      </View>
+    );
+  }
+
+  const filteredRules = getFilteredRules();
+  const activeCount = rules.filter(r => r.isActive).length;
+  const inactiveCount = rules.filter(r => !r.isActive).length;
+  const pendingCount = rules.filter(r => r.isActive && r.nextOccurrenceDate <= Date.now()).length;
+
+  return (
+    <View style={styles.container}>
+      {/* Header com estatísticas */}
+      <View style={styles.statsContainer}>
+        <View style={styles.statCard}>
+          <Text style={styles.statNumber}>{rules.length}</Text>
+          <Text style={styles.statLabel}>Total</Text>
+        </View>
+        <View style={[styles.statCard, styles.statCardActive]}>
+          <Text style={styles.statNumber}>{activeCount}</Text>
+          <Text style={styles.statLabel}>Ativas</Text>
+        </View>
+        <View style={[styles.statCard, styles.statCardPending]}>
+          <Text style={styles.statNumber}>{pendingCount}</Text>
+          <Text style={styles.statLabel}>Pendentes</Text>
+        </View>
+      </View>
+
+      {/* Filtros e Ações */}
+      <View style={styles.filterContainer}>
+        <View style={styles.filterButtons}>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+            onPress={() => setFilter('all')}
+          >
+            <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+              Todas
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'active' && styles.filterButtonActive]}
+            onPress={() => setFilter('active')}
+          >
+            <Text style={[styles.filterText, filter === 'active' && styles.filterTextActive]}>
+              Ativas
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterButton, filter === 'inactive' && styles.filterButtonActive]}
+            onPress={() => setFilter('inactive')}
+          >
+            <Text style={[styles.filterText, filter === 'inactive' && styles.filterTextActive]}>
+              Inativas
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {pendingCount > 0 && (
+          <TouchableOpacity style={styles.processButton} onPress={handleProcessRules}>
+            <Text style={styles.processButtonText}>⚡ Processar Agora</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Lista de regras */}
+      {filteredRules.length > 0 ? (
+        <FlatList
+          data={filteredRules}
+          keyExtractor={item => item.id}
+          renderItem={renderRule}
+          contentContainerStyle={styles.listContent}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyEmoji}>🔄</Text>
+          <Text style={styles.emptyText}>
+            {filter === 'all'
+              ? 'Nenhuma recorrência criada'
+              : filter === 'active'
+              ? 'Nenhuma recorrência ativa'
+              : 'Nenhuma recorrência inativa'}
+          </Text>
+          <Text style={styles.emptySubtext}>
+            {filter === 'all'
+              ? 'Crie recorrências para transações que se repetem'
+              : filter === 'active'
+              ? 'Crie novas recorrências para automatizar suas finanças'
+              : 'Suas recorrências desativadas aparecerão aqui'}
+          </Text>
+        </View>
+      )}
+
+      {/* Botão adicionar */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => Alert.alert('Em breve', 'Modal de criar recorrência será implementado')}
+      >
+        <Text style={styles.fabText}>+</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5F5F5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    padding: 16,
+    gap: 12,
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+  },
+  statCardActive: {
+    backgroundColor: '#E8F5E9',
+  },
+  statCardPending: {
+    backgroundColor: '#FFF3E0',
+  },
+  statNumber: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 13,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  filterContainer: {
+    padding: 16,
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+    gap: 12,
+  },
+  filterButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: '#F5F5F5',
+    alignItems: 'center',
+  },
+  filterButtonActive: {
+    backgroundColor: '#9C27B0',
+  },
+  filterText: {
+    fontSize: 13,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  filterTextActive: {
+    color: '#FFF',
+  },
+  processButton: {
+    backgroundColor: '#FF9800',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    alignItems: 'center',
+  },
+  processButtonText: {
+    fontSize: 14,
+    color: '#FFF',
+    fontWeight: 'bold',
+  },
+  listContent: {
+    padding: 16,
+  },
+  ruleCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  ruleCardInactive: {
+    opacity: 0.6,
+  },
+  ruleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  ruleInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  ruleName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 8,
+  },
+  ruleMetaRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  typeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  typeBadgeText: {
+    fontSize: 12,
+    color: '#FFF',
+    fontWeight: '600',
+  },
+  frequencyBadge: {
+    backgroundColor: '#E3F2FD',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  frequencyBadgeText: {
+    fontSize: 12,
+    color: '#1976D2',
+    fontWeight: '600',
+  },
+  amountContainer: {
+    justifyContent: 'center',
+  },
+  amount: {
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  description: {
+    fontSize: 14,
+    color: '#616161',
+    marginBottom: 12,
+    fontStyle: 'italic',
+  },
+  detailsRow: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 12,
+  },
+  detailItem: {
+    flex: 1,
+  },
+  detailLabel: {
+    fontSize: 12,
+    color: '#757575',
+    marginBottom: 4,
+  },
+  detailValue: {
+    fontSize: 14,
+    color: '#424242',
+    fontWeight: '600',
+  },
+  nextOccurrence: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E0E0E0',
+    gap: 8,
+  },
+  nextLabel: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  nextDate: {
+    fontSize: 14,
+    color: '#9C27B0',
+    fontWeight: 'bold',
+  },
+  nextDateOverdue: {
+    color: '#F44336',
+  },
+  inactiveBadge: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFEBEE',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  inactiveBadgeText: {
+    fontSize: 12,
+    color: '#F44336',
+    fontWeight: '600',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyEmoji: {
+    fontSize: 80,
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#757575',
+    textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#9C27B0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+  },
+  fabText: {
+    fontSize: 32,
+    color: '#FFF',
+    fontWeight: '300',
+  },
+});
