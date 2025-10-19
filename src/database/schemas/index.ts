@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 4,
+  version: 5,
   tables: [
     // Users table
     tableSchema({
@@ -133,6 +133,7 @@ export const schemas = appSchema({
         { name: 'max_occurrences', type: 'number', isOptional: true },
         { name: 'next_occurrence_date', type: 'number' },
         { name: 'last_execution', type: 'number', isOptional: true },
+        { name: 'require_confirmation', type: 'boolean' }, // NOVO: solicitar confirmação antes de criar
         { name: 'is_active', type: 'boolean' },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },

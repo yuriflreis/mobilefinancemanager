@@ -8,14 +8,17 @@ import {
   FlatList,
   ActivityIndicator,
   Alert,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import RecurringRuleModal from '../components/RecurringRuleModal';
+import { parseMoneyToNumber, formatNumberToCurrency, formatNumberToMoney } from '../utils/currency';
 import type RecurringRule from '../database/models/RecurringRule';
 import type { User } from '../database/models/User';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType } from '../constants/enums';
-import { formatNumberToCurrency } from '../utils/currency';
 
 export default function RecurrencesScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
@@ -24,6 +27,12 @@ export default function RecurrencesScreen({ navigation }: any) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('active');
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedRule, setSelectedRule] = useState<RecurringRule | null>(null);
+  const [pendingRules, setPendingRules] = useState<RecurringRule[]>([]); // NOVO
+  const [confirmModalVisible, setConfirmModalVisible] = useState(false); // NOVO
+  const [ruleToConfirm, setRuleToConfirm] = useState<RecurringRule | null>(null); // NOVO
+  const [confirmedAmount, setConfirmedAmount] = useState(''); // NOVO
 
   useEffect(() => {
     loadData();
@@ -60,7 +69,12 @@ export default function RecurrencesScreen({ navigation }: any) {
       const userRules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
       setRules(userRules);
 
+      // Carregar regras pendentes de confirmação (NOVO)
+      const pending = await DatabaseService.getPendingConfirmationRules(currentUser.id);
+      setPendingRules(pending);
+
       console.log(`🔄 ${userRules.length} regras de recorrência carregadas`);
+      console.log(`⏳ ${pending.length} regras aguardando confirmação`);
     } catch (error) {
       console.error('❌ Erro ao carregar recorrências:', error);
       Alert.alert('Erro', 'Não foi possível carregar as recorrências');
@@ -91,6 +105,53 @@ export default function RecurrencesScreen({ navigation }: any) {
         },
       ]
     );
+  };
+
+  const handleEditRule = (rule: RecurringRule) => {
+    setSelectedRule(rule);
+    setModalVisible(true);
+  };
+
+  const handleCreateRule = () => {
+    setSelectedRule(null);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedRule(null);
+  };
+
+  // NOVO: Abrir modal de confirmação
+  const handleConfirmRule = (rule: RecurringRule) => {
+    setRuleToConfirm(rule);
+    setConfirmedAmount(formatNumberToMoney(rule.amount));
+    setConfirmModalVisible(true);
+  };
+
+  // NOVO: Confirmar e processar
+  const handleConfirmAndProcess = async () => {
+    if (!ruleToConfirm) return;
+
+    const amount = parseMoneyToNumber(confirmedAmount);
+    if (!amount || amount <= 0) {
+      Alert.alert('Erro', 'Informe um valor válido maior que zero');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await DatabaseService.confirmAndProcessRule(ruleToConfirm.id, amount);
+      Alert.alert('✅ Sucesso', 'Transação criada!');
+      setConfirmModalVisible(false);
+      setRuleToConfirm(null);
+      await loadData();
+    } catch (error) {
+      console.error('❌ Erro ao confirmar recorrência:', error);
+      Alert.alert('Erro', 'Não foi possível criar a transação');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleProcessRules = async () => {
@@ -182,6 +243,7 @@ export default function RecurrencesScreen({ navigation }: any) {
     return (
       <TouchableOpacity
         style={[styles.ruleCard, !item.isActive && styles.ruleCardInactive]}
+        onPress={() => item.isActive && handleEditRule(item)}
         onLongPress={() => item.isActive && handleDeleteRule(item.id, item.name)}
         activeOpacity={0.7}
       >
@@ -282,10 +344,43 @@ export default function RecurrencesScreen({ navigation }: any) {
           <Text style={styles.statLabel}>Ativas</Text>
         </View>
         <View style={[styles.statCard, styles.statCardPending]}>
-          <Text style={styles.statNumber}>{pendingCount}</Text>
+          <Text style={styles.statNumber}>{pendingCount + pendingRules.length}</Text>
           <Text style={styles.statLabel}>Pendentes</Text>
         </View>
       </View>
+
+      {/* Seção de confirmação NOVO */}
+      {pendingRules.length > 0 && (
+        <View style={styles.confirmationSection}>
+          <Text style={styles.confirmationTitle}>
+            ⏳ {pendingRules.length} aguardando confirmação
+          </Text>
+          {pendingRules.map(rule => {
+            const account = accounts.find(a => a.id === rule.accountId);
+            const typeColor = getTypeColor(rule.type);
+            return (
+              <TouchableOpacity
+                key={rule.id}
+                style={styles.confirmationCard}
+                onPress={() => handleConfirmRule(rule)}
+              >
+                <View style={styles.confirmationCardContent}>
+                  <Text style={styles.confirmationCardName}>{rule.name}</Text>
+                  <Text style={styles.confirmationCardAccount}>
+                    {account?.name} • {rule.getFrequencyLabel()}
+                  </Text>
+                </View>
+                <View style={styles.confirmationCardRight}>
+                  <Text style={[styles.confirmationCardAmount, { color: typeColor }]}>
+                    {formatNumberToCurrency(rule.amount)}
+                  </Text>
+                  <Text style={styles.confirmationCardButton}>✏️ Confirmar</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
 
       {/* Filtros e Ações */}
       <View style={styles.filterContainer}>
@@ -352,12 +447,77 @@ export default function RecurrencesScreen({ navigation }: any) {
       )}
 
       {/* Botão adicionar */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => Alert.alert('Em breve', 'Modal de criar recorrência será implementado')}
-      >
+      <TouchableOpacity style={styles.fab} onPress={handleCreateRule}>
         <Text style={styles.fabText}>+</Text>
       </TouchableOpacity>
+
+      {/* Modal de criar/editar */}
+      {user && (
+        <RecurringRuleModal
+          visible={modalVisible}
+          userId={user.id}
+          rule={selectedRule}
+          accounts={accounts}
+          categories={categories}
+          onClose={handleCloseModal}
+          onSave={loadData}
+        />
+      )}
+
+      {/* Modal de Confirmação NOVO */}
+      <Modal
+        visible={confirmModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Confirmar Recorrência</Text>
+            
+            {ruleToConfirm && (
+              <>
+                <Text style={styles.modalLabel}>{ruleToConfirm.name}</Text>
+                <Text style={styles.modalHint}>
+                  📅 {new Date(ruleToConfirm.nextOccurrenceDate).toLocaleDateString('pt-BR')}
+                </Text>
+                
+                <Text style={styles.modalInputLabel}>Valor:</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={confirmedAmount}
+                  onChangeText={setConfirmedAmount}
+                  keyboardType="decimal-pad"
+                  placeholder="0,00"
+                  autoFocus
+                  selectTextOnFocus
+                />
+                <Text style={styles.modalInputHint}>
+                  💡 Use vírgula para centavos (ex: 1234,56)
+                </Text>
+                
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonCancel]}
+                    onPress={() => setConfirmModalVisible(false)}
+                  >
+                    <Text style={styles.modalButtonText}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonConfirm]}
+                    onPress={handleConfirmAndProcess}
+                    disabled={loading}
+                  >
+                    <Text style={[styles.modalButtonText, styles.modalButtonTextConfirm]}>
+                      {loading ? 'Criando...' : 'Confirmar'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -593,6 +753,131 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#757575',
     textAlign: 'center',
+  },
+  confirmationSection: {
+    backgroundColor: '#FFF3E0',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  confirmationTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#F57C00',
+    marginBottom: 12,
+  },
+  confirmationCard: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    alignItems: 'center',
+  },
+  confirmationCardContent: {
+    flex: 1,
+  },
+  confirmationCardName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  confirmationCardAccount: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  confirmationCardRight: {
+    alignItems: 'flex-end',
+  },
+  confirmationCardAmount: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  confirmationCardButton: {
+    fontSize: 13,
+    color: '#F57C00',
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 24,
+    width: '85%',
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  modalLabel: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  modalHint: {
+    fontSize: 14,
+    color: '#757575',
+    marginBottom: 20,
+  },
+  modalInputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  modalInput: {
+    borderWidth: 2,
+    borderColor: '#9C27B0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#212121',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  modalInputHint: {
+    fontSize: 12,
+    color: '#757575',
+    textAlign: 'center',
+    marginBottom: 16,
+    fontStyle: 'italic',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalButtonCancel: {
+    backgroundColor: '#F5F5F5',
+  },
+  modalButtonConfirm: {
+    backgroundColor: '#9C27B0',
+  },
+  modalButtonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#757575',
+  },
+  modalButtonTextConfirm: {
+    color: '#FFF',
   },
   fab: {
     position: 'absolute',

@@ -1,0 +1,744 @@
+// src/components/RecurringRuleModal.tsx
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+  ScrollView,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import type RecurringRule from '../database/models/RecurringRule';
+import type { Account } from '../database/models/Account';
+import type { Category } from '../database/models/Category';
+import { TransactionType, CategoryType, RecurrenceFrequency } from '../constants/enums';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import BaseModal from './common/BaseModal';
+import ChipSelector from './common/ChipSelector';
+import FormInput from './common/FormInput';
+import MoneyInput from './common/MoneyInput';
+import FormButtons from './common/FormButtons';
+import { parseMoneyToNumber, formatNumberToMoney } from '../utils/currency';
+
+interface RecurringRuleModalProps {
+  visible: boolean;
+  userId: string;
+  rule: RecurringRule | null;
+  accounts: Account[];
+  categories: Category[];
+  onClose: () => void;
+  onSave: () => void;
+}
+
+const FREQUENCY_OPTIONS = [
+  { id: RecurrenceFrequency.DAILY, label: 'Diária', emoji: '📅' },
+  { id: RecurrenceFrequency.WEEKLY, label: 'Semanal', emoji: '📆' },
+  { id: RecurrenceFrequency.MONTHLY, label: 'Mensal', emoji: '🗓️' },
+  { id: RecurrenceFrequency.YEARLY, label: 'Anual', emoji: '📋' },
+];
+
+export default function RecurringRuleModal({
+  visible,
+  userId,
+  rule,
+  accounts,
+  categories,
+  onClose,
+  onSave,
+}: RecurringRuleModalProps) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
+  const [amount, setAmount] = useState('');
+  const [frequency, setFrequency] = useState(RecurrenceFrequency.MONTHLY);
+  const [intervalValue, setIntervalValue] = useState('1');
+  const [startDate, setStartDate] = useState(new Date());
+  const [hasEndDate, setHasEndDate] = useState(false);
+  const [hasMaxOccurrences, setHasMaxOccurrences] = useState(false);
+  const [maxOccurrences, setMaxOccurrences] = useState('');
+  const [requireConfirmation, setRequireConfirmation] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  React.useEffect(() => {
+    if (rule) {
+      setName(rule.name);
+      setDescription(rule.description || '');
+      setSelectedAccount(rule.accountId);
+      setSelectedCategory(rule.categoryId || '');
+      setTransactionType(rule.type);
+      setAmount(formatNumberToMoney(rule.amount));
+      setFrequency(rule.frequency);
+      setIntervalValue(rule.intervalValue.toString());
+      setStartDate(new Date(rule.startDate));
+      setHasEndDate(!!rule.endDate);
+      setHasMaxOccurrences(!!rule.maxOccurrences);
+      setMaxOccurrences(rule.maxOccurrences ? rule.maxOccurrences.toString() : '');
+      setRequireConfirmation(rule.requireConfirmation || false);
+    } else {
+      resetForm();
+    }
+  }, [rule, visible, accounts]);
+
+  const resetForm = useCallback(() => {
+    setName('');
+    setDescription('');
+    setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
+    setSelectedCategory('');
+    setTransactionType(TransactionType.EXPENSE);
+    setAmount('');
+    setFrequency(RecurrenceFrequency.MONTHLY);
+    setIntervalValue('1');
+    setStartDate(new Date());
+    setHasEndDate(false);
+    setHasMaxOccurrences(false);
+    setMaxOccurrences('');
+    setRequireConfirmation(false);
+  }, [accounts]);
+
+  const getFilteredCategories = useCallback(() => {
+    return categories.filter(c => 
+      c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE)
+    );
+  }, [categories, transactionType]);
+
+  const validateForm = useCallback(() => {
+    if (!name.trim()) {
+      Alert.alert('Erro', 'Informe o nome da recorrência');
+      return false;
+    }
+
+    if (!selectedAccount) {
+      Alert.alert('Erro', 'Selecione uma conta');
+      return false;
+    }
+
+    const amountValue = parseMoneyToNumber(amount);
+    if (!amountValue || amountValue <= 0) {
+      Alert.alert('Erro', 'Informe um valor válido');
+      return false;
+    }
+
+    const interval = parseInt(intervalValue, 10);
+    if (!interval || interval < 1 || interval > 99) {
+      Alert.alert('Erro', 'Intervalo deve ser entre 1 e 99');
+      return false;
+    }
+
+    if (hasMaxOccurrences) {
+      const max = parseInt(maxOccurrences, 10);
+      if (!max || max < 1) {
+        Alert.alert('Erro', 'Número de ocorrências deve ser maior que 0');
+        return false;
+      }
+    }
+
+    return true;
+  }, [name, selectedAccount, amount, intervalValue, hasMaxOccurrences, maxOccurrences]);
+
+  const handleSave = useCallback(async () => {
+    if (!validateForm()) return;
+
+    const amountValue = parseMoneyToNumber(amount);
+    const interval = parseInt(intervalValue, 10);
+    const max = hasMaxOccurrences && maxOccurrences ? parseInt(maxOccurrences, 10) : undefined;
+
+    try {
+      setLoading(true);
+
+      if (rule) {
+        // Editar - ATUALIZADO: agora envia requireConfirmation também
+        await DatabaseService.updateRecurringRule(rule.id, {
+          name: name.trim(),
+          description: description.trim(),
+          amount: amountValue,
+          accountId: selectedAccount,
+          categoryId: selectedCategory || undefined,
+          maxOccurrences: max,
+          requireConfirmation,
+        });
+        Alert.alert('✅ Sucesso', 'Recorrência atualizada!');
+      } else {
+        // Criar
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        await DatabaseService.createRecurringRule({
+          userId,
+          accountId: selectedAccount,
+          categoryId: selectedCategory || undefined,
+          name: name.trim(),
+          description: description.trim(),
+          amount: amountValue,
+          type: transactionType,
+          frequency,
+          intervalValue: interval,
+          startDate: start,
+          endDate: undefined,
+          maxOccurrences: max,
+          requireConfirmation,
+        });
+        Alert.alert('✅ Sucesso', 'Recorrência criada!');
+      }
+
+      onSave();
+      onClose();
+      resetForm();
+    } catch (error) {
+      console.error('❌ Erro ao salvar recorrência:', error);
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível salvar a recorrência');
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    validateForm,
+    rule,
+    name,
+    description,
+    amount,
+    selectedAccount,
+    selectedCategory,
+    transactionType,
+    frequency,
+    intervalValue,
+    startDate,
+    hasMaxOccurrences,
+    maxOccurrences,
+    requireConfirmation,
+    userId,
+    onSave,
+    onClose,
+    resetForm,
+  ]);
+
+  const handleDelete = useCallback(async () => {
+    if (!rule) return;
+
+    Alert.alert(
+      'Desativar Recorrência',
+      `Deseja realmente desativar "${rule.name}"?\n\nAs transações já criadas não serão afetadas.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Desativar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              await DatabaseService.deleteRecurringRule(rule.id);
+              Alert.alert('✅ Sucesso', 'Recorrência desativada!');
+              onSave();
+              onClose();
+            } catch (error) {
+              console.error('❌ Erro ao desativar recorrência:', error);
+              Alert.alert('Erro', 'Não foi possível desativar a recorrência');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }, [rule, onSave, onClose]);
+
+  const handleCancel = useCallback(() => {
+    onClose();
+    resetForm();
+  }, [onClose, resetForm]);
+
+  const handleTypeChange = useCallback((type: number) => {
+    setTransactionType(type);
+    setSelectedCategory('');
+  }, []);
+
+  const getFrequencyLabel = useCallback(() => {
+    const option = FREQUENCY_OPTIONS.find(opt => opt.id === frequency);
+    return option ? option.label : '';
+  }, [frequency]);
+
+  const getIntervalHint = useCallback(() => {
+    const interval = parseInt(intervalValue, 10) || 1;
+    const freqLabel = getFrequencyLabel().toLowerCase();
+    
+    if (interval === 1) {
+      return `Repetir ${freqLabel}`;
+    } else {
+      return `Repetir a cada ${interval} ${frequency === RecurrenceFrequency.DAILY ? 'dias' : 
+        frequency === RecurrenceFrequency.WEEKLY ? 'semanas' : 
+        frequency === RecurrenceFrequency.MONTHLY ? 'meses' : 'anos'}`;
+    }
+  }, [intervalValue, frequency, getFrequencyLabel]);
+
+  const adjustStartDate = useCallback((days: number) => {
+    const newDate = new Date(startDate);
+    newDate.setDate(newDate.getDate() + days);
+    setStartDate(newDate);
+  }, [startDate]);
+
+  const formatStartDate = useCallback(() => {
+    return startDate.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }, [startDate]);
+
+  const getWeekDay = useCallback(() => {
+    const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    return days[startDate.getDay()];
+  }, [startDate]);
+
+  const filteredCategories = getFilteredCategories();
+  const title = rule ? 'Editar Recorrência' : 'Nova Recorrência';
+
+  return (
+    <BaseModal
+      visible={visible}
+      title={title}
+      onClose={onClose}
+    >
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <FormInput
+          label="Nome da Recorrência *"
+          placeholder="Ex: Salário, Aluguel, Netflix..."
+          value={name}
+          onChangeText={setName}
+          maxLength={50}
+        />
+
+        <FormInput
+          label="Descrição (opcional)"
+          placeholder="Detalhes sobre esta recorrência..."
+          value={description}
+          onChangeText={setDescription}
+          multiline
+          numberOfLines={2}
+          maxLength={200}
+        />
+
+        {/* Tipo apenas na criação */}
+        {!rule && (
+          <>
+            <Text style={styles.label}>Tipo *</Text>
+            <View style={styles.typeContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  transactionType === TransactionType.INCOME && styles.typeButtonIncome,
+                ]}
+                onPress={() => handleTypeChange(TransactionType.INCOME)}
+              >
+                <Text
+                  style={[
+                    styles.typeButtonText,
+                    transactionType === TransactionType.INCOME && styles.typeButtonTextActive,
+                  ]}
+                >
+                  ↑ Receita
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
+                ]}
+                onPress={() => handleTypeChange(TransactionType.EXPENSE)}
+              >
+                <Text
+                  style={[
+                    styles.typeButtonText,
+                    transactionType === TransactionType.EXPENSE && styles.typeButtonTextActive,
+                  ]}
+                >
+                  ↓ Despesa
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        <MoneyInput
+          label="Valor (R$) *"
+          value={amount}
+          onChangeText={setAmount}
+        />
+
+        <ChipSelector
+          label="Conta *"
+          items={accounts.map(acc => ({
+            id: acc.id,
+            label: acc.name,
+            color: acc.color,
+          }))}
+          selectedId={selectedAccount}
+          onSelect={setSelectedAccount}
+        />
+
+        {filteredCategories.length > 0 && (
+          <ChipSelector
+            label="Categoria (opcional)"
+            items={filteredCategories.map(cat => ({
+              id: cat.id,
+              label: cat.name,
+              icon: cat.icon,
+              color: cat.color,
+            }))}
+            selectedId={selectedCategory}
+            onSelect={setSelectedCategory}
+            showAll
+            allLabel="Sem categoria"
+          />
+        )}
+
+        {/* Frequência apenas na criação */}
+        {!rule && (
+          <>
+            <Text style={styles.label}>Frequência *</Text>
+            <View style={styles.frequencyContainer}>
+              {FREQUENCY_OPTIONS.map(option => (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[
+                    styles.frequencyButton,
+                    frequency === option.id && styles.frequencyButtonActive,
+                  ]}
+                  onPress={() => setFrequency(option.id)}
+                >
+                  <Text style={styles.frequencyEmoji}>{option.emoji}</Text>
+                  <Text
+                    style={[
+                      styles.frequencyLabel,
+                      frequency === option.id && styles.frequencyLabelActive,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <FormInput
+              label="Intervalo de Repetição *"
+              placeholder="1"
+              value={intervalValue}
+              onChangeText={setIntervalValue}
+              keyboardType="numeric"
+              maxLength={2}
+            />
+            <Text style={styles.hint}>{getIntervalHint()}</Text>
+
+            {/* Seletor de data de início */}
+            <Text style={styles.label}>Primeira Ocorrência *</Text>
+            <View style={styles.dateSelector}>
+              <TouchableOpacity
+                style={styles.dateSelectorButton}
+                onPress={() => adjustStartDate(-1)}
+              >
+                <Text style={styles.dateSelectorButtonText}>◀</Text>
+              </TouchableOpacity>
+              
+              <View style={styles.dateSelectorCenter}>
+                <Text style={styles.dateSelectorDate}>{formatStartDate()}</Text>
+                <Text style={styles.dateSelectorWeekday}>{getWeekDay()}</Text>
+              </View>
+              
+              <TouchableOpacity
+                style={styles.dateSelectorButton}
+                onPress={() => adjustStartDate(1)}
+              >
+                <Text style={styles.dateSelectorButtonText}>▶</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.quickDateButtons}>
+              <TouchableOpacity
+                style={styles.quickDateButton}
+                onPress={() => setStartDate(new Date())}
+              >
+                <Text style={styles.quickDateButtonText}>Hoje</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.quickDateButton}
+                onPress={() => adjustStartDate(7)}
+              >
+                <Text style={styles.quickDateButtonText}>+7 dias</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.quickDateButton}
+                onPress={() => adjustStartDate(30)}
+              >
+                <Text style={styles.quickDateButtonText}>+30 dias</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        {/* Checkbox de confirmação - MOVIDO PARA FORA do bloco condicional */}
+        {/* Agora está disponível tanto na criação quanto na edição */}
+        <TouchableOpacity
+          style={styles.checkboxRow}
+          onPress={() => setRequireConfirmation(!requireConfirmation)}
+        >
+          <View style={[styles.checkbox, requireConfirmation && styles.checkboxActive]}>
+            {requireConfirmation && <Text style={styles.checkMark}>✓</Text>}
+          </View>
+          <View style={styles.checkboxLabelContainer}>
+            <Text style={styles.checkboxLabel}>Solicitar confirmação do valor</Text>
+            <Text style={styles.checkboxHint}>
+              📝 Útil para valores que variam (ex: salário com horas extras)
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* Opções avançadas */}
+        <View style={styles.advancedSection}>
+          <Text style={styles.sectionTitle}>Opções Avançadas</Text>
+
+          <TouchableOpacity
+            style={styles.checkboxRow}
+            onPress={() => setHasMaxOccurrences(!hasMaxOccurrences)}
+          >
+            <View style={[styles.checkbox, hasMaxOccurrences && styles.checkboxActive]}>
+              {hasMaxOccurrences && <Text style={styles.checkMark}>✓</Text>}
+            </View>
+            <Text style={styles.checkboxLabel}>Limitar número de ocorrências</Text>
+          </TouchableOpacity>
+
+          {hasMaxOccurrences && (
+            <FormInput
+              label="Número Máximo de Ocorrências"
+              placeholder="Ex: 12"
+              value={maxOccurrences}
+              onChangeText={setMaxOccurrences}
+              keyboardType="numeric"
+              maxLength={3}
+            />
+          )}
+        </View>
+
+        {rule && (
+          <View style={styles.infoBox}>
+            <Text style={styles.infoText}>
+              📅 Início: {new Date(rule.startDate).toLocaleDateString('pt-BR')}
+            </Text>
+            <Text style={styles.infoText}>
+              📅 Próxima: {new Date(rule.nextOccurrenceDate).toLocaleDateString('pt-BR')}
+            </Text>
+            <Text style={styles.infoText}>
+              🔄 {rule.getFrequencyLabel()}
+            </Text>
+            {/* NOVO: Mostrar status da confirmação */}
+            {rule.requireConfirmation && (
+              <Text style={styles.infoText}>
+                ✏️ Confirmação obrigatória
+              </Text>
+            )}
+          </View>
+        )}
+
+        <FormButtons
+          onCancel={handleCancel}
+          onSave={handleSave}
+          onDelete={rule ? handleDelete : undefined}
+          saveLabel={rule ? 'Salvar' : 'Criar'}
+          deleteLabel="Desativar"
+          loading={loading}
+        />
+      </ScrollView>
+    </BaseModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.lg,
+  },
+  typeContainer: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  typeButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 2,
+    borderColor: Colors.veryLightGray,
+    alignItems: 'center',
+  },
+  typeButtonIncome: {
+    borderColor: Colors.success,
+    backgroundColor: Colors.success,
+  },
+  typeButtonExpense: {
+    borderColor: Colors.error,
+    backgroundColor: Colors.error,
+  },
+  typeButtonText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.semibold,
+    color: Colors.gray,
+  },
+  typeButtonTextActive: {
+    color: Colors.white,
+  },
+  frequencyContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  frequencyButton: {
+    flex: 1,
+    minWidth: '45%',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 2,
+    borderColor: Colors.veryLightGray,
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+  },
+  frequencyButtonActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+  },
+  frequencyEmoji: {
+    fontSize: 24,
+    marginBottom: Spacing.xs,
+  },
+  frequencyLabel: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: Colors.gray,
+  },
+  frequencyLabelActive: {
+    color: Colors.primary,
+  },
+  hint: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    fontStyle: 'italic',
+    marginTop: -Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  advancedSection: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.sm,
+  },
+  sectionTitle: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.md,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 2,
+    borderColor: Colors.gray,
+    marginRight: Spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  checkMark: {
+    color: Colors.white,
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+  },
+  checkboxLabel: {
+    fontSize: FontSizes.md,
+    color: Colors.darkGray,
+  },
+  checkboxLabelContainer: {
+    flex: 1,
+  },
+  checkboxHint: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    marginTop: Spacing.xs,
+  },
+  infoBox: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.xs,
+  },
+  infoText: {
+    fontSize: FontSizes.sm,
+    color: Colors.primary,
+    fontWeight: FontWeights.medium,
+  },
+  dateSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: BorderRadius.md,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  dateSelectorButton: {
+    padding: Spacing.sm,
+    minWidth: 40,
+    alignItems: 'center',
+  },
+  dateSelectorButtonText: {
+    fontSize: FontSizes.xl,
+    color: Colors.primary,
+    fontWeight: FontWeights.bold,
+  },
+  dateSelectorCenter: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  dateSelectorDate: {
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.xs,
+  },
+  dateSelectorWeekday: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    fontWeight: FontWeights.medium,
+  },
+  quickDateButtons: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  quickDateButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: BorderRadius.sm,
+    alignItems: 'center',
+  },
+  quickDateButtonText: {
+    fontSize: FontSizes.sm,
+    color: Colors.primary,
+    fontWeight: FontWeights.semibold,
+  },
+});

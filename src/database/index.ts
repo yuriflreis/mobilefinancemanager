@@ -953,6 +953,7 @@ export const DatabaseService = {
     startDate: Date;
     endDate?: Date;
     maxOccurrences?: number;
+    requireConfirmation?: boolean; // NOVO
   }): Promise<RecurringRule> {
     // Validações
     if (!Validations.isPositiveAmount(ruleData.amount)) {
@@ -985,6 +986,7 @@ export const DatabaseService = {
         rule.maxOccurrences = ruleData.maxOccurrences;
         rule.nextOccurrenceDate = ruleData.startDate.getTime();
         rule.lastExecution = undefined;
+        rule.requireConfirmation = ruleData.requireConfirmation || false; // NOVO
         rule.isActive = true;
         rule.syncStatus = 1;
       });
@@ -1009,6 +1011,103 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Error getting recurring rules:', error);
       return [];
+    }
+  },
+
+  /**
+   * Busca regras que precisam de confirmação
+   */
+  async getPendingConfirmationRules(userId: string): Promise<RecurringRule[]> {
+    try {
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      const todayTimestamp = today.getTime();
+
+      return await database
+        .get<RecurringRule>('recurrence_rules')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('is_active', true),
+          Q.where('require_confirmation', true),
+          Q.where('next_occurrence_date', Q.lte(todayTimestamp))
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting pending confirmation rules:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Confirma e processa regra de recorrência com valor ajustado
+   */
+  async confirmAndProcessRule(
+    ruleId: string,
+    confirmedAmount: number
+  ): Promise<Transaction | null> {
+    try {
+      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      
+      // Validar se a regra ainda é válida
+      if (!rule.isActive) {
+        console.log('⏭️ Regra desativada, pulando...');
+        return null;
+      }
+
+      const now = Date.now();
+      
+      // Verificar se já passou da data final
+      if (rule.endDate && now > rule.endDate) {
+        console.log('⏭️ Regra expirada, desativando...');
+        await this.deleteRecurringRule(ruleId);
+        return null;
+      }
+
+      // Verificar número máximo de ocorrências
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        const transactions = await database
+          .get<Transaction>('transactions')
+          .query(Q.where('recurrence_rule_id', ruleId))
+          .fetchCount();
+        
+        if (transactions >= rule.maxOccurrences) {
+          console.log('⏭️ Limite de ocorrências atingido, desativando...');
+          await this.deleteRecurringRule(ruleId);
+          return null;
+        }
+      }
+
+      // Criar transação com valor confirmado
+      const transaction = await this.createTransaction({
+        userId: rule.userId,
+        accountId: rule.accountId,
+        categoryId: rule.categoryId,
+        type: rule.type,
+        amount: confirmedAmount, // Usa valor confirmado
+        description: `${rule.name} (Recorrente)`,
+        transactionDate: new Date(rule.nextOccurrenceDate),
+        recurrenceRuleId: ruleId,
+      });
+
+      // Atualizar próxima ocorrência
+      await database.write(async () => {
+        await rule.update(() => {
+          const nextDate = this.calculateNextOccurrence(
+            new Date(rule.nextOccurrenceDate),
+            rule.frequency,
+            rule.intervalValue
+          );
+          rule.nextOccurrenceDate = nextDate.getTime();
+          rule.lastExecution = now;
+          rule.syncStatus = 1;
+        });
+      });
+
+      console.log(`✅ Transação recorrente confirmada e criada: ${rule.name}`);
+      return transaction;
+    } catch (error) {
+      console.error('❌ Error confirming and processing rule:', error);
+      return null;
     }
   },
 
@@ -1048,6 +1147,7 @@ export const DatabaseService = {
       categoryId?: string;
       endDate?: Date;
       maxOccurrences?: number;
+      requireConfirmation?: boolean;
       isActive?: boolean;
     }
   ): Promise<RecurringRule> {
@@ -1065,6 +1165,7 @@ export const DatabaseService = {
         if (updates.categoryId !== undefined) rule.categoryId = updates.categoryId;
         if (updates.endDate !== undefined) rule.endDate = updates.endDate.getTime();
         if (updates.maxOccurrences !== undefined) rule.maxOccurrences = updates.maxOccurrences;
+        if (updates.requireConfirmation !== undefined) rule.requireConfirmation = updates.requireConfirmation;
         if (updates.isActive !== undefined) rule.isActive = updates.isActive;
         rule.syncStatus = 1;
       });
@@ -1119,6 +1220,12 @@ export const DatabaseService = {
       // Validar se a regra ainda é válida
       if (!rule.isActive) {
         console.log('⏭️ Regra desativada, pulando...');
+        return null;
+      }
+
+      // NOVO: Se requer confirmação, não processa automaticamente
+      if (rule.requireConfirmation) {
+        console.log(`⏳ Regra "${rule.name}" aguardando confirmação do usuário`);
         return null;
       }
 

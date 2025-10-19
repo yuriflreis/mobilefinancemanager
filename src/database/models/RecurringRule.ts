@@ -47,6 +47,7 @@ export default class RecurringRule extends Model {
   // Controle de execução
   @date('next_occurrence_date') nextOccurrenceDate!: Date; // Próxima data de geração
   @date('last_execution') lastExecution!: Date | null; // Última vez que gerou transação
+  @field('require_confirmation') requireConfirmation!: boolean; // NOVO: Solicita confirmação antes de criar
 
   // Status
   @field('is_active') isActive!: boolean;
