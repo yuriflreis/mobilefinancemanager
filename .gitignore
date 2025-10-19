@@ -57,6 +57,12 @@ yarn-error.log*
 # Bundle artifact
 *.jsbundle
 
+# Generated Android bundles and resources
+android/app/src/main/assets/index.android.bundle
+android/app/src/main/assets/index.android.bundle.meta
+android/app/src/main/res/drawable-*/node_modules_*
+android/app/src/main/res/raw/node_modules_*
+
 # Ruby / CocoaPods
 **/Pods/
 /vendor/bundle/
