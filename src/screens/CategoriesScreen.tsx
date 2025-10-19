@@ -12,12 +12,15 @@ import { DatabaseService } from '../database';
 import type { Category } from '../database/models/Category';
 import type { User } from '../database/models/User';
 import { CategoryType } from '../constants/enums';
+import CategoryModal from '../components/CategoryModal';
 
 export default function CategoriesScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
   useEffect(() => {
     loadData();
@@ -89,8 +92,26 @@ export default function CategoriesScreen({ navigation }: any) {
     return { income, expense };
   };
 
+  const handleOpenModal = (category: Category | null = null) => {
+    setSelectedCategory(category);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedCategory(null);
+  };
+
+  const handleSaveCategory = () => {
+    loadData();
+  };
+
   const renderCategory = ({ item }: { item: Category }) => (
-    <View style={styles.categoryCard}>
+    <TouchableOpacity
+      style={styles.categoryCard}
+      onPress={() => handleOpenModal(item)}
+      activeOpacity={0.7}
+    >
       <View style={[styles.iconCircle, { backgroundColor: item.color }]}>
         <Text style={styles.iconEmoji}>{item.icon || '📌'}</Text>
       </View>
@@ -105,7 +126,8 @@ export default function CategoriesScreen({ navigation }: any) {
           )}
         </View>
       </View>
-    </View>
+      <Text style={styles.editIcon}>✏️</Text>
+    </TouchableOpacity>
   );
 
   if (loading) {
@@ -200,11 +222,19 @@ export default function CategoriesScreen({ navigation }: any) {
 
         <TouchableOpacity
           style={styles.primaryButton}
-          onPress={() => Alert.alert('Em breve', 'Função de adicionar categoria personalizada')}
+          onPress={() => handleOpenModal(null)}
         >
           <Text style={styles.buttonText}>➕ Nova Categoria</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Modal de Categoria */}
+      <CategoryModal
+        visible={modalVisible}
+        category={selectedCategory}
+        onClose={handleCloseModal}
+        onSave={handleSaveCategory}
+      />
     </View>
   );
 }
@@ -335,6 +365,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
+  },
+  editIcon: {
+    fontSize: 20,
+    marginLeft: 8,
   },
   emptyContainer: {
     flex: 1,

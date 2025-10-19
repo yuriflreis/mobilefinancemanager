@@ -337,6 +337,14 @@ export const DatabaseService = {
     });
   },
 
+  async deleteCategory(categoryId: string): Promise<void> {
+    await database.write(async () => {
+      const category = await database.get<Category>('categories').find(categoryId);
+      // Soft delete - marcar como deletada
+      await category.markAsDeleted();
+    });
+  },
+
   // ============= TRANSAÇÕES =============
 
   /**

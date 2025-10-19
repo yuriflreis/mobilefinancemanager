@@ -385,13 +385,6 @@ export default function TransactionsScreen({ navigation }: any) {
         </View>
         
         <TouchableOpacity
-          style={styles.exportButton}
-          onPress={handleExport}
-        >
-          <Text style={styles.exportButtonText}>📄</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
           style={styles.advancedFilterButton}
           onPress={() => setFiltersModalVisible(true)}
         >
@@ -455,6 +448,14 @@ export default function TransactionsScreen({ navigation }: any) {
       {/* Botões de ação */}
       {accounts.length > 0 && (
         <>
+          {/* Botão Exportar */}
+          <TouchableOpacity
+            style={styles.fabExport}
+            onPress={handleExport}
+          >
+            <Text style={styles.fabExportText}>📄</Text>
+          </TouchableOpacity>
+
           {/* Botão Transferir */}
           {accounts.length > 1 && (
             <TouchableOpacity
@@ -716,17 +717,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  exportButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#4CAF50',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  exportButtonText: {
-    fontSize: 20,
-  },
+
   advancedFilterText: {
     fontSize: 20,
   },
@@ -900,6 +891,25 @@ const styles = StyleSheet.create({
   },
   fabTransferText: {
     fontSize: 28,
+  },
+  fabExport: {
+    position: 'absolute',
+    right: 20,
+    bottom: 160,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  fabExportText: {
+    fontSize: 24,
   },
   modalOverlay: {
     flex: 1,
