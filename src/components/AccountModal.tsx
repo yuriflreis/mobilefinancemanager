@@ -18,6 +18,7 @@ import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
 import { parseMoneyToNumber } from '../utils/currency';
 import { formatNumberToMoney } from '../utils/currency';
+import { ToastService } from '../services/ToastService';
 
 interface AccountModalProps {
   visible: boolean;
@@ -92,7 +93,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           initialBalance: balance,
         });
 
-        Alert.alert('✅ Sucesso', 'Conta atualizada!');
+        ToastService.success('Conta atualizada!');
       } else {
         // Criar nova conta
         const user = await DatabaseService.getCurrentUser();
@@ -111,7 +112,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           icon: 'account-balance',
         });
 
-        Alert.alert('✅ Sucesso', 'Conta criada!');
+        ToastService.success('Conta criada!');
       }
 
       onSave();
@@ -119,7 +120,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
       resetForm();
     } catch (error) {
       console.error('❌ Erro ao salvar conta:', error);
-      Alert.alert('Erro', 'Não foi possível salvar a conta');
+      ToastService.error('Não foi possível salvar a conta');
     } finally {
       setLoading(false);
     }
@@ -139,12 +140,12 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           onPress: async () => {
             try {
               await DatabaseService.deleteAccount(account.id);
-              Alert.alert('✅ Sucesso', 'Conta desativada!');
+              ToastService.success('Conta desativada!');
               onSave();
               onClose();
             } catch (error) {
               console.error('❌ Erro ao desativar conta:', error);
-              Alert.alert('Erro', 'Não foi possível desativar a conta');
+              ToastService.error('Não foi possível desativar a conta');
             }
           },
         },

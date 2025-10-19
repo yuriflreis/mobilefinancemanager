@@ -1,4 +1,3 @@
-// src/components/CategoryModal.tsx
 import React, { useState, useCallback } from 'react';
 import {
   View,
@@ -15,6 +14,7 @@ import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../consta
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
+import { ToastService } from '../services/ToastService';
 
 interface CategoryModalProps {
   visible: boolean;
@@ -89,12 +89,12 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
           icon,
         });
 
-        Alert.alert('✅ Sucesso', 'Categoria atualizada!');
+        ToastService.success('Categoria atualizada!');
       } else {
         // Criar nova categoria
         const user = await DatabaseService.getCurrentUser();
         if (!user) {
-          Alert.alert('Erro', 'Usuário não encontrado');
+          ToastService.error('Usuário não encontrado');
           return;
         }
 
@@ -106,7 +106,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
           icon,
         });
 
-        Alert.alert('✅ Sucesso', 'Categoria criada!');
+        ToastService.success('Categoria criada!');
       }
 
       onSave();
@@ -114,7 +114,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
       resetForm();
     } catch (error) {
       console.error('❌ Erro ao salvar categoria:', error);
-      Alert.alert('Erro', 'Não foi possível salvar a categoria');
+      ToastService.error('Não foi possível salvar a categoria');
     } finally {
       setLoading(false);
     }
@@ -140,12 +140,12 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
           onPress: async () => {
             try {
               await DatabaseService.deleteCategory(category.id);
-              Alert.alert('✅ Sucesso', 'Categoria excluída!');
+              ToastService.success('Categoria excluída!');
               onSave();
               onClose();
             } catch (error) {
               console.error('❌ Erro ao excluir categoria:', error);
-              Alert.alert('Erro', 'Não foi possível excluir a categoria');
+              ToastService.error('Não foi possível excluir a categoria');
             }
           },
         },

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
+import { ToastService } from '../services/ToastService';
 import TransactionModal from '../components/TransactionModal';
 import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import TransferModal from '../components/TransferModal';
@@ -125,7 +126,7 @@ export default function TransactionsScreen({ navigation }: any) {
       resetForm();
       await loadData();
 
-      Alert.alert('✅ Sucesso', 'Transação criada!');
+      ToastService.success('Transação criada!');
     } catch (error) {
       console.error('❌ Erro ao criar transação:', error);
       Alert.alert('Erro', 'Não foi possível criar a transação');

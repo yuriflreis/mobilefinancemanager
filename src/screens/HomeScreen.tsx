@@ -8,6 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import { ToastService } from '../services/ToastService';
 import type { Account } from '../database/models/Account';
 
 export default function HomeScreen({ navigation }: any) {
@@ -17,7 +18,6 @@ export default function HomeScreen({ navigation }: any) {
   const [categoriesCount, setCategoriesCount] = useState(0);
   const [goalsCount, setGoalsCount] = useState(0);
   const [recurrencesCount, setRecurrencesCount] = useState(0);
-  const [autoProcessedCount, setAutoProcessedCount] = useState(0);
 
   useEffect(() => {
     loadSummary();
@@ -41,10 +41,10 @@ export default function HomeScreen({ navigation }: any) {
           const processedTransactions = await DatabaseService.processAllRecurringRules(user.id);
           if (processedTransactions.length > 0) {
             console.log(`✅ ${processedTransactions.length} transação(ões) recorrente(s) criada(s) automaticamente`);
-            setAutoProcessedCount(processedTransactions.length);
-            
-            // Limpar notificação após 5 segundos
-            setTimeout(() => setAutoProcessedCount(0), 5000);
+            ToastService.success(
+              `${processedTransactions.length} transação(ões) recorrente(s) criada(s)`,
+              '🔄 Recorrências'
+            );
           }
         } catch (error) {
           console.error('⚠️ Erro ao processar recorrências:', error);
@@ -88,15 +88,6 @@ export default function HomeScreen({ navigation }: any) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-      {/* Notificação de processamento automático */}
-      {autoProcessedCount > 0 && (
-        <View style={styles.autoProcessNotification}>
-          <Text style={styles.autoProcessText}>
-            ✅ {autoProcessedCount} transação(ões) recorrente(s) criada(s)
-          </Text>
-        </View>
-      )}
-
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.emoji}>🏠</Text>
@@ -218,16 +209,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-  },
-  autoProcessNotification: {
-    backgroundColor: '#4CAF50',
-    padding: 12,
-    alignItems: 'center',
-  },
-  autoProcessText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
   },
   header: {
     backgroundColor: '#2E7D32',

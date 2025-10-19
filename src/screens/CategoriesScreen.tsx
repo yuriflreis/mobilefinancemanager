@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import { ToastService } from '../services/ToastService';
 import type { Category } from '../database/models/Category';
 import type { User } from '../database/models/User';
 import { CategoryType } from '../constants/enums';
@@ -69,7 +70,7 @@ export default function CategoriesScreen({ navigation }: any) {
       setLoading(true);
       await DatabaseService.createDefaultCategories(user.id);
       await loadData();
-      Alert.alert('✅ Sucesso', 'Categorias padrão criadas!');
+      ToastService.success('Categorias padrão criadas!');
     } catch (error) {
       console.error('❌ Erro ao criar categorias:', error);
       Alert.alert('Erro', 'Não foi possível criar as categorias');
