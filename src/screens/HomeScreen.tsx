@@ -16,6 +16,7 @@ export default function HomeScreen({ navigation }: any) {
   const [totalBalance, setTotalBalance] = useState(0);
   const [accountsCount, setAccountsCount] = useState(0);
   const [categoriesCount, setCategoriesCount] = useState(0);
+  const [creditCardsCount, setCreditCardsCount] = useState(0);
   const [goalsCount, setGoalsCount] = useState(0);
   const [recurrencesCount, setRecurrencesCount] = useState(0);
 
@@ -53,6 +54,7 @@ export default function HomeScreen({ navigation }: any) {
 
         const accounts = await DatabaseService.getUserAccounts(user.id);
         const categories = await DatabaseService.getUserCategories(user.id);
+        const creditCards = await DatabaseService.getUserCreditCards(user.id);
         const goals = await DatabaseService.getUserGoals(user.id, true);
         const recurrences = await DatabaseService.getUserRecurringRules(user.id, true);
         
@@ -63,12 +65,14 @@ export default function HomeScreen({ navigation }: any) {
         setTotalBalance(total);
         setAccountsCount(accounts.length);
         setCategoriesCount(categories.length);
+        setCreditCardsCount(creditCards.length);
         setGoalsCount(goals.length);
         setRecurrencesCount(recurrences.length);
       } else {
         setTotalBalance(0);
         setAccountsCount(0);
         setCategoriesCount(0);
+        setCreditCardsCount(0);
         setGoalsCount(0);
         setRecurrencesCount(0);
       }
@@ -144,6 +148,17 @@ export default function HomeScreen({ navigation }: any) {
           <Text style={styles.menuTitle}>Categorias</Text>
           <Text style={styles.menuSubtitle}>
             {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.menuCard, styles.creditCardsCard]}
+          onPress={() => navigation.navigate('CreditCards')}
+        >
+          <Text style={styles.menuIcon}>💳</Text>
+          <Text style={styles.menuTitle}>Cartões de Crédito</Text>
+          <Text style={styles.menuSubtitle}>
+            {creditCardsCount} {creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}
           </Text>
         </TouchableOpacity>
 
@@ -287,6 +302,10 @@ const styles = StyleSheet.create({
     borderLeftColor: '#F57C00',
   },
   categoriesCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#9C27B0',
+  },
+  creditCardsCard: {
     borderLeftWidth: 4,
     borderLeftColor: '#9C27B0',
   },

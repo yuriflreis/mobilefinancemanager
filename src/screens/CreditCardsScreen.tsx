@@ -1,0 +1,538 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { DatabaseService } from '../database';
+import { ToastService } from '../services/ToastService';
+import CreditCardModal from '../components/CreditCardModal';
+import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
+import type { CreditCard } from '../database/models/CreditCard';
+import type { User } from '../database/models/User';
+
+// Componente separado para o card
+interface CreditCardItemProps {
+  card: CreditCard;
+  refreshKey: number;
+  onPress: () => void;
+  onOpenBills: () => void;
+  onOpenExpense: () => void;
+}
+
+const CreditCardItem: React.FC<CreditCardItemProps> = ({
+  card,
+  refreshKey,
+  onPress,
+  onOpenBills,
+  onOpenExpense,
+}) => {
+  const [limitInfo, setLimitInfo] = useState<{
+    available: string;
+    used: string;
+    percentage: number;
+  } | null>(null);
+
+  useEffect(() => {
+    loadCardLimit();
+  }, [card.id, refreshKey]);
+
+  const loadCardLimit = async () => {
+    try {
+      const limit = await DatabaseService.getCreditCardAvailableLimit(card.id);
+      setLimitInfo({
+        available: limit.formattedAvailable,
+        used: limit.formattedUsed,
+        percentage: limit.usagePercentage,
+      });
+    } catch (error) {
+      console.error('❌ Erro ao carregar limite:', error);
+    }
+  };
+
+  const getUsageColor = (percentage: number) => {
+    if (percentage >= 95) return '#F44336'; // Vermelho - crítico
+    if (percentage >= 80) return '#FF9800'; // Laranja - alerta
+    return '#4CAF50'; // Verde - ok
+  };
+
+  return (
+    <TouchableOpacity
+      style={styles.cardContainer}
+      activeOpacity={0.7}
+      onPress={onPress}
+    >
+      <View style={[styles.card, { backgroundColor: card.color }]}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardBrand}>{card.brandEmoji}</Text>
+          <Text style={styles.cardNumber}>
+            •••• {card.lastFourDigits || '****'}
+          </Text>
+        </View>
+
+        <View style={styles.cardBody}>
+          <Text style={styles.cardName}>{card.name}</Text>
+          <Text style={styles.cardLimit}>
+            Limite Total: {card.formattedLimit}
+          </Text>
+
+          {limitInfo && (
+            <View style={styles.limitContainer}>
+              <View style={styles.limitInfo}>
+                <Text style={styles.limitLabel}>Disponível</Text>
+                <Text style={styles.limitValue}>{limitInfo.available}</Text>
+              </View>
+              <View style={styles.limitProgressBar}>
+                <View 
+                  style={[
+                    styles.limitProgressFill,
+                    { 
+                      width: `${limitInfo.percentage}%`,
+                      backgroundColor: getUsageColor(limitInfo.percentage)
+                    }
+                  ]} 
+                />
+              </View>
+              <Text style={styles.limitUsageText}>
+                {limitInfo.percentage.toFixed(0)}% usado ({limitInfo.used})
+              </Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.cardFooter}>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardInfoLabel}>Fechamento</Text>
+            <Text style={styles.cardInfoValue}>Dia {card.closingDay}</Text>
+          </View>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardInfoLabel}>Vencimento</Text>
+            <Text style={styles.cardInfoValue}>Dia {card.dueDay}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.cardActions}>
+        <TouchableOpacity 
+          style={styles.actionButton}
+          onPress={onOpenBills}
+        >
+          <Text style={styles.actionButtonText}>📊 Fatura</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={styles.actionButton}
+          onPress={onOpenExpense}
+        >
+          <Text style={styles.actionButtonText}>💳 Lançar Gasto</Text>
+        </TouchableOpacity>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+export default function CreditCardsScreen({ navigation }: any) {
+  const [loading, setLoading] = useState(true);
+  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [expenseModalVisible, setExpenseModalVisible] = useState(false);
+  const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    loadData();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadData();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+
+      const currentUser = await DatabaseService.getCurrentUser();
+      
+      if (!currentUser) {
+        Alert.alert('Erro', 'Usuário não encontrado');
+        return;
+      }
+
+      setUser(currentUser);
+
+      const userCreditCards = await DatabaseService.getUserCreditCards(currentUser.id);
+      setCreditCards(userCreditCards);
+
+      console.log(`💳 ${userCreditCards.length} cartões carregados`);
+    } catch (error) {
+      console.error('❌ Erro ao carregar cartões:', error);
+      Alert.alert('Erro', 'Não foi possível carregar os cartões');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenModal = (card: CreditCard | null = null) => {
+    setSelectedCard(card);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedCard(null);
+  };
+
+  const handleSaveCard = () => {
+    loadData();
+    setRefreshKey(prev => prev + 1);
+  };
+
+  const handleOpenExpenseModal = (card: CreditCard | null = null) => {
+    setSelectedCard(card);
+    setExpenseModalVisible(true);
+  };
+
+  const handleCloseExpenseModal = () => {
+    setExpenseModalVisible(false);
+    setSelectedCard(null);
+  };
+
+  const handleSaveExpense = () => {
+    loadData();
+    setRefreshKey(prev => prev + 1);
+  };
+
+  const renderCreditCard = ({ item }: { item: CreditCard }) => (
+    <CreditCardItem
+      card={item}
+      refreshKey={refreshKey}
+      onPress={() => handleOpenModal(item)}
+      onOpenBills={() => navigation.navigate('CreditCardBills', { creditCardId: item.id })}
+      onOpenExpense={() => handleOpenExpenseModal(item)}
+    />
+  );
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#9C27B0" />
+        <Text style={styles.loadingText}>Carregando...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Header com estatísticas */}
+      {creditCards.length > 0 && (
+        <View style={styles.statsHeader}>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{creditCards.length}</Text>
+            <Text style={styles.statLabel}>
+              {creditCards.length === 1 ? 'Cartão' : 'Cartões'}
+            </Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(
+                creditCards.reduce((sum, card) => sum + card.limitAmount, 0)
+              )}
+            </Text>
+            <Text style={styles.statLabel}>Limite Total</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Lista de cartões */}
+      {creditCards.length > 0 ? (
+        <FlatList
+          data={creditCards}
+          keyExtractor={item => item.id}
+          renderItem={renderCreditCard}
+          contentContainerStyle={styles.listContent}
+          extraData={creditCards}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyEmoji}>💳</Text>
+          <Text style={styles.emptyText}>Nenhum cartão cadastrado</Text>
+          <Text style={styles.emptySubtext}>
+            Adicione seus cartões de crédito para gerenciar gastos e faturas
+          </Text>
+        </View>
+      )}
+
+      {/* Botão Lançar Gasto */}
+      {creditCards.length > 0 && (
+        <TouchableOpacity
+          style={styles.fabExpense}
+          onPress={() => handleOpenExpenseModal(null)}
+        >
+          <Text style={styles.fabExpenseText}>💳</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Botão Adicionar */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => handleOpenModal(null)}
+      >
+        <Text style={styles.fabText}>+</Text>
+      </TouchableOpacity>
+
+      {/* Modal de Cartão */}
+      <CreditCardModal
+        visible={modalVisible}
+        creditCard={selectedCard}
+        onClose={handleCloseModal}
+        onSave={handleSaveCard}
+      />
+
+      {/* Modal de Lançar Gasto */}
+      <CreditCardExpenseModal
+        visible={expenseModalVisible}
+        onClose={handleCloseExpenseModal}
+        onSave={handleSaveExpense}
+        preSelectedCardId={selectedCard?.id}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5F5F5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  statsHeader: {
+    flexDirection: 'row',
+    padding: 16,
+    backgroundColor: '#FFF',
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  statCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#F3E5F5',
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#9C27B0',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#757575',
+  },
+  listContent: {
+    padding: 16,
+  },
+  cardContainer: {
+    marginBottom: 20,
+  },
+  card: {
+    borderRadius: 16,
+    padding: 20,
+    minHeight: 200,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  cardBrand: {
+    fontSize: 32,
+  },
+  cardNumber: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFF',
+    letterSpacing: 2,
+  },
+  cardBody: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  cardName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFF',
+    marginBottom: 8,
+  },
+  cardLimit: {
+    fontSize: 14,
+    color: '#FFF',
+    opacity: 0.9,
+  },
+  limitContainer: {
+    marginTop: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  limitInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  limitLabel: {
+    fontSize: 12,
+    color: '#FFF',
+    opacity: 0.9,
+  },
+  limitValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  limitProgressBar: {
+    height: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: 6,
+  },
+  limitProgressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  limitUsageText: {
+    fontSize: 11,
+    color: '#FFF',
+    opacity: 0.8,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 20,
+  },
+  cardInfo: {
+    flex: 1,
+  },
+  cardInfoLabel: {
+    fontSize: 11,
+    color: '#FFF',
+    opacity: 0.8,
+    marginBottom: 4,
+  },
+  cardInfoValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFF',
+  },
+  cardActions: {
+    flexDirection: 'row',
+    marginTop: 12,
+    gap: 8,
+  },
+  actionButton: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  actionButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#424242',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyEmoji: {
+    fontSize: 80,
+    marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#424242',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#757575',
+    textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#9C27B0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+  },
+  fabText: {
+    fontSize: 32,
+    color: '#FFF',
+    fontWeight: '300',
+  },
+  fabExpense: {
+    position: 'absolute',
+    right: 20,
+    bottom: 90,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  fabExpenseText: {
+    fontSize: 24,
+  },
+});

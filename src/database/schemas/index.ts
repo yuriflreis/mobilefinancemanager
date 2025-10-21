@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 5,
+  version: 7, // Incrementada para incluir credit_card_bills e credit_card_id em transactions
   tables: [
     // Users table
     tableSchema({
@@ -54,6 +54,44 @@ export const schemas = appSchema({
       ],
     }),
 
+    // Credit Cards table (NOVO)
+    tableSchema({
+      name: 'credit_cards',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'name', type: 'string' },
+        { name: 'limit_amount', type: 'number' },
+        { name: 'closing_day', type: 'number' }, // Dia do fechamento (1-31)
+        { name: 'due_day', type: 'number' }, // Dia do vencimento (1-31)
+        { name: 'brand', type: 'string', isOptional: true }, // Visa, Mastercard, etc
+        { name: 'last_four_digits', type: 'string', isOptional: true },
+        { name: 'color', type: 'string' },
+        { name: 'is_active', type: 'boolean' },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
+    // Credit Card Bills table (NOVO)
+    tableSchema({
+      name: 'credit_card_bills',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'credit_card_id', type: 'string', isIndexed: true },
+        { name: 'reference_month', type: 'number' }, // YYYYMM (ex: 202510)
+        { name: 'closing_date', type: 'number' }, // Unix timestamp
+        { name: 'due_date', type: 'number' }, // Unix timestamp
+        { name: 'total_amount', type: 'number' },
+        { name: 'paid_amount', type: 'number' },
+        { name: 'status', type: 'number' }, // 1=open, 2=closed, 3=paid, 4=overdue
+        { name: 'paid_date', type: 'number', isOptional: true },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
     // Goals table
     tableSchema({
       name: 'goals',
@@ -93,6 +131,13 @@ export const schemas = appSchema({
         { name: 'amount', type: 'number' },
         { name: 'description', type: 'string' },
         { name: 'transaction_date', type: 'number' },
+        // Campo para cartão de crédito (NOVO)
+        {
+          name: 'credit_card_id',
+          type: 'string',
+          isOptional: true,
+          isIndexed: true,
+        },
         // Campo novo para transferências - conta de destino
         { 
           name: 'transfer_to_account_id', 

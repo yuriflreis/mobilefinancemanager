@@ -197,6 +197,10 @@ export default function TransactionsScreen({ navigation }: any) {
   const getFilteredTransactions = () => {
     let filtered = transactions;
 
+    // FILTRO PRINCIPAL: Excluir transações de cartão de crédito
+    // Essas transações devem aparecer apenas nas faturas
+    filtered = filtered.filter(t => !t.isCreditCard);
+
     // Filtro por tipo (receita/despesa)
     if (filter === 'income') {
       filtered = filtered.filter(t => t.type === TransactionType.INCOME);

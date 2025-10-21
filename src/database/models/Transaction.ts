@@ -12,6 +12,7 @@ export class Transaction extends Model {
   @field('user_id') userId!: string;
   @field('account_id') accountId!: string;
   @field('category_id') categoryId?: string;
+  @field('credit_card_id') creditCardId?: string; // NOVO
   @field('type') type!: number;
   @field('amount') amount!: number;
   @field('description') description!: string;
@@ -62,5 +63,9 @@ export class Transaction extends Model {
 
   get isRecurring(): boolean {
     return !!this.recurrenceRuleId;
+  }
+
+  get isCreditCard(): boolean {
+    return !!this.creditCardId;
   }
 }

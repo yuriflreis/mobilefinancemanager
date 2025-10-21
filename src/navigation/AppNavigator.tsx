@@ -6,6 +6,8 @@ import HomeScreen from '../screens/HomeScreen';
 import AccountsScreen from '../screens/AccountsScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
 import CategoriesScreen from '../screens/CategoriesScreen';
+import CreditCardsScreen from '../screens/CreditCardsScreen';
+import CreditCardBillsScreen from '../screens/CreditCardBillsScreen';
 import ReportsScreen from '../screens/ReportsScreen';
 import GoalsScreen from '../screens/GoalsScreen';
 import RecurrencesScreen from '../screens/RecurrencesScreen';
@@ -48,6 +50,26 @@ export default function AppNavigator() {
           component={CategoriesScreen}
           options={{ 
             title: '📂 Categorias',
+            headerStyle: {
+              backgroundColor: '#9C27B0',
+            },
+          }}
+        />
+        <Stack.Screen 
+          name="CreditCards" 
+          component={CreditCardsScreen}
+          options={{ 
+            title: '💳 Cartões de Crédito',
+            headerStyle: {
+              backgroundColor: '#9C27B0',
+            },
+          }}
+        />
+        <Stack.Screen 
+          name="CreditCardBills" 
+          component={CreditCardBillsScreen}
+          options={{ 
+            title: '📊 Faturas',
             headerStyle: {
               backgroundColor: '#9C27B0',
             },

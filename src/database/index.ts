@@ -1,4 +1,3 @@
-// src/database/index.ts
 import { Database, Q } from '@nozbe/watermelondb';
 import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
 
@@ -9,6 +8,8 @@ import { Category } from './models/Category';
 import { Transaction } from './models/Transaction';
 import { Goal } from './models/Goal';
 import RecurringRule from './models/RecurringRule';
+import { CreditCard } from './models/CreditCard';
+import { CreditCardBill } from './models/CreditCardBill';
 import { AccountType, TransactionType, CategoryType, GoalType } from '../constants/enums';
 
 // Create SQLite adapter
@@ -23,7 +24,7 @@ const adapter = new SQLiteAdapter({
 // Create database
 export const database = new Database({
   adapter,
-  modelClasses: [User, Account, Category, Transaction, Goal, RecurringRule],
+  modelClasses: [User, Account, Category, Transaction, Goal, RecurringRule, CreditCard, CreditCardBill],
 });
 
 // ============= CONFIGURAÇÕES PADRÃO =============
@@ -109,6 +110,8 @@ const Validations = {
 
 // Database helper functions
 export const DatabaseService = {
+  database, // Exportar database para uso externo
+
   // ============= USUÁRIOS =============
 
   async getCurrentUser(): Promise<User | null> {
@@ -619,7 +622,10 @@ export const DatabaseService = {
       let transactionsCount = { income: 0, expense: 0 };
 
       transactions.forEach(txn => {
-        // Ignora transferências nos relatórios
+        // Ignora transferências e transações de cartão de crédito nos relatórios
+        // Transações de cartão só impactam quando a fatura é paga
+        if (txn.creditCardId) return;
+        
         if (txn.type === TransactionType.INCOME) {
           totalIncome += txn.amount;
           transactionsCount.income++;
@@ -673,6 +679,9 @@ export const DatabaseService = {
       let withoutCategory = 0;
 
       expenses.forEach(txn => {
+        // Ignora transações de cartão de crédito
+        if (txn.creditCardId) return;
+        
         if (txn.categoryId) {
           grouped[txn.categoryId] = (grouped[txn.categoryId] || 0) + txn.amount;
         } else {
@@ -723,17 +732,20 @@ export const DatabaseService = {
 
   async getTopExpenses(userId: string, limit: number = 5) {
     try {
-      const transactions = await database
+      // Buscar todas as despesas ordenadas por valor
+      const allExpenses = await database
         .get<Transaction>('transactions')
         .query(
           Q.where('user_id', userId),
           Q.where('type', TransactionType.EXPENSE),
-          Q.sortBy('amount', Q.desc),
-          Q.take(limit)
+          Q.sortBy('amount', Q.desc)
         )
         .fetch();
 
-      return transactions;
+      // Filtrar transações de cartão de crédito e pegar o top N
+      return allExpenses
+        .filter(txn => !txn.creditCardId)
+        .slice(0, limit);
     } catch (error) {
       console.error('❌ Error getting top expenses:', error);
       return [];
@@ -881,6 +893,9 @@ export const DatabaseService = {
         let expense = 0;
         
         transactions.forEach(txn => {
+          // Ignora transações de cartão de crédito
+          if (txn.creditCardId) return;
+          
           if (txn.type === TransactionType.INCOME) {
             income += txn.amount;
           } else if (txn.type === TransactionType.EXPENSE) {
@@ -894,7 +909,8 @@ export const DatabaseService = {
         currentAmount = transactions
           .filter(txn => 
             txn.type === TransactionType.EXPENSE && 
-            txn.categoryId === goal.categoryId
+            txn.categoryId === goal.categoryId &&
+            !txn.creditCardId // Ignora cartão
           )
           .reduce((sum, txn) => sum + txn.amount, 0);
       }
@@ -1315,6 +1331,442 @@ export const DatabaseService = {
       return transactions;
     } catch (error) {
       console.error('❌ Error processing all recurring rules:', error);
+      return [];
+    }
+  },
+
+  // ============= CARTÕES DE CRÉDITO =============
+
+  /**
+   * Lista cartões de crédito do usuário
+   */
+  async getUserCreditCards(userId: string, activeOnly: boolean = true): Promise<CreditCard[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+      
+      if (activeOnly) {
+        conditions.push(Q.where('is_active', true));
+      }
+
+      return await database
+        .get<CreditCard>('credit_cards')
+        .query(...conditions, Q.sortBy('name', Q.asc))
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting credit cards:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Cria cartão de crédito
+   */
+  async createCreditCard(cardData: {
+    userId: string;
+    name: string;
+    limitAmount: number;
+    closingDay: number;
+    dueDay: number;
+    brand?: string;
+    lastFourDigits?: string;
+    color?: string;
+  }): Promise<CreditCard> {
+    // Validações
+    if (!Validations.isPositiveAmount(cardData.limitAmount)) {
+      throw new Error('Limite deve ser positivo');
+    }
+
+    if (cardData.closingDay < 1 || cardData.closingDay > 31) {
+      throw new Error('Dia de fechamento deve estar entre 1 e 31');
+    }
+
+    if (cardData.dueDay < 1 || cardData.dueDay > 31) {
+      throw new Error('Dia de vencimento deve estar entre 1 e 31');
+    }
+
+    return await database.write(async () => {
+      return await database.get<CreditCard>('credit_cards').create(card => {
+        card.userId = cardData.userId;
+        card.name = cardData.name;
+        card.limitAmount = cardData.limitAmount;
+        card.closingDay = cardData.closingDay;
+        card.dueDay = cardData.dueDay;
+        card.brand = cardData.brand || 'other';
+        card.lastFourDigits = cardData.lastFourDigits;
+        card.color = cardData.color || '#9C27B0';
+        card.isActive = true;
+        card.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Atualiza cartão de crédito
+   */
+  async updateCreditCard(
+    cardId: string,
+    updates: {
+      name?: string;
+      limitAmount?: number;
+      closingDay?: number;
+      dueDay?: number;
+      brand?: string;
+      lastFourDigits?: string;
+      color?: string;
+    }
+  ): Promise<CreditCard> {
+    if (updates.limitAmount !== undefined && !Validations.isPositiveAmount(updates.limitAmount)) {
+      throw new Error('Limite deve ser positivo');
+    }
+
+    if (updates.closingDay !== undefined && (updates.closingDay < 1 || updates.closingDay > 31)) {
+      throw new Error('Dia de fechamento deve estar entre 1 e 31');
+    }
+
+    if (updates.dueDay !== undefined && (updates.dueDay < 1 || updates.dueDay > 31)) {
+      throw new Error('Dia de vencimento deve estar entre 1 e 31');
+    }
+
+    return await database.write(async () => {
+      const card = await database.get<CreditCard>('credit_cards').find(cardId);
+      await card.update(() => {
+        if (updates.name !== undefined) card.name = updates.name;
+        if (updates.limitAmount !== undefined) card.limitAmount = updates.limitAmount;
+        if (updates.closingDay !== undefined) card.closingDay = updates.closingDay;
+        if (updates.dueDay !== undefined) card.dueDay = updates.dueDay;
+        if (updates.brand !== undefined) card.brand = updates.brand;
+        if (updates.lastFourDigits !== undefined) card.lastFourDigits = updates.lastFourDigits;
+        if (updates.color !== undefined) card.color = updates.color;
+        card.syncStatus = 1;
+      });
+      return card;
+    });
+  },
+
+  /**
+   * Desativa cartão de crédito
+   */
+  async deleteCreditCard(cardId: string): Promise<void> {
+    await database.write(async () => {
+      const card = await database.get<CreditCard>('credit_cards').find(cardId);
+      await card.update(() => {
+        card.isActive = false;
+        card.syncStatus = 1;
+      });
+    });
+  },
+
+  // ============= FATURAS DE CARTÃO =============
+
+  /**
+   * Calcula o período da fatura baseado na data e dia de fechamento
+   */
+  calculateBillPeriod(transactionDate: Date, closingDay: number): {
+    referenceMonth: number;
+    closingDate: Date;
+    dueDate: Date;
+  } {
+    const txDate = new Date(transactionDate);
+    const day = txDate.getDate();
+    const month = txDate.getMonth();
+    const year = txDate.getFullYear();
+
+    let billMonth = month;
+    let billYear = year;
+
+    // Se a transação foi depois do fechamento, vai para próxima fatura
+    if (day > closingDay) {
+      billMonth++;
+      if (billMonth > 11) {
+        billMonth = 0;
+        billYear++;
+      }
+    }
+
+    // Calcular data de fechamento
+    const closingDate = new Date(billYear, billMonth, closingDay);
+
+    // Data de vencimento (geralmente 7-10 dias após o fechamento)
+    // Vamos usar o dueDay do cartão
+    const dueDate = new Date(closingDate);
+    dueDate.setDate(dueDate.getDate() + 10); // 10 dias após fechamento
+
+    const referenceMonth = billYear * 100 + (billMonth + 1);
+
+    return { referenceMonth, closingDate, dueDate };
+  },
+
+  /**
+   * Obtém ou cria fatura para um cartão em um período específico
+   */
+  async getOrCreateBill(
+    userId: string,
+    creditCardId: string,
+    referenceMonth: number
+  ): Promise<CreditCardBill> {
+    try {
+      // Buscar fatura existente
+      const existingBills = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('credit_card_id', creditCardId),
+          Q.where('reference_month', referenceMonth)
+        )
+        .fetch();
+
+      if (existingBills.length > 0) {
+        return existingBills[0];
+      }
+
+      // Criar nova fatura
+      const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
+      
+      const year = Math.floor(referenceMonth / 100);
+      const month = referenceMonth % 100;
+      
+      const closingDate = new Date(year, month - 1, card.closingDay);
+      const dueDate = new Date(year, month - 1, card.dueDay);
+
+      return await database.write(async () => {
+        return await database.get<CreditCardBill>('credit_card_bills').create(bill => {
+          bill.userId = userId;
+          bill.creditCardId = creditCardId;
+          bill.referenceMonth = referenceMonth;
+          bill.closingDate = closingDate.getTime();
+          bill.dueDate = dueDate.getTime();
+          bill.totalAmount = 0;
+          bill.paidAmount = 0;
+          bill.status = 1; // Open
+          bill.syncStatus = 1;
+        });
+      });
+    } catch (error) {
+      console.error('❌ Error getting or creating bill:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lista faturas de um cartão
+   */
+  async getCreditCardBills(creditCardId: string): Promise<CreditCardBill[]> {
+    try {
+      return await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('credit_card_id', creditCardId),
+          Q.sortBy('reference_month', Q.desc)
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting bills:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Atualiza total da fatura baseado nas transações
+   */
+  async updateBillTotal(billId: string): Promise<void> {
+    try {
+      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
+      
+      // Buscar todas as transações do cartão no período
+      const transactions = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('credit_card_id', bill.creditCardId),
+          Q.where('transaction_date', Q.gte(bill.closingDate - 30 * 24 * 60 * 60 * 1000)),
+          Q.where('transaction_date', Q.lte(bill.closingDate))
+        )
+        .fetch();
+
+      const total = transactions.reduce((sum, txn) => sum + txn.amount, 0);
+
+      await database.write(async () => {
+        await bill.update(() => {
+          bill.totalAmount = total;
+          bill.syncStatus = 1;
+        });
+      });
+    } catch (error) {
+      console.error('❌ Error updating bill total:', error);
+    }
+  },
+
+  /**
+   * Marca fatura como paga
+   */
+  async payBill(billId: string, paidAmount: number, paidDate?: Date): Promise<void> {
+    await database.write(async () => {
+      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
+      await bill.update(() => {
+        bill.paidAmount = paidAmount;
+        bill.paidDate = (paidDate || new Date()).getTime();
+        bill.status = paidAmount >= bill.totalAmount ? 3 : 2; // 3=paid, 2=partial
+        bill.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Cria transação vinculada a cartão de crédito
+   */
+  async createCreditCardTransaction(transactionData: {
+    userId: string;
+    creditCardId: string;
+    categoryId?: string;
+    amount: number;
+    description: string;
+    transactionDate?: Date;
+  }): Promise<Transaction> {
+    // Validações
+    if (!Validations.isPositiveAmount(transactionData.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    const txDate = transactionData.transactionDate || new Date();
+
+    // Obter cartão
+    const card = await database.get<CreditCard>('credit_cards').find(transactionData.creditCardId);
+
+    // Calcular período da fatura
+    const { referenceMonth } = this.calculateBillPeriod(txDate, card.closingDay);
+
+    // Obter ou criar fatura
+    const bill = await this.getOrCreateBill(
+      transactionData.userId,
+      transactionData.creditCardId,
+      referenceMonth
+    );
+
+    // Criar transação
+    const transaction = await database.write(async () => {
+      // Usar primeira conta do usuário como padrão
+      const accounts = await this.getUserAccounts(transactionData.userId);
+      const accountId = accounts.length > 0 ? accounts[0].id : '';
+
+      return await database.get<Transaction>('transactions').create(txn => {
+        txn.userId = transactionData.userId;
+        txn.accountId = accountId; // Conta padrão (não afeta saldo)
+        txn.creditCardId = transactionData.creditCardId;
+        txn.categoryId = transactionData.categoryId;
+        txn.type = TransactionType.EXPENSE;
+        txn.amount = transactionData.amount;
+        txn.description = transactionData.description;
+        txn.transactionDate = txDate.getTime();
+        txn.syncStatus = 1;
+      });
+    });
+
+    // Atualizar total da fatura
+    await this.updateBillTotal(bill.id);
+
+    return transaction;
+  },
+
+  /**
+   * Calcula limite disponível do cartão
+   * Retorna: usado, disponível, percentual de uso
+   */
+  async getCreditCardAvailableLimit(creditCardId: string): Promise<{
+    used: number;
+    available: number;
+    usagePercentage: number;
+    formattedUsed: string;
+    formattedAvailable: string;
+  }> {
+    try {
+      const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
+      
+      // Buscar fatura atual (aberta ou fechada mas não paga)
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentYear = now.getFullYear();
+      const referenceMonth = currentYear * 100 + currentMonth;
+
+      // Buscar faturas em aberto
+      const openBills = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('credit_card_id', creditCardId),
+          Q.or(
+            Q.where('status', 1), // Aberta
+            Q.where('status', 2)  // Fechada mas não paga
+          )
+        )
+        .fetch();
+
+      // Somar total das faturas em aberto
+      const totalUsed = openBills.reduce((sum, bill) => sum + bill.totalAmount, 0);
+      const available = Math.max(0, card.limitAmount - totalUsed);
+      const usagePercentage = card.limitAmount > 0 ? (totalUsed / card.limitAmount) * 100 : 0;
+
+      return {
+        used: totalUsed,
+        available,
+        usagePercentage,
+        formattedUsed: new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(totalUsed),
+        formattedAvailable: new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(available),
+      };
+    } catch (error) {
+      console.error('❌ Error calculating available limit:', error);
+      return {
+        used: 0,
+        available: 0,
+        usagePercentage: 0,
+        formattedUsed: 'R$ 0,00',
+        formattedAvailable: 'R$ 0,00',
+      };
+    }
+  },
+
+  /**
+   * Busca transações de uma fatura específica
+   */
+  async getBillTransactions(billId: string): Promise<Transaction[]> {
+    try {
+      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
+      
+      // Buscar TODAS as transações do cartão (sem filtro de período inicialmente)
+      const allTransactions = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('credit_card_id', bill.creditCardId),
+          Q.sortBy('transaction_date', Q.desc)
+        )
+        .fetch();
+
+      console.log(`🔍 Total de transações do cartão: ${allTransactions.length}`);
+      console.log(`📅 Período da fatura: ${new Date(bill.closingDate).toLocaleDateString()}`);
+
+      // Filtrar manualmente pelo período da fatura
+      // Período: do último fechamento até este fechamento
+      const card = await database.get<CreditCard>('credit_cards').find(bill.creditCardId);
+      const closingDate = new Date(bill.closingDate);
+      
+      // Calcular data de fechamento anterior
+      const previousClosingDate = new Date(closingDate);
+      previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
+      
+      const periodStart = previousClosingDate.getTime();
+      const periodEnd = bill.closingDate;
+
+      const filtered = allTransactions.filter(txn => 
+        txn.transactionDate > periodStart && txn.transactionDate <= periodEnd
+      );
+
+      console.log(`✅ Transações filtradas: ${filtered.length}`);
+      return filtered;
+    } catch (error) {
+      console.error('❌ Error getting bill transactions:', error);
       return [];
     }
   },
