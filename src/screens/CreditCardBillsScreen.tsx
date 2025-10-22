@@ -151,6 +151,16 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   };
 
   const handlePayBill = (bill: CreditCardBill) => {
+    // Bloquear pagamento de fatura aberta
+    if (bill.status === 1) {
+      Alert.alert(
+        'Fatura em Aberto',
+        'Não é possível pagar uma fatura que ainda está em aberto.\n\nAguarde o fechamento da fatura para efetuar o pagamento.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
     setBillToPay(bill);
     setPaymentModalVisible(true);
   };
@@ -373,8 +383,8 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </View>
             )}
 
-            {/* Botão Pagar Fatura */}
-            {selectedBill && selectedBill.status !== 3 && (
+            {/* Botão Pagar Fatura - apenas para faturas fechadas */}
+            {selectedBill && selectedBill.status === 2 && (
               <TouchableOpacity
                 style={styles.payModalButton}
                 onPress={() => {

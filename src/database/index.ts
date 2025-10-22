@@ -528,6 +528,33 @@ export const DatabaseService = {
   },
 
   /**
+   * Busca transações de um período específico
+   */
+  async getTransactionsByPeriod(
+    userId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<Transaction[]> {
+    try {
+      const startTimestamp = startDate.getTime();
+      const endTimestamp = endDate.getTime();
+
+      return await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('transaction_date', Q.gte(startTimestamp)),
+          Q.where('transaction_date', Q.lte(endTimestamp)),
+          Q.sortBy('transaction_date', Q.desc)
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting transactions by period:', error);
+      return [];
+    }
+  },
+
+  /**
    * Cria transferência entre contas com validações
    */
   async createTransfer(transferData: {

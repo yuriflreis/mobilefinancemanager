@@ -1,10 +1,24 @@
 # 🚀 GUIA DE CONTINUAÇÃO - MOBILE FINANCE MANAGER
 
-**Data:** 19/10/2025  
-**Status:** ✅ App Funcional com Core Completo - Fase 9 Finalizada  
+**Data:** 21/10/2025  
+**Status:** ✅ App Funcional com Core Completo + Cartões 60%  
 **Versão React Native:** 0.81.4  
 **Versão Atual:** 1.0.0 (APK testado em dispositivo real)  
-**Última Atualização:** Análise de funcionalidades pendentes e melhorias de UX
+**Última Atualização:** Melhorias identificadas em teste real
+
+---
+
+## 🚨 **MELHORIAS IDENTIFICADAS EM TESTE REAL**
+
+**📄 Veja detalhes completos em:** `MELHORIAS_TESTE_REAL.md`
+
+**Resumo dos problemas encontrados:**
+1. 💾 **Backup incompleto** - Não salva recorrências e cartões
+2. 💰 **MoneyInput sem máscara** - Não formata enquanto digita
+3. 🔄 **TransactionScreen** - Não usa MoneyInput padronizado
+4. 💳 **Visual de cartões** - Falta efeito "carteira física"
+
+**Tempo estimado:** ~4 horas para corrigir tudo
 
 ---
 
@@ -198,7 +212,7 @@ Toast.show({
 ---
 
 #### 3️⃣ **RF04 - Gestão de Cartões de Crédito** 💳
-**Status:** 🚧 EM DESENVOLVIMENTO (Parcialmente Implementado - 20/10/2025)  
+**Status:** 🚧 EM DESENVOLVIMENTO (60% completo - 21/10/2025)  
 **Complexidade:** ⭐⭐⭐⭐ (Alta)  
 **Impacto:** 🎯🎯🎯🎯🎯 (Muito Alto)  
 **Estimativa:** 2-3 dias restantes
@@ -214,26 +228,69 @@ Toast.show({
   - 🔴 Vermelho (95-100%) - Crítico
 - ✅ Transações de cartão filtradas corretamente (não aparecem em Transações normais)
 - ✅ Relatórios e metas excluem transações de cartão
-- ✅ Modal de detalhes da fatura
-- ✅ Pagamento de fatura
+- ✅ **Modal de detalhes da fatura** - FUNCIONANDO! (20/10/2025)
+  - ✅ Lista de transações renderizando corretamente
+  - ✅ Resumo com total e quantidade de gastos
+  - ✅ Categorias com badges coloridos
+- ✅ **Botão de excluir transação** no modal de detalhes
+  - ✅ Confirmação antes de excluir
+  - ✅ Atualização automática do total da fatura
+  - ✅ Proteção: não permite excluir de faturas pagas
+- ✅ **Pagamento de fatura completo**
+  - ✅ Modal de seleção de conta
+  - ✅ Cria transação de despesa na conta escolhida
+  - ✅ Marca fatura como paga
+  - ✅ Atualiza limite disponível automaticamente
+  - ✅ Botão disponível no card da lista e no modal de detalhes
+  - ✅ Bloqueio: não permite pagar fatura aberta (21/10/2025)
+- ✅ **RF04.7** - Alertas visuais de limite (21/10/2025)
+  - ✅ Badge laranja ⚠️ quando usar 80-94% do limite
+  - ✅ Badge vermelho 🔴 "LIMITE!" quando usar 95-100%
+  - ✅ Cores diferenciadas na barra de progresso
 
-**⚠️ PROBLEMAS IDENTIFICADOS:**
-- ⚠️ **Modal de detalhes da fatura não renderiza a lista de transações** (método busca corretamente, mas FlatList não exibe)
-  - Console mostra: "Total de transações do cartão: 4" ✅
-  - Console mostra: "Transações filtradas: 4" ✅
-  - Problema: Renderização da FlatList no modal
+**❌ O que FALTA (Priorizado):**
 
-**❌ O que FALTA:**
-- [ ] **CORRIGIR:** Lista de transações no modal de detalhes
-- [ ] **RF04.5** - Parcelas futuras automáticas
-- [ ] **RF04.6** - Resumo mensal detalhado por cartão
-- [ ] **RF04.7** - Alertas visuais de limite (80% e 95%)
-- [ ] Integração completa com sistema de parcelas
+**PRIORIDADE 1 - RF04.5: Sistema de Parcelas** 📊
+- [ ] Adicionar campo "Parcelas" no modal de lançamento
+- [ ] Dividir compra em X parcelas automaticamente
+- [ ] Criar transações futuras para cada parcela
+- [ ] Identificar parcelas (1/12, 2/12, etc) na descrição
+- [ ] Distribuir parcelas nas faturas dos próximos meses
+- [ ] Editar/cancelar parcelas futuras
+- [ ] Visualização clara de compras parceladas
 
-**🎯 Próximos Passos:**
-1. Corrigir renderização da FlatList no modal de detalhes
-2. Implementar alertas visuais quando atingir 80% e 95% do limite
-3. Adicionar sistema de parcelas para compras no cartão
+**PRIORIDADE 2 - Melhorias de Controle de Limite**
+- [ ] **RF04.8** - Limite por fatura mensal (opcional)
+  - [ ] Adicionar campo "Limite de Fatura" no cadastro do cartão
+  - [ ] Campo opcional (pode ficar em branco)
+  - [ ] Alerta visual quando fatura atingir o limite definido
+  - [ ] Badge diferenciado para limite de fatura vs limite do cartão
+  - [ ] Exemplo: Limite cartão = R$ 10.000, Limite fatura = R$ 3.000
+- [ ] **RF04.9** - Controle de disponibilidade do limite
+  - [ ] Limite só fica disponível após pagamento da fatura
+  - [ ] Cálculo correto: limite - (fatura aberta + fatura fechada não paga)
+  - [ ] Recalcular limite ao pagar fatura
+- [ ] **RF04.10** - Bloqueio de lançamento por limite
+  - [ ] Validar se o valor da compra ultrapassa o limite disponível
+  - [ ] Bloquear lançamento se não houver limite
+  - [ ] Mensagem clara: "Limite insuficiente. Disponível: R$ X"
+- [ ] **RF04.11** - Alerta de limite de fatura
+  - [ ] Avisar quando lançamento ultrapassar limite de fatura mensal
+  - [ ] Permitir continuar (é apenas um alerta, não bloqueio)
+  - [ ] Mensagem: "Atenção: Este lançamento ultrapassará seu limite mensal"
+
+**PRIORIDADE 3 - RF04.6: Dashboard por Cartão**
+- [ ] Tela específica para cada cartão
+- [ ] Gráficos de gastos por categoria
+- [ ] Evolução mensal de gastos
+- [ ] Histórico de faturas pagas
+
+**🎯 Próximos Passos (em ordem):**
+1. **Implementar sistema de parcelas** (RF04.5) - PRÓXIMO!
+2. Adicionar limite por fatura mensal (RF04.8)
+3. Ajustar cálculo de limite disponível (RF04.9)
+4. Implementar bloqueios e alertas (RF04.10 e RF04.11)
+5. Criar dashboard detalhado por cartão (RF04.6)
 
 ---
 

@@ -60,6 +60,26 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
     return '#4CAF50'; // Verde - ok
   };
 
+  const getAlertBadge = (percentage: number) => {
+    if (percentage >= 95) {
+      return {
+        show: true,
+        text: 'LIMITE!',
+        icon: '🔴',
+        color: '#F44336',
+      };
+    }
+    if (percentage >= 80) {
+      return {
+        show: true,
+        text: `${percentage.toFixed(0)}%`,
+        icon: '⚠️',
+        color: '#FF9800',
+      };
+    }
+    return { show: false, text: '', icon: '', color: '' };
+  };
+
   return (
     <TouchableOpacity
       style={styles.cardContainer}
@@ -69,9 +89,17 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
       <View style={[styles.card, { backgroundColor: card.color }]}>
         <View style={styles.cardHeader}>
           <Text style={styles.cardBrand}>{card.brandEmoji}</Text>
-          <Text style={styles.cardNumber}>
-            •••• {card.lastFourDigits || '****'}
-          </Text>
+          <View style={styles.cardHeaderRight}>
+            {limitInfo && getAlertBadge(limitInfo.percentage).show && (
+              <View style={[styles.alertBadge, { backgroundColor: getAlertBadge(limitInfo.percentage).color }]}>
+                <Text style={styles.alertBadgeIcon}>{getAlertBadge(limitInfo.percentage).icon}</Text>
+                <Text style={styles.alertBadgeText}>{getAlertBadge(limitInfo.percentage).text}</Text>
+              </View>
+            )}
+            <Text style={styles.cardNumber}>
+              •••• {card.lastFourDigits || '****'}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.cardBody}>
@@ -368,8 +396,28 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 20,
+  },
+  cardHeaderRight: {
+    alignItems: 'flex-end',
+  },
+  alertBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 8,
+    gap: 4,
+  },
+  alertBadgeIcon: {
+    fontSize: 14,
+  },
+  alertBadgeText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#FFF',
   },
   cardBrand: {
     fontSize: 32,
