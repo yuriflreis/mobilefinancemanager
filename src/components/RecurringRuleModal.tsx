@@ -14,12 +14,12 @@ import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType, RecurrenceFrequency } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
-import { parseMoneyToNumber, formatNumberToMoney } from '../utils/currency';
 
 interface RecurringRuleModalProps {
   visible: boolean;
@@ -52,7 +52,7 @@ export default function RecurringRuleModal({
   const [selectedAccount, setSelectedAccount] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
   const [frequency, setFrequency] = useState(RecurrenceFrequency.MONTHLY);
   const [intervalValue, setIntervalValue] = useState('1');
   const [startDate, setStartDate] = useState(new Date());
@@ -69,7 +69,7 @@ export default function RecurringRuleModal({
       setSelectedAccount(rule.accountId);
       setSelectedCategory(rule.categoryId || '');
       setTransactionType(rule.type);
-      setAmount(formatNumberToMoney(rule.amount));
+      setAmount(rule.amount); // CORRIGIDO: usar direto como number
       setFrequency(rule.frequency);
       setIntervalValue(rule.intervalValue.toString());
       setStartDate(new Date(rule.startDate));
@@ -88,7 +88,7 @@ export default function RecurringRuleModal({
     setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
-    setAmount('');
+    setAmount(0); // CORRIGIDO: 0 em vez de ''
     setFrequency(RecurrenceFrequency.MONTHLY);
     setIntervalValue('1');
     setStartDate(new Date());
@@ -115,8 +115,8 @@ export default function RecurringRuleModal({
       return false;
     }
 
-    const amountValue = parseMoneyToNumber(amount);
-    if (!amountValue || amountValue <= 0) {
+    // CORRIGIDO: validar direto como number
+    if (isNaN(amount) || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
     }
@@ -141,7 +141,7 @@ export default function RecurringRuleModal({
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    const amountValue = parseMoneyToNumber(amount);
+    // CORRIGIDO: amount já é number, não precisa converter
     const interval = parseInt(intervalValue, 10);
     const max = hasMaxOccurrences && maxOccurrences ? parseInt(maxOccurrences, 10) : undefined;
 
@@ -153,13 +153,13 @@ export default function RecurringRuleModal({
         await DatabaseService.updateRecurringRule(rule.id, {
           name: name.trim(),
           description: description.trim(),
-          amount: amountValue,
+          amount: amount, // CORRIGIDO: usar direto
           accountId: selectedAccount,
           categoryId: selectedCategory || undefined,
           maxOccurrences: max,
           requireConfirmation,
         });
-        Alert.alert('✅ Sucesso', 'Recorrência atualizada!');
+        ToastService.success('Recorrência atualizada!');
       } else {
         // Criar
         const start = new Date(startDate);
@@ -171,7 +171,7 @@ export default function RecurringRuleModal({
           categoryId: selectedCategory || undefined,
           name: name.trim(),
           description: description.trim(),
-          amount: amountValue,
+          amount: amount, // CORRIGIDO: usar direto
           type: transactionType,
           frequency,
           intervalValue: interval,
@@ -180,7 +180,7 @@ export default function RecurringRuleModal({
           maxOccurrences: max,
           requireConfirmation,
         });
-        Alert.alert('✅ Sucesso', 'Recorrência criada!');
+        ToastService.success('Recorrência criada!');
       }
 
       onSave();
@@ -228,7 +228,7 @@ export default function RecurringRuleModal({
             try {
               setLoading(true);
               await DatabaseService.deleteRecurringRule(rule.id);
-              Alert.alert('✅ Sucesso', 'Recorrência desativada!');
+              ToastService.success('Recorrência desativada!');
               onSave();
               onClose();
             } catch (error) {
@@ -389,6 +389,8 @@ export default function RecurringRuleModal({
             onSelect={setSelectedCategory}
             showAll
             allLabel="Sem categoria"
+            collapsible={true}
+            initialVisibleItems={3}
           />
         )}
 

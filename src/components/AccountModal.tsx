@@ -16,8 +16,6 @@ import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
-import { parseMoneyToNumber } from '../utils/currency';
-import { formatNumberToMoney } from '../utils/currency';
 import { ToastService } from '../services/ToastService';
 
 interface AccountModalProps {
@@ -36,7 +34,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
   const [name, setName] = useState('');
   const [type, setType] = useState(AccountType.CHECKING);
   const [bankName, setBankName] = useState('');
-  const [initialBalance, setInitialBalance] = useState('');
+  const [initialBalance, setInitialBalance] = useState<number>(0); // CORRIGIDO: number
   const [color, setColor] = useState('#2196F3');
   const [loading, setLoading] = useState(false);
 
@@ -45,7 +43,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
       setName(account.name);
       setType(account.type);
       setBankName(account.bankName || '');
-      setInitialBalance(formatNumberToMoney(account.initialBalance)); // Formatar valor
+      setInitialBalance(account.initialBalance); // CORRIGIDO: usar direto
       setColor(account.color);
     } else {
       resetForm();
@@ -56,7 +54,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
     setName('');
     setType(AccountType.CHECKING);
     setBankName('');
-    setInitialBalance('0');
+    setInitialBalance(0); // CORRIGIDO: 0 em vez de '0'
     setColor('#2196F3');
   }, []);
 
@@ -66,8 +64,8 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
       return false;
     }
 
-    const balance = parseMoneyToNumber(initialBalance);
-    if (isNaN(balance)) {
+    // CORRIGIDO: validar direto como number
+    if (isNaN(initialBalance)) {
       Alert.alert('Erro', 'Valor inválido');
       return false;
     }
@@ -78,7 +76,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    const balance = parseMoneyToNumber(initialBalance);
+    // CORRIGIDO: initialBalance já é number
 
     try {
       setLoading(true);
@@ -90,7 +88,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           type,
           bankName: bankName.trim() || undefined,
           color,
-          initialBalance: balance,
+          initialBalance: initialBalance, // CORRIGIDO: usar direto
         });
 
         ToastService.success('Conta atualizada!');
@@ -107,7 +105,7 @@ export default function AccountModal({ visible, account, onClose, onSave }: Acco
           name: name.trim(),
           type,
           bankName: bankName.trim() || undefined,
-          initialBalance: balance,
+          initialBalance: initialBalance, // CORRIGIDO: usar direto
           color,
           icon: 'account-balance',
         });

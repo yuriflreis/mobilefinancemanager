@@ -16,7 +16,6 @@ import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
 import { ToastService } from '../services/ToastService';
-import { parseMoneyToNumber, formatNumberToMoney } from '../utils/currency';
 
 interface CreditCardModalProps {
   visible: boolean;
@@ -49,7 +48,7 @@ export default function CreditCardModal({
   onSave,
 }: CreditCardModalProps) {
   const [name, setName] = useState('');
-  const [limitAmount, setLimitAmount] = useState('');
+  const [limitAmount, setLimitAmount] = useState<number>(0); // CORRIGIDO: number
   const [closingDay, setClosingDay] = useState(10);
   const [dueDay, setDueDay] = useState(20);
   const [brand, setBrand] = useState('visa');
@@ -60,7 +59,7 @@ export default function CreditCardModal({
   React.useEffect(() => {
     if (creditCard) {
       setName(creditCard.name);
-      setLimitAmount(formatNumberToMoney(creditCard.limitAmount));
+      setLimitAmount(creditCard.limitAmount); // CORRIGIDO: usar direto
       setClosingDay(creditCard.closingDay);
       setDueDay(creditCard.dueDay);
       setBrand(creditCard.brand || 'visa');
@@ -73,7 +72,7 @@ export default function CreditCardModal({
 
   const resetForm = useCallback(() => {
     setName('');
-    setLimitAmount('');
+    setLimitAmount(0); // CORRIGIDO: 0 em vez de ''
     setClosingDay(10);
     setDueDay(20);
     setBrand('visa');
@@ -87,8 +86,8 @@ export default function CreditCardModal({
       return false;
     }
 
-    const limit = parseMoneyToNumber(limitAmount);
-    if (isNaN(limit) || limit <= 0) {
+    // CORRIGIDO: validar direto como number
+    if (isNaN(limitAmount) || limitAmount <= 0) {
       Alert.alert('Erro', 'Informe um limite válido');
       return false;
     }
@@ -119,7 +118,7 @@ export default function CreditCardModal({
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    const limit = parseMoneyToNumber(limitAmount);
+    // CORRIGIDO: limitAmount já é number
 
     try {
       setLoading(true);
@@ -128,7 +127,7 @@ export default function CreditCardModal({
         // Editar cartão existente
         await DatabaseService.updateCreditCard(creditCard.id, {
           name: name.trim(),
-          limitAmount: limit,
+          limitAmount: limitAmount, // CORRIGIDO: usar direto
           closingDay,
           dueDay,
           brand,
@@ -141,14 +140,14 @@ export default function CreditCardModal({
         // Criar novo cartão
         const user = await DatabaseService.getCurrentUser();
         if (!user) {
-          ToastService.error('Usuário não encontrado');
+          Alert.alert('Erro', 'Usuário não encontrado');
           return;
         }
 
         await DatabaseService.createCreditCard({
           userId: user.id,
           name: name.trim(),
-          limitAmount: limit,
+          limitAmount: limitAmount, // CORRIGIDO: usar direto
           closingDay,
           dueDay,
           brand,
@@ -164,7 +163,7 @@ export default function CreditCardModal({
       resetForm();
     } catch (error) {
       console.error('❌ Erro ao salvar cartão:', error);
-      ToastService.error('Não foi possível salvar o cartão');
+      Alert.alert('Erro', 'Não foi possível salvar o cartão');
     } finally {
       setLoading(false);
     }
@@ -202,7 +201,7 @@ export default function CreditCardModal({
               onClose();
             } catch (error) {
               console.error('❌ Erro ao desativar cartão:', error);
-              ToastService.error('Não foi possível desativar o cartão');
+              Alert.alert('Erro', 'Não foi possível desativar o cartão');
             }
           },
         },
@@ -350,7 +349,7 @@ export default function CreditCardModal({
           </Text>
           <Text style={styles.previewName}>{name || 'Nome do Cartão'}</Text>
           <Text style={styles.previewLimit}>
-            Limite: {limitAmount || 'R$ 0,00'}
+            Limite: R$ {limitAmount > 0 ? limitAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'}
           </Text>
         </View>
       </View>

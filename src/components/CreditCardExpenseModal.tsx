@@ -19,7 +19,6 @@ import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
 import ChipSelector from './common/ChipSelector';
 import { ToastService } from '../services/ToastService';
-import { parseMoneyToNumber } from '../utils/currency';
 
 interface CreditCardExpenseModalProps {
   visible: boolean;
@@ -38,13 +37,14 @@ export default function CreditCardExpenseModal({
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCardId, setSelectedCardId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
   const [description, setDescription] = useState('');
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (visible) {
+      console.log('🟢 Modal de gasto de cartão aberto');
       loadData();
     }
   }, [visible]);
@@ -80,61 +80,84 @@ export default function CreditCardExpenseModal({
   const resetForm = useCallback(() => {
     setSelectedCardId(preSelectedCardId || '');
     setSelectedCategoryId('');
-    setAmount('');
+    setAmount(0); // CORRIGIDO: 0 em vez de ''
     setDescription('');
     setTransactionDate(new Date());
   }, [preSelectedCardId]);
 
   const validateForm = useCallback(() => {
-    if (!selectedCardId) {
-      Alert.alert('Erro', 'Selecione um cartão');
+    try {
+      console.log('🔍 Validando formulário...');
+      console.log('selectedCardId:', selectedCardId);
+      console.log('amount:', amount);
+      console.log('amount type:', typeof amount);
+      console.log('description:', description);
+      
+      if (!selectedCardId) {
+        console.log('❌ Validação falhou: cartão não selecionado');
+        Alert.alert('Erro', 'Selecione um cartão');
+        return false;
+      }
+
+      // Já é number, só validar
+      if (isNaN(amount) || amount <= 0) {
+        console.log('❌ Validação falhou: valor inválido');
+        Alert.alert('Erro', 'Informe um valor válido');
+        return false;
+      }
+
+      if (!description.trim()) {
+        console.log('❌ Validação falhou: descrição vazia');
+        Alert.alert('Erro', 'Informe uma descrição');
+        return false;
+      }
+
+      console.log('✅ Validação passou!');
+      return true;
+    } catch (error) {
+      console.error('❌ Erro na validação:', error);
+      Alert.alert('Erro', 'Erro ao validar formulário');
       return false;
     }
-
-    const amountValue = parseMoneyToNumber(amount);
-    if (isNaN(amountValue) || amountValue <= 0) {
-      Alert.alert('Erro', 'Informe um valor válido');
-      return false;
-    }
-
-    if (!description.trim()) {
-      Alert.alert('Erro', 'Informe uma descrição');
-      return false;
-    }
-
-    return true;
   }, [selectedCardId, amount, description]);
 
   const handleSave = useCallback(async () => {
+    console.log('🔴 handleSave foi chamado!');
+    console.log('loading atual:', loading);
+    
     if (!validateForm()) return;
-
-    const amountValue = parseMoneyToNumber(amount);
 
     try {
       setLoading(true);
 
+      console.log('💵 Valor a ser salvo:', amount); // Já é number
+
       const user = await DatabaseService.getCurrentUser();
       if (!user) {
-        ToastService.error('Usuário não encontrado');
+        Alert.alert('Erro', 'Usuário não encontrado');
         return;
       }
 
+      console.log('🟢 Tentando criar transação de cartão...');
+      
       await DatabaseService.createCreditCardTransaction({
         userId: user.id,
         creditCardId: selectedCardId,
         categoryId: selectedCategoryId || undefined,
-        amount: amountValue,
+        amount: amount, // Já é number
         description: description.trim(),
         transactionDate,
       });
 
+      console.log('✅ Gasto lançado com sucesso!');
       ToastService.success('Gasto lançado no cartão!');
       onSave();
       onClose();
       resetForm();
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Erro ao lançar gasto:', error);
-      ToastService.error('Não foi possível lançar o gasto');
+      const errorMessage = error.message || 'Não foi possível lançar o gasto';
+      Alert.alert('Erro', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -193,6 +216,8 @@ export default function CreditCardExpenseModal({
             ]}
             selectedId={selectedCategoryId}
             onSelect={setSelectedCategoryId}
+            collapsible={true}
+            initialVisibleItems={3}
           />
         </>
       )}

@@ -1597,6 +1597,8 @@ export const DatabaseService = {
    */
   async updateBillTotal(billId: string): Promise<void> {
     try {
+      console.log('🧮 Atualizando total da fatura:', billId);
+      
       const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
       
       // Buscar todas as transações do cartão no período
@@ -1609,7 +1611,10 @@ export const DatabaseService = {
         )
         .fetch();
 
+      console.log(`📊 Encontradas ${transactions.length} transações para a fatura`);
+      
       const total = transactions.reduce((sum, txn) => sum + txn.amount, 0);
+      console.log(`💰 Total calculado: R$ ${total.toFixed(2)}`);
 
       await database.write(async () => {
         await bill.update(() => {
@@ -1617,8 +1622,11 @@ export const DatabaseService = {
           bill.syncStatus = 1;
         });
       });
+      
+      console.log('✅ Total da fatura atualizado com sucesso');
     } catch (error) {
-      console.error('❌ Error updating bill total:', error);
+      console.error('❌ Erro ao atualizar total da fatura:', error);
+      throw error;
     }
   },
 
@@ -1648,18 +1656,23 @@ export const DatabaseService = {
     description: string;
     transactionDate?: Date;
   }): Promise<Transaction> {
+    console.log('🔵 Iniciando createCreditCardTransaction:', transactionData);
+    
     // Validações
     if (!Validations.isPositiveAmount(transactionData.amount)) {
       throw new Error('Valor deve ser positivo');
     }
 
     const txDate = transactionData.transactionDate || new Date();
+    console.log('📅 Data da transação:', txDate);
 
     // Obter cartão
     const card = await database.get<CreditCard>('credit_cards').find(transactionData.creditCardId);
+    console.log('💳 Cartão encontrado:', card.name);
 
     // Calcular período da fatura
     const { referenceMonth } = this.calculateBillPeriod(txDate, card.closingDay);
+    console.log('📆 Período da fatura (referenceMonth):', referenceMonth);
 
     // Obter ou criar fatura
     const bill = await this.getOrCreateBill(
@@ -1667,12 +1680,19 @@ export const DatabaseService = {
       transactionData.creditCardId,
       referenceMonth
     );
+    console.log('🧾 Fatura obtida/criada:', bill.id);
 
     // Criar transação
     const transaction = await database.write(async () => {
       // Usar primeira conta do usuário como padrão
       const accounts = await this.getUserAccounts(transactionData.userId);
-      const accountId = accounts.length > 0 ? accounts[0].id : '';
+      
+      if (accounts.length === 0) {
+        throw new Error('Nenhuma conta encontrada. Crie uma conta antes de lançar gastos no cartão.');
+      }
+      
+      const accountId = accounts[0].id;
+      console.log('🏦 Conta padrão:', accountId);
 
       return await database.get<Transaction>('transactions').create(txn => {
         txn.userId = transactionData.userId;
@@ -1686,9 +1706,12 @@ export const DatabaseService = {
         txn.syncStatus = 1;
       });
     });
+    
+    console.log('✅ Transação criada:', transaction.id);
 
     // Atualizar total da fatura
     await this.updateBillTotal(bill.id);
+    console.log('✅ Total da fatura atualizado');
 
     return transaction;
   },
@@ -1794,6 +1817,24 @@ export const DatabaseService = {
       return filtered;
     } catch (error) {
       console.error('❌ Error getting bill transactions:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Busca todas as faturas de todos os cartões de um usuário
+   */
+  async getAllCreditCardBills(userId: string): Promise<CreditCardBill[]> {
+    try {
+      return await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('user_id', userId),
+          Q.sortBy('reference_month', Q.desc)
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting all credit card bills:', error);
       return [];
     }
   },

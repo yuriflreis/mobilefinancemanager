@@ -13,13 +13,12 @@ import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
-import { parseMoneyToNumber } from '../utils/currency';
-import { formatNumberToMoney } from '../utils/currency';
 
 interface TransactionModalProps {
   visible: boolean;
@@ -41,7 +40,7 @@ export default function TransactionModal({
   const [selectedAccount, setSelectedAccount] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -50,7 +49,7 @@ export default function TransactionModal({
       setSelectedAccount(transaction.accountId);
       setSelectedCategory(transaction.categoryId || '');
       setTransactionType(transaction.type);
-      setAmount(formatNumberToMoney(transaction.amount)); // Formatar valor
+      setAmount(transaction.amount); // CORRIGIDO: usar valor direto como number
       setDescription(transaction.description);
     } else {
       resetForm();
@@ -61,7 +60,7 @@ export default function TransactionModal({
     setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
-    setAmount('');
+    setAmount(0); // CORRIGIDO: 0 em vez de ''
     setDescription('');
   }, [accounts]);
 
@@ -77,8 +76,8 @@ export default function TransactionModal({
       return false;
     }
 
-    const amountValue = parseMoneyToNumber(amount);
-    if (!amountValue || amountValue <= 0) {
+    // CORRIGIDO: validar direto como number
+    if (isNaN(amount) || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
     }
@@ -94,7 +93,7 @@ export default function TransactionModal({
   const handleSave = useCallback(async () => {
     if (!transaction || !validateForm()) return;
 
-    const amountValue = parseMoneyToNumber(amount);
+    // CORRIGIDO: amount já é number, não precisa parsear
 
     try {
       setLoading(true);
@@ -102,11 +101,11 @@ export default function TransactionModal({
       await DatabaseService.updateTransaction(transaction.id, {
         accountId: selectedAccount,
         categoryId: selectedCategory || undefined,
-        amount: amountValue,
+        amount: amount, // CORRIGIDO: usar direto
         description: description.trim(),
       });
 
-      Alert.alert('✅ Sucesso', 'Transação atualizada!');
+      ToastService.success('Transação atualizada!');
       onSave();
       onClose();
       resetForm();
@@ -133,7 +132,7 @@ export default function TransactionModal({
             try {
               setLoading(true);
               await DatabaseService.deleteTransaction(transaction.id);
-              Alert.alert('✅ Sucesso', 'Transação excluída!');
+              ToastService.success('Transação excluída!');
               onSave();
               onClose();
             } catch (error) {
@@ -217,6 +216,8 @@ export default function TransactionModal({
           onSelect={setSelectedCategory}
           showAll
           allLabel="Sem categoria"
+          collapsible={true}
+          initialVisibleItems={3}
         />
       )}
 

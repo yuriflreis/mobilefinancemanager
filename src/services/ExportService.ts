@@ -250,17 +250,21 @@ export const ExportService = {
 
   /**
    * Cria backup completo do database em JSON
+   * 🔧 ATUALIZADO: Agora inclui recorrências, cartões e faturas
    */
   async createBackup(
     user: any,
     accounts: Account[],
     categories: Category[],
     transactions: Transaction[],
-    goals: any[]
+    goals: any[],
+    recurrenceRules: any[] = [],      // NOVO
+    creditCards: any[] = [],           // NOVO
+    creditCardBills: any[] = []        // NOVO
   ): Promise<void> {
     try {
       const backup = {
-        version: '1.0',
+        version: '2.0', // Incrementado para incluir novas tabelas
         timestamp: new Date().toISOString(),
         data: {
           user: {
@@ -292,10 +296,12 @@ export const ExportService = {
             accountId: t.accountId,
             categoryId: t.categoryId,
             transferToAccountId: t.transferToAccountId,
+            creditCardId: t.creditCardId,
             type: t.type,
             amount: t.amount,
             description: t.description,
             transactionDate: t.transactionDate,
+            recurrenceId: t.recurrenceId,
           })),
           goals: goals.map(g => ({
             id: g.id,
@@ -311,6 +317,49 @@ export const ExportService = {
             icon: g.icon,
             isActive: g.isActive,
             isCompleted: g.isCompleted,
+          })),
+          // NOVO: Recorrências
+          recurrenceRules: recurrenceRules.map(r => ({
+            id: r.id,
+            name: r.name,
+            frequency: r.frequency,
+            intervalValue: r.intervalValue,
+            startDate: r.startDate,
+            endDate: r.endDate,
+            maxOccurrences: r.maxOccurrences,
+            isActive: r.isActive,
+            nextOccurrenceDate: r.nextOccurrenceDate,
+            // Dados da transação modelo
+            type: r.type,
+            amount: r.amount,
+            description: r.description,
+            accountId: r.accountId,
+            categoryId: r.categoryId,
+            requireConfirmation: r.requireConfirmation,
+          })),
+          // NOVO: Cartões de Crédito
+          creditCards: creditCards.map(cc => ({
+            id: cc.id,
+            name: cc.name,
+            limitAmount: cc.limitAmount,
+            closingDay: cc.closingDay,
+            dueDay: cc.dueDay,
+            brand: cc.brand,
+            lastFourDigits: cc.lastFourDigits,
+            color: cc.color,
+            isActive: cc.isActive,
+          })),
+          // NOVO: Faturas de Cartão
+          creditCardBills: creditCardBills.map(bill => ({
+            id: bill.id,
+            creditCardId: bill.creditCardId,
+            referenceMonth: bill.referenceMonth,
+            closingDate: bill.closingDate,
+            dueDate: bill.dueDate,
+            totalAmount: bill.totalAmount,
+            paidAmount: bill.paidAmount,
+            status: bill.status,
+            paidDate: bill.paidDate,
           })),
         },
       };
@@ -337,6 +386,9 @@ export const ExportService = {
 • ${categories.length} categorias
 • ${transactions.length} transações
 • ${goals.length} metas
+• ${recurrenceRules.length} recorrências
+• ${creditCards.length} cartões de crédito
+• ${creditCardBills.length} faturas
       `.trim();
 
       // Mostrar sucesso

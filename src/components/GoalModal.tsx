@@ -12,12 +12,12 @@ import { DatabaseService } from '../database';
 import type { Category } from '../database/models/Category';
 import { GoalType, CategoryType } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import MoneyInput from './common/MoneyInput';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
-import { parseMoneyToNumber } from '../utils/currency';
 
 interface GoalModalProps {
   visible: boolean;
@@ -37,7 +37,7 @@ export default function GoalModal({
   const [goalType, setGoalType] = useState(GoalType.SAVINGS);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
+  const [targetAmount, setTargetAmount] = useState<number>(0); // CORRIGIDO: number
   const [selectedCategory, setSelectedCategory] = useState('');
   const [durationMonths, setDurationMonths] = useState('6');
   const [loading, setLoading] = useState(false);
@@ -52,7 +52,7 @@ export default function GoalModal({
     setGoalType(GoalType.SAVINGS);
     setName('');
     setDescription('');
-    setTargetAmount('');
+    setTargetAmount(0); // CORRIGIDO: 0
     setSelectedCategory('');
     setDurationMonths('6');
   }, []);
@@ -63,8 +63,8 @@ export default function GoalModal({
       return false;
     }
 
-    const amount = parseMoneyToNumber(targetAmount);
-    if (!amount || amount <= 0) {
+    // CORRIGIDO: validar direto como number
+    if (isNaN(targetAmount) || targetAmount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
     }
@@ -86,7 +86,7 @@ export default function GoalModal({
   const handleCreate = useCallback(async () => {
     if (!validateForm()) return;
 
-    const amount = parseMoneyToNumber(targetAmount);
+    // CORRIGIDO: targetAmount já é number
     const months = parseInt(durationMonths);
 
     try {
@@ -101,7 +101,7 @@ export default function GoalModal({
         name: name.trim(),
         description: description.trim() || undefined,
         type: goalType,
-        targetAmount: amount,
+        targetAmount: targetAmount, // CORRIGIDO: usar direto
         categoryId: goalType === GoalType.CATEGORY_LIMIT ? selectedCategory : undefined,
         startDate,
         endDate,
@@ -112,7 +112,7 @@ export default function GoalModal({
       // Atualizar progresso inicial
       await DatabaseService.updateAllGoalsProgress(userId);
 
-      Alert.alert('✅ Sucesso', 'Meta criada com sucesso!');
+      ToastService.success('Meta criada com sucesso!');
       resetForm();
       onSuccess();
       onClose();
@@ -147,7 +147,8 @@ export default function GoalModal({
   const getPreviewText = () => {
     if (!targetAmount || !durationMonths) return '';
     
-    const amount = parseMoneyToNumber(targetAmount).toFixed(2);
+    // CORRIGIDO: targetAmount já é number
+    const amount = targetAmount.toFixed(2);
     const months = parseInt(durationMonths);
     const monthLabel = months === 1 ? 'mês' : 'meses';
     

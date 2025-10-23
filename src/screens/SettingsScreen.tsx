@@ -72,17 +72,26 @@ export default function SettingsScreen({ navigation }: any) {
     try {
       setLoading(true);
 
+      // Buscar todos os dados (incluindo as novas tabelas)
       const accounts = await DatabaseService.getUserAccounts(user.id);
       const categories = await DatabaseService.getUserCategories(user.id);
       const transactions = await DatabaseService.getUserTransactions(user.id);
       const goals = await DatabaseService.getUserGoals(user.id);
+      
+      // NOVO: Buscar recorrências, cartões e faturas
+      const recurrenceRules = await DatabaseService.getUserRecurringRules(user.id);
+      const creditCards = await DatabaseService.getUserCreditCards(user.id);
+      const creditCardBills = await DatabaseService.getAllCreditCardBills(user.id);
 
       await ExportService.createBackup(
         user,
         accounts,
         categories,
         transactions,
-        goals
+        goals,
+        recurrenceRules,  // NOVO
+        creditCards,       // NOVO
+        creditCardBills    // NOVO
       );
     } catch (error) {
       console.error('❌ Erro ao criar backup:', error);
@@ -117,16 +126,35 @@ export default function SettingsScreen({ navigation }: any) {
       // Ler backup
       const backup = await ExportService.readBackupFile(filePath);
 
+      // Calcular estatísticas (suporta versões antigas e novas)
+      const recurrenceCount = backup.data.recurrenceRules?.length || 0;
+      const creditCardCount = backup.data.creditCards?.length || 0;
+      const billCount = backup.data.creditCardBills?.length || 0;
+
       // Mostrar detalhes
-      Alert.alert(
-        'Confirmar Dados',
-        `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
+      let message = `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
         `📊 Conteúdo:\n` +
         `• ${backup.data.accounts.length} contas\n` +
         `• ${backup.data.categories.length} categorias\n` +
         `• ${backup.data.transactions.length} transações\n` +
-        `• ${backup.data.goals.length} metas\n\n` +
-        `Confirma a restauração?`,
+        `• ${backup.data.goals.length} metas\n`;
+      
+      // Adicionar novas estatísticas se existirem
+      if (recurrenceCount > 0) {
+        message += `• ${recurrenceCount} recorrências\n`;
+      }
+      if (creditCardCount > 0) {
+        message += `• ${creditCardCount} cartões de crédito\n`;
+      }
+      if (billCount > 0) {
+        message += `• ${billCount} faturas\n`;
+      }
+      
+      message += `\nConfirma a restauração?`;
+
+      Alert.alert(
+        'Confirmar Dados',
+        message,
         [
           { text: 'Cancelar', style: 'cancel' },
           {
@@ -295,7 +323,7 @@ export default function SettingsScreen({ navigation }: any) {
         <Text style={styles.sectionTitle}>ℹ️ Sobre</Text>
         <View style={styles.card}>
           <Text style={styles.aboutTitle}>Mobile Finance Manager</Text>
-          <Text style={styles.aboutVersion}>Versão 1.0</Text>
+          <Text style={styles.aboutVersion}>Versão 1.1 - Backup Completo</Text>
           <Text style={styles.aboutDescription}>
             Aplicativo de controle financeiro pessoal
           </Text>

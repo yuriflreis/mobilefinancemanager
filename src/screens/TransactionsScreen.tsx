@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
-  TextInput,
   ScrollView,
 } from 'react-native';
 import { DatabaseService } from '../database';
@@ -17,6 +16,9 @@ import { ToastService } from '../services/ToastService';
 import TransactionModal from '../components/TransactionModal';
 import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import TransferModal from '../components/TransferModal';
+import MoneyInput from '../components/common/MoneyInput';
+import FormInput from '../components/common/FormInput';
+import ChipSelector from '../components/common/ChipSelector';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -33,7 +35,8 @@ export default function TransactionsScreen({ navigation }: any) {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [filtersModalVisible, setFiltersModalVisible] = useState(false);
   const [transferModalVisible, setTransferModalVisible] = useState(false);
-  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<Transaction | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   // Filtros avançados
@@ -41,11 +44,13 @@ export default function TransactionsScreen({ navigation }: any) {
     period: 'all',
   });
 
-  // Form states
+  // Form states - MUDANÇA: amount agora é number
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [transactionType, setTransactionType] = useState<number>(TransactionType.EXPENSE);
-  const [amount, setAmount] = useState('');
+  const [transactionType, setTransactionType] = useState<number>(
+    TransactionType.EXPENSE,
+  );
+  const [amount, setAmount] = useState<number>(0); // MUDANÇA: de string para number
   const [description, setDescription] = useState('');
 
   useEffect(() => {
@@ -70,17 +75,23 @@ export default function TransactionsScreen({ navigation }: any) {
 
       setUser(currentUser);
 
-      const userAccounts = await DatabaseService.getUserAccounts(currentUser.id);
+      const userAccounts = await DatabaseService.getUserAccounts(
+        currentUser.id,
+      );
       setAccounts(userAccounts);
 
-      const userCategories = await DatabaseService.getUserCategories(currentUser.id);
+      const userCategories = await DatabaseService.getUserCategories(
+        currentUser.id,
+      );
       setCategories(userCategories);
 
       if (userAccounts.length > 0 && !selectedAccount) {
         setSelectedAccount(userAccounts[0].id);
       }
 
-      const userTransactions = await DatabaseService.getUserTransactions(currentUser.id);
+      const userTransactions = await DatabaseService.getUserTransactions(
+        currentUser.id,
+      );
       setTransactions(userTransactions);
 
       console.log(`📊 ${userTransactions.length} transações carregadas`);
@@ -98,9 +109,8 @@ export default function TransactionsScreen({ navigation }: any) {
       return;
     }
 
-    const amountValue = parseFloat(amount.replace(',', '.'));
-
-    if (!amountValue || amountValue <= 0) {
+    // MUDANÇA: Validação simplificada - amount já é number
+    if (!amount || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return;
     }
@@ -118,7 +128,7 @@ export default function TransactionsScreen({ navigation }: any) {
         accountId: selectedAccount,
         categoryId: selectedCategory || undefined,
         type: transactionType,
-        amount: amountValue,
+        amount: amount, // MUDANÇA: Usa direto, já é number
         description: description.trim(),
       });
 
@@ -161,7 +171,7 @@ export default function TransactionsScreen({ navigation }: any) {
 
     try {
       const summary = ExportService.getExportSummary(filteredTransactions);
-      
+
       Alert.alert(
         'Exportar Transações',
         `Deseja exportar ${filteredTransactions.length} transações?\n\n${summary}`,
@@ -174,12 +184,12 @@ export default function TransactionsScreen({ navigation }: any) {
               await ExportService.exportTransactionsToCSV(
                 filteredTransactions,
                 accounts,
-                categories
+                categories,
               );
               setLoading(false);
             },
           },
-        ]
+        ],
       );
     } catch (error) {
       console.error('❌ Erro ao exportar:', error);
@@ -188,7 +198,7 @@ export default function TransactionsScreen({ navigation }: any) {
   };
 
   const resetForm = () => {
-    setAmount('');
+    setAmount(0); // MUDANÇA: Reseta para 0
     setDescription('');
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
@@ -198,7 +208,6 @@ export default function TransactionsScreen({ navigation }: any) {
     let filtered = transactions;
 
     // FILTRO PRINCIPAL: Excluir transações de cartão de crédito
-    // Essas transações devem aparecer apenas nas faturas
     filtered = filtered.filter(t => !t.isCreditCard);
 
     // Filtro por tipo (receita/despesa)
@@ -215,7 +224,11 @@ export default function TransactionsScreen({ navigation }: any) {
 
       switch (appliedFilters.period) {
         case 'today':
-          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          startDate = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
+          );
           break;
         case 'week':
           startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -232,7 +245,9 @@ export default function TransactionsScreen({ navigation }: any) {
 
     // Filtro por categoria
     if (appliedFilters.categoryId) {
-      filtered = filtered.filter(t => t.categoryId === appliedFilters.categoryId);
+      filtered = filtered.filter(
+        t => t.categoryId === appliedFilters.categoryId,
+      );
     }
 
     // Filtro por conta
@@ -240,10 +255,12 @@ export default function TransactionsScreen({ navigation }: any) {
       filtered = filtered.filter(t => t.accountId === appliedFilters.accountId);
     }
 
-    // Filtro por texto (busca na descrição)
+    // Filtro por texto
     if (appliedFilters.searchText) {
       const searchLower = appliedFilters.searchText.toLowerCase();
-      filtered = filtered.filter(t => t.description.toLowerCase().includes(searchLower));
+      filtered = filtered.filter(t =>
+        t.description.toLowerCase().includes(searchLower),
+      );
     }
 
     // Filtro por valor mínimo
@@ -260,7 +277,13 @@ export default function TransactionsScreen({ navigation }: any) {
   };
 
   const getFilteredCategories = () => {
-    return categories.filter(c => c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE));
+    return categories.filter(
+      c =>
+        c.type ===
+        (transactionType === TransactionType.INCOME
+          ? CategoryType.INCOME
+          : CategoryType.EXPENSE),
+    );
   };
 
   const getActiveFiltersCount = () => {
@@ -280,7 +303,6 @@ export default function TransactionsScreen({ navigation }: any) {
     const isIncome = item.type === TransactionType.INCOME;
     const isTransfer = item.type === TransactionType.TRANSFER;
 
-    // Se for transferência, buscar a conta de destino
     const toAccount = isTransfer
       ? accounts.find(a => a.id === item.transferToAccountId)
       : null;
@@ -296,22 +318,35 @@ export default function TransactionsScreen({ navigation }: any) {
             style={[
               styles.typeIndicator,
               {
-                backgroundColor: isTransfer ? '#2196F3' : isIncome ? '#4CAF50' : '#F44336',
+                backgroundColor: isTransfer
+                  ? '#2196F3'
+                  : isIncome
+                  ? '#4CAF50'
+                  : '#F44336',
               },
             ]}
           />
           <View style={styles.transactionInfo}>
-            <Text style={styles.transactionDescription}>{item.description}</Text>
+            <Text style={styles.transactionDescription}>
+              {item.description}
+            </Text>
             <View style={styles.transactionMeta}>
               {isTransfer && toAccount && (
-                <View style={[styles.categoryBadge, { backgroundColor: '#2196F3' }]}>
+                <View
+                  style={[styles.categoryBadge, { backgroundColor: '#2196F3' }]}
+                >
                   <Text style={styles.categoryBadgeText}>
                     🔄 {account?.name || '?'} → {toAccount.name}
                   </Text>
                 </View>
               )}
               {!isTransfer && category && (
-                <View style={[styles.categoryBadge, { backgroundColor: category.color }]}>
+                <View
+                  style={[
+                    styles.categoryBadge,
+                    { backgroundColor: category.color },
+                  ]}
+                >
                   <Text style={styles.categoryBadgeText}>
                     {category.icon} {category.name}
                   </Text>
@@ -323,7 +358,9 @@ export default function TransactionsScreen({ navigation }: any) {
                 </Text>
               )}
               {isTransfer && (
-                <Text style={styles.transactionAccount}>{item.formattedDate}</Text>
+                <Text style={styles.transactionAccount}>
+                  {item.formattedDate}
+                </Text>
               )}
             </View>
           </View>
@@ -332,7 +369,11 @@ export default function TransactionsScreen({ navigation }: any) {
               style={[
                 styles.transactionAmount,
                 {
-                  color: isTransfer ? '#2196F3' : isIncome ? '#4CAF50' : '#F44336',
+                  color: isTransfer
+                    ? '#2196F3'
+                    : isIncome
+                    ? '#4CAF50'
+                    : '#F44336',
                 },
               ]}
             >
@@ -364,31 +405,55 @@ export default function TransactionsScreen({ navigation }: any) {
       <View style={styles.filterContainer}>
         <View style={styles.typeFilters}>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+            style={[
+              styles.filterButton,
+              filter === 'all' && styles.filterButtonActive,
+            ]}
             onPress={() => setFilter('all')}
           >
-            <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+            <Text
+              style={[
+                styles.filterText,
+                filter === 'all' && styles.filterTextActive,
+              ]}
+            >
               Todas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'income' && styles.filterButtonActive]}
+            style={[
+              styles.filterButton,
+              filter === 'income' && styles.filterButtonActive,
+            ]}
             onPress={() => setFilter('income')}
           >
-            <Text style={[styles.filterText, filter === 'income' && styles.filterTextActive]}>
+            <Text
+              style={[
+                styles.filterText,
+                filter === 'income' && styles.filterTextActive,
+              ]}
+            >
               ↑ Receitas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'expense' && styles.filterButtonActive]}
+            style={[
+              styles.filterButton,
+              filter === 'expense' && styles.filterButtonActive,
+            ]}
             onPress={() => setFilter('expense')}
           >
-            <Text style={[styles.filterText, filter === 'expense' && styles.filterTextActive]}>
+            <Text
+              style={[
+                styles.filterText,
+                filter === 'expense' && styles.filterTextActive,
+              ]}
+            >
               ↓ Despesas
             </Text>
           </TouchableOpacity>
         </View>
-        
+
         <TouchableOpacity
           style={styles.advancedFilterButton}
           onPress={() => setFiltersModalVisible(true)}
@@ -413,7 +478,10 @@ export default function TransactionsScreen({ navigation }: any) {
             <>
               <View style={styles.resultInfo}>
                 <Text style={styles.resultText}>
-                  {filteredTransactions.length} {filteredTransactions.length === 1 ? 'transação encontrada' : 'transações encontradas'}
+                  {filteredTransactions.length}{' '}
+                  {filteredTransactions.length === 1
+                    ? 'transação encontrada'
+                    : 'transações encontradas'}
                 </Text>
                 {activeFiltersCount > 0 && (
                   <TouchableOpacity
@@ -430,7 +498,9 @@ export default function TransactionsScreen({ navigation }: any) {
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>💰</Text>
           <Text style={styles.emptyText}>
-            {activeFiltersCount > 0 ? 'Nenhuma transação encontrada' : 'Nenhuma transação'}
+            {activeFiltersCount > 0
+              ? 'Nenhuma transação encontrada'
+              : 'Nenhuma transação'}
           </Text>
           <Text style={styles.emptySubtext}>
             {activeFiltersCount > 0
@@ -453,15 +523,10 @@ export default function TransactionsScreen({ navigation }: any) {
       {/* Botões de ação */}
       {accounts.length > 0 && (
         <>
-          {/* Botão Exportar */}
-          <TouchableOpacity
-            style={styles.fabExport}
-            onPress={handleExport}
-          >
+          <TouchableOpacity style={styles.fabExport} onPress={handleExport}>
             <Text style={styles.fabExportText}>📄</Text>
           </TouchableOpacity>
 
-          {/* Botão Transferir */}
           {accounts.length > 1 && (
             <TouchableOpacity
               style={styles.fabTransfer}
@@ -471,8 +536,10 @@ export default function TransactionsScreen({ navigation }: any) {
             </TouchableOpacity>
           )}
 
-          {/* Botão Adicionar */}
-          <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.fab}
+            onPress={() => setModalVisible(true)}
+          >
             <Text style={styles.fabText}>+</Text>
           </TouchableOpacity>
         </>
@@ -495,7 +562,8 @@ export default function TransactionsScreen({ navigation }: any) {
                 <TouchableOpacity
                   style={[
                     styles.typeButton,
-                    transactionType === TransactionType.INCOME && styles.typeButtonIncome,
+                    transactionType === TransactionType.INCOME &&
+                      styles.typeButtonIncome,
                   ]}
                   onPress={() => {
                     setTransactionType(TransactionType.INCOME);
@@ -505,7 +573,8 @@ export default function TransactionsScreen({ navigation }: any) {
                   <Text
                     style={[
                       styles.typeButtonText,
-                      transactionType === TransactionType.INCOME && styles.typeButtonTextActive,
+                      transactionType === TransactionType.INCOME &&
+                        styles.typeButtonTextActive,
                     ]}
                   >
                     ↑ Receita
@@ -514,7 +583,8 @@ export default function TransactionsScreen({ navigation }: any) {
                 <TouchableOpacity
                   style={[
                     styles.typeButton,
-                    transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
+                    transactionType === TransactionType.EXPENSE &&
+                      styles.typeButtonExpense,
                   ]}
                   onPress={() => {
                     setTransactionType(TransactionType.EXPENSE);
@@ -524,7 +594,8 @@ export default function TransactionsScreen({ navigation }: any) {
                   <Text
                     style={[
                       styles.typeButtonText,
-                      transactionType === TransactionType.EXPENSE && styles.typeButtonTextActive,
+                      transactionType === TransactionType.EXPENSE &&
+                        styles.typeButtonTextActive,
                     ]}
                   >
                     ↓ Despesa
@@ -533,78 +604,47 @@ export default function TransactionsScreen({ navigation }: any) {
               </View>
 
               {filteredCategories.length > 0 && (
-                <>
-                  <Text style={styles.label}>Categoria (opcional)</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
-                    <TouchableOpacity
-                      style={[
-                        styles.categoryChip,
-                        !selectedCategory && styles.categoryChipActive,
-                      ]}
-                      onPress={() => setSelectedCategory('')}
-                    >
-                      <Text style={[styles.categoryChipText, !selectedCategory && styles.categoryChipTextActive]}>
-                        Sem categoria
-                      </Text>
-                    </TouchableOpacity>
-                    {filteredCategories.map(cat => (
-                      <TouchableOpacity
-                        key={cat.id}
-                        style={[
-                          styles.categoryChip,
-                          selectedCategory === cat.id && styles.categoryChipActive,
-                          { borderColor: cat.color },
-                        ]}
-                        onPress={() => setSelectedCategory(cat.id)}
-                      >
-                        <Text style={[styles.categoryChipText, selectedCategory === cat.id && styles.categoryChipTextActive]}>
-                          {cat.icon} {cat.name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </>
+                <ChipSelector
+                  label="Categoria (opcional)"
+                  items={filteredCategories.map(cat => ({
+                    id: cat.id,
+                    label: cat.name,
+                    icon: cat.icon,
+                    color: cat.color,
+                  }))}
+                  selectedId={selectedCategory}
+                  onSelect={setSelectedCategory}
+                  showAll
+                  allLabel="Sem categoria"
+                  collapsible={true}
+                  initialVisibleItems={3}
+                />
               )}
 
-              <Text style={styles.label}>Conta</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountScroll}>
-                {accounts.map(account => (
-                  <TouchableOpacity
-                    key={account.id}
-                    style={[
-                      styles.accountChip,
-                      selectedAccount === account.id && styles.accountChipActive,
-                      { borderColor: account.color },
-                    ]}
-                    onPress={() => setSelectedAccount(account.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.accountChipText,
-                        selectedAccount === account.id && styles.accountChipTextActive,
-                      ]}
-                    >
-                      {account.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+              <ChipSelector
+                label="Conta"
+                items={accounts.map(acc => ({
+                  id: acc.id,
+                  label: acc.name,
+                  color: acc.color,
+                }))}
+                selectedId={selectedAccount}
+                onSelect={setSelectedAccount}
+              />
 
-              <Text style={styles.label}>Valor (R$)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="0,00"
-                keyboardType="decimal-pad"
+              {/* MUDANÇA: Substituído TextInput por MoneyInput */}
+              <MoneyInput
+                label="Valor"
                 value={amount}
                 onChangeText={setAmount}
               />
 
-              <Text style={styles.label}>Descrição</Text>
-              <TextInput
-                style={[styles.input, styles.inputMultiline]}
-                placeholder="Ex: Salário, Mercado, etc..."
+              {/* MUDANÇA: Substituído TextInput por FormInput */}
+              <FormInput
+                label="Descrição"
                 value={description}
                 onChangeText={setDescription}
+                placeholder="Ex: Salário, Mercado, etc..."
                 multiline
                 numberOfLines={3}
               />
@@ -722,7 +762,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-
   advancedFilterText: {
     fontSize: 20,
   },
@@ -1014,18 +1053,6 @@ const styles = StyleSheet.create({
   },
   accountChipTextActive: {
     color: '#212121',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
-  },
-  inputMultiline: {
-    minHeight: 80,
-    textAlignVertical: 'top',
   },
   modalButtons: {
     flexDirection: 'row',

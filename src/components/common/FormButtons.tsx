@@ -58,7 +58,12 @@ export default function FormButtons({
           onDelete && styles.buttonFlex,
           (loading || saveDisabled) && styles.disabledButton,
         ]}
-        onPress={onSave}
+        onPress={() => {
+          console.log('🔵 Botão Salvar pressionado!');
+          console.log('loading:', loading);
+          console.log('saveDisabled:', saveDisabled);
+          onSave();
+        }}
         disabled={loading || saveDisabled}
       >
         <Text style={styles.saveButtonText}>

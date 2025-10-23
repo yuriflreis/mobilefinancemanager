@@ -1,5 +1,5 @@
-// src/components/common/MoneyInput.tsx (MELHORADO COM MÁSCARA)
-import React, { useState, useCallback } from 'react';
+// src/components/common/MoneyInput.tsx - MÁSCARA EM TEMPO REAL
+import React from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,8 @@ import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../con
 
 interface MoneyInputProps extends Omit<TextInputProps, 'value' | 'onChangeText'> {
   label?: string;
-  value: string;
-  onChangeText: (text: string) => void;
+  value: number; // Valor em reais (decimal)
+  onChangeText: (value: number) => void; // Retorna valor decimal
   showCurrency?: boolean;
 }
 
@@ -23,125 +23,87 @@ export default function MoneyInput({
   showCurrency = true,
   ...textInputProps
 }: MoneyInputProps) {
-  const [isFocused, setIsFocused] = useState(false);
-  const [displayValue, setDisplayValue] = useState(value);
-
-  // Sincronizar displayValue com value do pai
-  React.useEffect(() => {
-    setDisplayValue(value);
-  }, [value]);
+  // Estado interno: armazena valor em centavos como string
+  const [centavos, setCentavos] = React.useState<string>(() => {
+    // Converte valor inicial (decimal) para centavos
+    return Math.round(value * 100).toString();
+  });
 
   /**
-   * Formata o valor para exibição com máscara
-   * Ex: "100" -> "100,00"
-   * Ex: "1234.56" -> "1.234,56"
+   * Formata centavos para exibição com máscara
+   * Ex: "1050" -> "10,50"
    */
-  const formatCurrency = useCallback((text: string): string => {
-    if (!text) return '';
+  const formatarParaExibicao = (valorEmCentavos: string): string => {
+    if (!valorEmCentavos || valorEmCentavos === '0') {
+      return '0,00';
+    }
 
-    // Remove tudo que não é número
-    const numbers = text.replace(/\D/g, '');
+    // Garante que temos pelo menos 3 caracteres (ex: "1" vira "001")
+    const centavosFormatados = valorEmCentavos.padStart(3, '0');
     
-    if (!numbers) return '';
+    // Separa parte inteira e decimal
+    const tamanho = centavosFormatados.length;
+    const parteDecimal = centavosFormatados.slice(-2); // Últimos 2 dígitos
+    const parteInteira = centavosFormatados.slice(0, tamanho - 2); // Restante
 
-    // Converte para número e formata
-    const number = parseFloat(numbers) / 100;
-    
-    return number.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  }, []);
+    // Adiciona pontos de milhar
+    const parteInteiraFormatada = parteInteira.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-  /**
-   * Remove formatação para obter valor puro
-   * Ex: "1.234,56" -> "1234.56"
-   */
-  const unformatCurrency = useCallback((text: string): string => {
-    return text.replace(/\./g, '').replace(',', '.');
-  }, []);
+    return `${parteInteiraFormatada},${parteDecimal}`;
+  };
 
   /**
    * Manipula mudança de texto durante digitação
+   * Trata cada número digitado como centavos
    */
-  const handleChangeText = useCallback((text: string) => {
-    // Remove tudo que não é número ou vírgula/ponto
-    const cleaned = text.replace(/[^\d,\.]/g, '');
+  const handleChangeText = (text: string) => {
+    // Remove tudo que não é número
+    const apenasNumeros = text.replace(/\D/g, '');
     
-    // Permite apenas uma vírgula ou ponto
-    const parts = cleaned.split(/[,\.]/);
-    if (parts.length > 2) {
-      return; // Não permite múltiplos separadores
+    // Se ficou vazio, reseta para zero
+    if (!apenasNumeros) {
+      setCentavos('0');
+      onChangeText(0);
+      return;
     }
 
-    // Se tem separador, limita casas decimais a 2
-    if (parts.length === 2) {
-      const decimals = parts[1].slice(0, 2);
-      const formatted = `${parts[0]},${decimals}`;
-      setDisplayValue(formatted);
-      onChangeText(formatted);
-    } else {
-      const formatted = cleaned.replace('.', ',');
-      setDisplayValue(formatted);
-      onChangeText(formatted);
-    }
-  }, [onChangeText]);
+    // Remove zeros à esquerda, mas mantém pelo menos um zero
+    const semZerosEsquerda = apenasNumeros.replace(/^0+/, '') || '0';
 
-  /**
-   * Aplica formatação completa quando sai do campo
-   */
-  const handleBlur = useCallback(() => {
-    setIsFocused(false);
-    
-    if (displayValue) {
-      const formatted = formatCurrency(displayValue);
-      if (formatted !== displayValue) {
-        setDisplayValue(formatted);
-        onChangeText(formatted);
-      }
-    }
-  }, [displayValue, formatCurrency, onChangeText]);
+    // Limita a 15 dígitos (R$ 999.999.999.999,99)
+    const limitado = semZerosEsquerda.slice(0, 15);
 
-  /**
-   * Remove formatação quando entra no campo
-   */
-  const handleFocus = useCallback(() => {
-    setIsFocused(true);
-    
-    // Opcional: Remover formatação ao focar para facilitar edição
-    // Descomente as linhas abaixo se preferir
-    // if (value && value.includes('.')) {
-    //   const unformatted = value.replace(/\./g, '');
-    //   onChangeText(unformatted);
-    // }
-  }, []);
+    // Atualiza estado interno (centavos)
+    setCentavos(limitado);
+
+    // Converte para decimal e notifica o pai
+    const valorDecimal = parseInt(limitado) / 100;
+    onChangeText(valorDecimal);
+  };
+
+  // Sincroniza quando o valor externo mudar
+  React.useEffect(() => {
+    const centavosExterno = Math.round(value * 100).toString();
+    if (centavosExterno !== centavos) {
+      setCentavos(centavosExterno);
+    }
+  }, [value]);
 
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[
-        styles.inputContainer,
-        isFocused && styles.inputContainerFocused,
-      ]}>
+      <View style={styles.inputContainer}>
         {showCurrency && <Text style={styles.currencySymbol}>R$</Text>}
         <TextInput
           style={[styles.input, showCurrency && styles.inputWithCurrency]}
           placeholder="0,00"
           placeholderTextColor={Colors.gray}
-          keyboardType="decimal-pad"
-          value={displayValue}
+          keyboardType="number-pad"
+          value={formatarParaExibicao(centavos)}
           onChangeText={handleChangeText}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
           {...textInputProps}
         />
       </View>
-      {/* Hint de formatação */}
-      {isFocused && displayValue && (
-        <Text style={styles.hint}>
-          Valor: R$ {formatCurrency(displayValue)}
-        </Text>
-      )}
     </View>
   );
 }
@@ -165,10 +127,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.backgroundLight,
   },
-  inputContainerFocused: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.white,
-  },
   currencySymbol: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.semibold,
@@ -181,14 +139,9 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     fontSize: FontSizes.md,
     color: Colors.black,
+    fontWeight: FontWeights.medium,
   },
   inputWithCurrency: {
     paddingLeft: 0,
-  },
-  hint: {
-    fontSize: FontSizes.xs,
-    color: Colors.gray,
-    marginTop: Spacing.xs,
-    marginLeft: Spacing.xs,
   },
 });
