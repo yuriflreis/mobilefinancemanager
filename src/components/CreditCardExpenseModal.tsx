@@ -12,7 +12,13 @@ import { DatabaseService } from '../database';
 import type { CreditCard } from '../database/models/CreditCard';
 import type { Category } from '../database/models/Category';
 import { CategoryType } from '../constants/enums';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import {
+  Colors,
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+} from '../constants/theme';
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
@@ -65,7 +71,7 @@ export default function CreditCardExpenseModal({
 
       const expenseCategories = await DatabaseService.getUserCategories(
         user.id,
-        CategoryType.EXPENSE
+        CategoryType.EXPENSE,
       );
       setCategories(expenseCategories);
 
@@ -92,7 +98,7 @@ export default function CreditCardExpenseModal({
       console.log('amount:', amount);
       console.log('amount type:', typeof amount);
       console.log('description:', description);
-      
+
       if (!selectedCardId) {
         console.log('❌ Validação falhou: cartão não selecionado');
         Alert.alert('Erro', 'Selecione um cartão');
@@ -124,7 +130,7 @@ export default function CreditCardExpenseModal({
   const handleSave = useCallback(async () => {
     console.log('🔴 handleSave foi chamado!');
     console.log('loading atual:', loading);
-    
+
     if (!validateForm()) return;
 
     try {
@@ -139,7 +145,7 @@ export default function CreditCardExpenseModal({
       }
 
       console.log('🟢 Tentando criar transação de cartão...');
-      
+
       await DatabaseService.createCreditCardTransaction({
         userId: user.id,
         creditCardId: selectedCardId,
@@ -241,14 +247,16 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            transactionDate.toDateString() === new Date().toDateString() && styles.dateButtonActive,
+            transactionDate.toDateString() === new Date().toDateString() &&
+              styles.dateButtonActive,
           ]}
           onPress={() => handleDateChange(0)}
         >
           <Text
             style={[
               styles.dateButtonText,
-              transactionDate.toDateString() === new Date().toDateString() && styles.dateButtonTextActive,
+              transactionDate.toDateString() === new Date().toDateString() &&
+                styles.dateButtonTextActive,
             ]}
           >
             Hoje
@@ -258,7 +266,8 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            transactionDate.toDateString() === new Date(Date.now() - 86400000).toDateString() &&
+            transactionDate.toDateString() ===
+              new Date(Date.now() - 86400000).toDateString() &&
               styles.dateButtonActive,
           ]}
           onPress={() => handleDateChange(-1)}
@@ -266,7 +275,8 @@ export default function CreditCardExpenseModal({
           <Text
             style={[
               styles.dateButtonText,
-              transactionDate.toDateString() === new Date(Date.now() - 86400000).toDateString() &&
+              transactionDate.toDateString() ===
+                new Date(Date.now() - 86400000).toDateString() &&
                 styles.dateButtonTextActive,
             ]}
           >
@@ -277,7 +287,8 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            transactionDate.toDateString() === new Date(Date.now() - 172800000).toDateString() &&
+            transactionDate.toDateString() ===
+              new Date(Date.now() - 172800000).toDateString() &&
               styles.dateButtonActive,
           ]}
           onPress={() => handleDateChange(-2)}
@@ -285,7 +296,8 @@ export default function CreditCardExpenseModal({
           <Text
             style={[
               styles.dateButtonText,
-              transactionDate.toDateString() === new Date(Date.now() - 172800000).toDateString() &&
+              transactionDate.toDateString() ===
+                new Date(Date.now() - 172800000).toDateString() &&
                 styles.dateButtonTextActive,
             ]}
           >
@@ -295,22 +307,13 @@ export default function CreditCardExpenseModal({
       </View>
 
       <Text style={styles.dateSelected}>
-        📅 {transactionDate.toLocaleDateString('pt-BR', {
+        📅{' '}
+        {transactionDate.toLocaleDateString('pt-BR', {
           weekday: 'long',
           day: '2-digit',
           month: 'long',
         })}
       </Text>
-
-      {/* Info sobre fatura */}
-      {selectedCardId && creditCards.length > 0 && (
-        <View style={styles.infoBox}>
-          <Text style={styles.infoEmoji}>ℹ️</Text>
-          <Text style={styles.infoText}>
-            Este gasto será incluído na fatura do cartão automaticamente
-          </Text>
-        </View>
-      )}
 
       <FormButtons
         onCancel={handleCancel}
@@ -328,7 +331,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeights.semibold,
     color: Colors.darkGray,
     marginBottom: Spacing.sm,
-    marginTop: Spacing.lg,
   },
   dateButtons: {
     flexDirection: 'row',
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E3F2FD',
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
-    marginTop: Spacing.lg,
+    marginTop: Spacing.sm,
     alignItems: 'center',
     gap: Spacing.sm,
   },

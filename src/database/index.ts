@@ -1875,15 +1875,64 @@ export const DatabaseService = {
   async restoreFromBackup(backup: any): Promise<void> {
     try {
       await database.write(async () => {
-        // Limpar dados existentes (soft delete)
-        const accounts = await database.get<Account>('accounts').query().fetch();
+        console.log('🧹 Limpando base de dados antes da restauração...');
         
-        for (const account of accounts) {
-          await account.update(() => {
-            account.isActive = false;
-          });
+        // PASSO 1: LIMPAR TODAS AS TABELAS (hard delete para evitar duplicação)
+        
+        // Limpar transações (hard delete para não deixar rastros)
+        const transactions = await database.get<Transaction>('transactions').query().fetch();
+        for (const txn of transactions) {
+          await txn.destroyPermanently();
         }
-
+        console.log(`✅ ${transactions.length} transações removidas`);
+        
+        // Limpar metas
+        const goals = await database.get<Goal>('goals').query().fetch();
+        for (const goal of goals) {
+          await goal.destroyPermanently();
+        }
+        console.log(`✅ ${goals.length} metas removidas`);
+        
+        // Limpar regras de recorrência
+        const recurrenceRules = await database.get<RecurringRule>('recurrence_rules').query().fetch();
+        for (const rule of recurrenceRules) {
+          await rule.destroyPermanently();
+        }
+        console.log(`✅ ${recurrenceRules.length} recorrências removidas`);
+        
+        // Limpar faturas de cartão
+        const bills = await database.get<CreditCardBill>('credit_card_bills').query().fetch();
+        for (const bill of bills) {
+          await bill.destroyPermanently();
+        }
+        console.log(`✅ ${bills.length} faturas removidas`);
+        
+        // Limpar cartões de crédito
+        const cards = await database.get<CreditCard>('credit_cards').query().fetch();
+        for (const card of cards) {
+          await card.destroyPermanently();
+        }
+        console.log(`✅ ${cards.length} cartões removidos`);
+        
+        // Limpar categorias customizadas
+        const categories = await database.get<Category>('categories').query(Q.where('is_default', false)).fetch();
+        for (const cat of categories) {
+          await cat.destroyPermanently();
+        }
+        console.log(`✅ ${categories.length} categorias personalizadas removidas`);
+        
+        // Limpar contas
+        const accounts = await database.get<Account>('accounts').query().fetch();
+        for (const account of accounts) {
+          await account.destroyPermanently();
+        }
+        console.log(`✅ ${accounts.length} contas removidas`);
+        
+        console.log('✅ Base limpa com sucesso!\n');
+        
+        // PASSO 2: RESTAURAR DADOS DO BACKUP
+        console.log('📥 Iniciando restauração dos dados...');
+        
         // Restaurar user (atualizar o existente)
         const users = await database.get<User>('users').query().fetch();
         if (users.length > 0) {
@@ -1996,6 +2045,95 @@ export const DatabaseService = {
             goal.isCompleted = goalData.isCompleted || false;
             goal.syncStatus = 1;
           });
+        }
+        
+        // Restaurar recorrências (se existir no backup)
+        if (backup.data.recurrenceRules && backup.data.recurrenceRules.length > 0) {
+          console.log(`📥 Restaurando ${backup.data.recurrenceRules.length} recorrências...`);
+          for (const ruleData of backup.data.recurrenceRules) {
+            const newAccountId = accountIdMap.get(ruleData.accountId);
+            if (!newAccountId) continue;
+            
+            const newCategoryId = ruleData.categoryId ? categoryIdMap.get(ruleData.categoryId) : undefined;
+
+            await database.get<RecurringRule>('recurrence_rules').create(rule => {
+              rule.userId = userId;
+              rule.accountId = newAccountId;
+              rule.categoryId = newCategoryId;
+              rule.name = ruleData.name;
+              rule.description = ruleData.description || '';
+              rule.amount = ruleData.amount;
+              rule.type = ruleData.type;
+              rule.frequency = ruleData.frequency;
+              rule.intervalValue = ruleData.intervalValue || 1;
+              rule.dayOfMonth = ruleData.dayOfMonth;
+              rule.dayOfWeek = ruleData.dayOfWeek;
+              rule.startDate = ruleData.startDate;
+              rule.endDate = ruleData.endDate;
+              rule.maxOccurrences = ruleData.maxOccurrences;
+              rule.nextOccurrenceDate = ruleData.nextOccurrenceDate;
+              rule.lastExecution = ruleData.lastExecution;
+              rule.requireConfirmation = ruleData.requireConfirmation || false;
+              rule.isActive = ruleData.isActive !== false;
+              rule.syncStatus = 1;
+            });
+          }
+          console.log('✅ Recorrências restauradas');
+        }
+        
+        // Restaurar cartões de crédito (se existir no backup)
+        if (backup.data.creditCards && backup.data.creditCards.length > 0) {
+          console.log(`📥 Restaurando ${backup.data.creditCards.length} cartões...`);
+          for (const cardData of backup.data.creditCards) {
+            await database.get<CreditCard>('credit_cards').create(card => {
+              card.userId = userId;
+              card.name = cardData.name;
+              card.limitAmount = cardData.limitAmount;
+              card.closingDay = cardData.closingDay;
+              card.dueDay = cardData.dueDay;
+              card.brand = cardData.brand || 'other';
+              card.lastFourDigits = cardData.lastFourDigits;
+              card.color = cardData.color || '#9C27B0';
+              card.isActive = cardData.isActive !== false;
+              card.syncStatus = 1;
+            });
+          }
+          console.log('✅ Cartões restaurados');
+          
+          // Mapear IDs de cartões
+          const newCards = await database.get<CreditCard>('credit_cards')
+            .query(Q.where('user_id', userId), Q.where('is_active', true))
+            .fetch();
+          
+          const cardIdMap = new Map();
+          backup.data.creditCards.forEach((oldCard: any, index: number) => {
+            if (newCards[index]) {
+              cardIdMap.set(oldCard.id, newCards[index].id);
+            }
+          });
+          
+          // Restaurar faturas (se existir no backup)
+          if (backup.data.creditCardBills && backup.data.creditCardBills.length > 0) {
+            console.log(`📥 Restaurando ${backup.data.creditCardBills.length} faturas...`);
+            for (const billData of backup.data.creditCardBills) {
+              const newCardId = cardIdMap.get(billData.creditCardId);
+              if (!newCardId) continue;
+              
+              await database.get<CreditCardBill>('credit_card_bills').create(bill => {
+                bill.userId = userId;
+                bill.creditCardId = newCardId;
+                bill.referenceMonth = billData.referenceMonth;
+                bill.closingDate = billData.closingDate;
+                bill.dueDate = billData.dueDate;
+                bill.totalAmount = billData.totalAmount;
+                bill.paidAmount = billData.paidAmount || 0;
+                bill.status = billData.status;
+                bill.paidDate = billData.paidDate;
+                bill.syncStatus = 1;
+              });
+            }
+            console.log('✅ Faturas restauradas');
+          }
         }
       });
 
