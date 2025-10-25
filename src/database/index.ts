@@ -10,7 +10,12 @@ import { Goal } from './models/Goal';
 import RecurringRule from './models/RecurringRule';
 import { CreditCard } from './models/CreditCard';
 import { CreditCardBill } from './models/CreditCardBill';
-import { AccountType, TransactionType, CategoryType, GoalType } from '../constants/enums';
+import {
+  AccountType,
+  TransactionType,
+  CategoryType,
+  GoalType,
+} from '../constants/enums';
 
 // Create SQLite adapter
 const adapter = new SQLiteAdapter({
@@ -24,7 +29,16 @@ const adapter = new SQLiteAdapter({
 // Create database
 export const database = new Database({
   adapter,
-  modelClasses: [User, Account, Category, Transaction, Goal, RecurringRule, CreditCard, CreditCardBill],
+  modelClasses: [
+    User,
+    Account,
+    Category,
+    Transaction,
+    Goal,
+    RecurringRule,
+    CreditCard,
+    CreditCardBill,
+  ],
 });
 
 // ============= CONFIGURAÇÕES PADRÃO =============
@@ -56,16 +70,46 @@ const DEFAULT_ACCOUNTS = [
 const DEFAULT_CATEGORIES = [
   // RECEITAS
   { name: 'Salário', type: CategoryType.INCOME, color: '#4CAF50', icon: '💰' },
-  { name: 'Freelance', type: CategoryType.INCOME, color: '#8BC34A', icon: '💼' },
-  { name: 'Investimentos', type: CategoryType.INCOME, color: '#009688', icon: '📈' },
+  {
+    name: 'Freelance',
+    type: CategoryType.INCOME,
+    color: '#8BC34A',
+    icon: '💼',
+  },
+  {
+    name: 'Investimentos',
+    type: CategoryType.INCOME,
+    color: '#009688',
+    icon: '📈',
+  },
   // DESPESAS
-  { name: 'Alimentação', type: CategoryType.EXPENSE, color: '#FF9800', icon: '🍔' },
-  { name: 'Transporte', type: CategoryType.EXPENSE, color: '#2196F3', icon: '🚗' },
+  {
+    name: 'Alimentação',
+    type: CategoryType.EXPENSE,
+    color: '#FF9800',
+    icon: '🍔',
+  },
+  {
+    name: 'Transporte',
+    type: CategoryType.EXPENSE,
+    color: '#2196F3',
+    icon: '🚗',
+  },
   { name: 'Saúde', type: CategoryType.EXPENSE, color: '#F44336', icon: '🏥' },
-  { name: 'Educação', type: CategoryType.EXPENSE, color: '#9C27B0', icon: '📚' },
+  {
+    name: 'Educação',
+    type: CategoryType.EXPENSE,
+    color: '#9C27B0',
+    icon: '📚',
+  },
   { name: 'Lazer', type: CategoryType.EXPENSE, color: '#E91E63', icon: '🎮' },
   { name: 'Moradia', type: CategoryType.EXPENSE, color: '#795548', icon: '🏠' },
-  { name: 'Vestuário', type: CategoryType.EXPENSE, color: '#607D8B', icon: '👔' },
+  {
+    name: 'Vestuário',
+    type: CategoryType.EXPENSE,
+    color: '#607D8B',
+    icon: '👔',
+  },
   { name: 'Outros', type: CategoryType.EXPENSE, color: '#9E9E9E', icon: '📦' },
 ];
 
@@ -161,16 +205,19 @@ export const DatabaseService = {
             account.isActive = true;
             account.includeInTotal = true;
             account.syncStatus = 1;
-          })
-        )
+          }),
+        ),
       );
     });
   },
 
-  async getUserAccounts(userId: string, activeOnly: boolean = true): Promise<Account[]> {
+  async getUserAccounts(
+    userId: string,
+    activeOnly: boolean = true,
+  ): Promise<Account[]> {
     try {
       const conditions = [Q.where('user_id', userId)];
-      
+
       if (activeOnly) {
         conditions.push(Q.where('is_active', true));
       }
@@ -222,7 +269,7 @@ export const DatabaseService = {
       includeInTotal?: boolean;
       initialBalance?: number;
       balanceDifference?: number;
-    }
+    },
   ): Promise<Account> {
     return await database.write(async () => {
       const account = await database.get<Account>('accounts').find(accountId);
@@ -232,8 +279,9 @@ export const DatabaseService = {
         if (updates.bankName !== undefined) account.bankName = updates.bankName;
         if (updates.color !== undefined) account.color = updates.color;
         if (updates.icon !== undefined) account.icon = updates.icon;
-        if (updates.includeInTotal !== undefined) account.includeInTotal = updates.includeInTotal;
-        
+        if (updates.includeInTotal !== undefined)
+          account.includeInTotal = updates.includeInTotal;
+
         // Atualizar saldos se fornecido
         if (updates.initialBalance !== undefined) {
           const difference = updates.initialBalance - account.initialBalance;
@@ -242,7 +290,7 @@ export const DatabaseService = {
         } else if (updates.balanceDifference !== undefined) {
           account.currentBalance += updates.balanceDifference;
         }
-        
+
         account.syncStatus = 1;
       });
       return account;
@@ -276,8 +324,8 @@ export const DatabaseService = {
             cat.icon = config.icon;
             cat.isDefault = true;
             cat.syncStatus = 1;
-          })
-        )
+          }),
+        ),
       );
     });
   },
@@ -285,7 +333,7 @@ export const DatabaseService = {
   async getUserCategories(userId: string, type?: number): Promise<Category[]> {
     try {
       const conditions = [Q.where('user_id', userId)];
-      
+
       if (type !== undefined) {
         conditions.push(Q.where('type', type));
       }
@@ -326,10 +374,12 @@ export const DatabaseService = {
       name?: string;
       color?: string;
       icon?: string;
-    }
+    },
   ): Promise<Category> {
     return await database.write(async () => {
-      const category = await database.get<Category>('categories').find(categoryId);
+      const category = await database
+        .get<Category>('categories')
+        .find(categoryId);
       await category.update(() => {
         if (updates.name !== undefined) category.name = updates.name;
         if (updates.color !== undefined) category.color = updates.color;
@@ -342,7 +392,9 @@ export const DatabaseService = {
 
   async deleteCategory(categoryId: string): Promise<void> {
     await database.write(async () => {
-      const category = await database.get<Category>('categories').find(categoryId);
+      const category = await database
+        .get<Category>('categories')
+        .find(categoryId);
       // Soft delete - marcar como deletada
       await category.markAsDeleted();
     });
@@ -368,38 +420,54 @@ export const DatabaseService = {
       throw new Error('Valor deve ser positivo');
     }
 
-    if (transactionData.transactionDate && !Validations.isValidDate(transactionData.transactionDate)) {
+    if (
+      transactionData.transactionDate &&
+      !Validations.isValidDate(transactionData.transactionDate)
+    ) {
       throw new Error('Data inválida');
     }
 
     return await database.write(async () => {
-      const account = await database.get<Account>('accounts').find(transactionData.accountId);
+      const account = await database
+        .get<Account>('accounts')
+        .find(transactionData.accountId);
 
       // Validar saldo para despesas
       if (
         transactionData.type === TransactionType.EXPENSE &&
-        !Validations.hasSufficientBalance(account.currentBalance, transactionData.amount)
+        !Validations.hasSufficientBalance(
+          account.currentBalance,
+          transactionData.amount,
+        )
       ) {
-        console.warn('⚠️ Saldo insuficiente, mas criando transação mesmo assim');
+        console.warn(
+          '⚠️ Saldo insuficiente, mas criando transação mesmo assim',
+        );
       }
 
-      const transaction = await database.get<Transaction>('transactions').create(txn => {
-        txn.userId = transactionData.userId;
-        txn.accountId = transactionData.accountId;
-        txn.categoryId = transactionData.categoryId;
-        txn.type = transactionData.type;
-        txn.amount = transactionData.amount;
-        txn.description = transactionData.description;
-        txn.transactionDate = (transactionData.transactionDate || new Date()).getTime();
-        txn.recurrenceRuleId = transactionData.recurrenceRuleId;
-        txn.syncStatus = 1;
-      });
+      const transaction = await database
+        .get<Transaction>('transactions')
+        .create(txn => {
+          txn.userId = transactionData.userId;
+          txn.accountId = transactionData.accountId;
+          txn.categoryId = transactionData.categoryId;
+          txn.type = transactionData.type;
+          txn.amount = transactionData.amount;
+          txn.description = transactionData.description;
+          txn.transactionDate = (
+            transactionData.transactionDate || new Date()
+          ).getTime();
+          txn.recurrenceRuleId = transactionData.recurrenceRuleId;
+          txn.syncStatus = 1;
+        });
 
       // Atualizar saldo da conta
       await account.update(() => {
-        if (transactionData.type === TransactionType.INCOME) {
+        const txType = Number(transactionData.type);
+
+        if (txType === TransactionType.INCOME) {
           account.currentBalance += transactionData.amount;
-        } else if (transactionData.type === TransactionType.EXPENSE) {
+        } else if (txType === TransactionType.EXPENSE) {
           account.currentBalance -= transactionData.amount;
         }
         account.syncStatus = 1;
@@ -420,17 +488,24 @@ export const DatabaseService = {
       amount?: number;
       description?: string;
       transactionDate?: Date;
-    }
+    },
   ): Promise<Transaction> {
-    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+    if (
+      updates.amount !== undefined &&
+      !Validations.isPositiveAmount(updates.amount)
+    ) {
       throw new Error('Valor deve ser positivo');
     }
 
     return await database.write(async () => {
-      const transaction = await database.get<Transaction>('transactions').find(transactionId);
+      const transaction = await database
+        .get<Transaction>('transactions')
+        .find(transactionId);
       const oldAccountId = transaction.accountId;
       const oldAmount = transaction.amount;
-      const oldAccount = await database.get<Account>('accounts').find(oldAccountId);
+      const oldAccount = await database
+        .get<Account>('accounts')
+        .find(oldAccountId);
 
       // Reverter saldo antigo
       await oldAccount.update(() => {
@@ -443,10 +518,13 @@ export const DatabaseService = {
 
       // Atualizar transação
       await transaction.update(() => {
-        if (updates.accountId !== undefined) transaction.accountId = updates.accountId;
-        if (updates.categoryId !== undefined) transaction.categoryId = updates.categoryId;
+        if (updates.accountId !== undefined)
+          transaction.accountId = updates.accountId;
+        if (updates.categoryId !== undefined)
+          transaction.categoryId = updates.categoryId;
         if (updates.amount !== undefined) transaction.amount = updates.amount;
-        if (updates.description !== undefined) transaction.description = updates.description;
+        if (updates.description !== undefined)
+          transaction.description = updates.description;
         if (updates.transactionDate !== undefined) {
           transaction.transactionDate = updates.transactionDate.getTime();
         }
@@ -456,7 +534,9 @@ export const DatabaseService = {
       // Aplicar novo saldo
       const newAccountId = updates.accountId || oldAccountId;
       const newAmount = updates.amount || oldAmount;
-      const newAccount = await database.get<Account>('accounts').find(newAccountId);
+      const newAccount = await database
+        .get<Account>('accounts')
+        .find(newAccountId);
 
       await newAccount.update(() => {
         if (transaction.type === TransactionType.INCOME) {
@@ -476,11 +556,15 @@ export const DatabaseService = {
    */
   async deleteTransaction(transactionId: string): Promise<void> {
     await database.write(async () => {
-      const transaction = await database.get<Transaction>('transactions').find(transactionId);
-      
+      const transaction = await database
+        .get<Transaction>('transactions')
+        .find(transactionId);
+
       // Reverter saldo antes de deletar
       if (transaction.type !== TransactionType.TRANSFER) {
-        const account = await database.get<Account>('accounts').find(transaction.accountId);
+        const account = await database
+          .get<Account>('accounts')
+          .find(transaction.accountId);
         await account.update(() => {
           if (transaction.type === TransactionType.INCOME) {
             account.currentBalance -= transaction.amount;
@@ -491,14 +575,18 @@ export const DatabaseService = {
         });
       } else {
         // Para transferências, reverter ambas as contas
-        const fromAccount = await database.get<Account>('accounts').find(transaction.accountId);
-        const toAccount = await database.get<Account>('accounts').find(transaction.transferToAccountId!);
-        
+        const fromAccount = await database
+          .get<Account>('accounts')
+          .find(transaction.accountId);
+        const toAccount = await database
+          .get<Account>('accounts')
+          .find(transaction.transferToAccountId!);
+
         await fromAccount.update(() => {
           fromAccount.currentBalance += transaction.amount;
           fromAccount.syncStatus = 1;
         });
-        
+
         await toAccount.update(() => {
           toAccount.currentBalance -= transaction.amount;
           toAccount.syncStatus = 1;
@@ -510,11 +598,17 @@ export const DatabaseService = {
     });
   },
 
-  async getUserTransactions(userId: string, limit?: number): Promise<Transaction[]> {
+  async getUserTransactions(
+    userId: string,
+    limit?: number,
+  ): Promise<Transaction[]> {
     try {
       const query = database
         .get<Transaction>('transactions')
-        .query(Q.where('user_id', userId), Q.sortBy('transaction_date', Q.desc));
+        .query(
+          Q.where('user_id', userId),
+          Q.sortBy('transaction_date', Q.desc),
+        );
 
       if (limit) {
         return await query.take(limit).fetch();
@@ -533,7 +627,7 @@ export const DatabaseService = {
   async getTransactionsByPeriod(
     userId: string,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
   ): Promise<Transaction[]> {
     try {
       const startTimestamp = startDate.getTime();
@@ -545,7 +639,7 @@ export const DatabaseService = {
           Q.where('user_id', userId),
           Q.where('transaction_date', Q.gte(startTimestamp)),
           Q.where('transaction_date', Q.lte(endTimestamp)),
-          Q.sortBy('transaction_date', Q.desc)
+          Q.sortBy('transaction_date', Q.desc),
         )
         .fetch();
     } catch (error) {
@@ -570,28 +664,44 @@ export const DatabaseService = {
       throw new Error('Valor deve ser positivo');
     }
 
-    if (!Validations.areDifferentAccounts(transferData.fromAccountId, transferData.toAccountId)) {
+    if (
+      !Validations.areDifferentAccounts(
+        transferData.fromAccountId,
+        transferData.toAccountId,
+      )
+    ) {
       throw new Error('As contas de origem e destino devem ser diferentes');
     }
 
     return await database.write(async () => {
-      const fromAccount = await database.get<Account>('accounts').find(transferData.fromAccountId);
+      const fromAccount = await database
+        .get<Account>('accounts')
+        .find(transferData.fromAccountId);
 
-      if (!Validations.hasSufficientBalance(fromAccount.currentBalance, transferData.amount)) {
+      if (
+        !Validations.hasSufficientBalance(
+          fromAccount.currentBalance,
+          transferData.amount,
+        )
+      ) {
         throw new Error('Saldo insuficiente na conta de origem');
       }
 
       // Criar a transação de transferência
-      const transaction = await database.get<Transaction>('transactions').create(txn => {
-        txn.userId = transferData.userId;
-        txn.accountId = transferData.fromAccountId;
-        txn.transferToAccountId = transferData.toAccountId;
-        txn.type = TransactionType.TRANSFER;
-        txn.amount = transferData.amount;
-        txn.description = transferData.description;
-        txn.transactionDate = (transferData.transactionDate || new Date()).getTime();
-        txn.syncStatus = 1;
-      });
+      const transaction = await database
+        .get<Transaction>('transactions')
+        .create(txn => {
+          txn.userId = transferData.userId;
+          txn.accountId = transferData.fromAccountId;
+          txn.transferToAccountId = transferData.toAccountId;
+          txn.type = TransactionType.TRANSFER;
+          txn.amount = transferData.amount;
+          txn.description = transferData.description;
+          txn.transactionDate = (
+            transferData.transactionDate || new Date()
+          ).getTime();
+          txn.syncStatus = 1;
+        });
 
       // Atualizar saldo da conta de origem (diminui)
       await fromAccount.update(() => {
@@ -600,7 +710,9 @@ export const DatabaseService = {
       });
 
       // Atualizar saldo da conta de destino (aumenta)
-      const toAccount = await database.get<Account>('accounts').find(transferData.toAccountId);
+      const toAccount = await database
+        .get<Account>('accounts')
+        .find(transferData.toAccountId);
       await toAccount.update(() => {
         toAccount.currentBalance += transferData.amount;
         toAccount.syncStatus = 1;
@@ -610,11 +722,17 @@ export const DatabaseService = {
     });
   },
 
-  async getAccountTransactions(accountId: string, limit?: number): Promise<Transaction[]> {
+  async getAccountTransactions(
+    accountId: string,
+    limit?: number,
+  ): Promise<Transaction[]> {
     try {
       const query = database
         .get<Transaction>('transactions')
-        .query(Q.where('account_id', accountId), Q.sortBy('transaction_date', Q.desc));
+        .query(
+          Q.where('account_id', accountId),
+          Q.sortBy('transaction_date', Q.desc),
+        );
 
       if (limit) {
         return await query.take(limit).fetch();
@@ -640,7 +758,7 @@ export const DatabaseService = {
         .query(
           Q.where('user_id', userId),
           Q.where('transaction_date', Q.gte(firstDay)),
-          Q.where('transaction_date', Q.lte(lastDay))
+          Q.where('transaction_date', Q.lte(lastDay)),
         )
         .fetch();
 
@@ -652,7 +770,7 @@ export const DatabaseService = {
         // Ignora transferências e transações de cartão de crédito nos relatórios
         // Transações de cartão só impactam quando a fatura é paga
         if (txn.creditCardId) return;
-        
+
         if (txn.type === TransactionType.INCOME) {
           totalIncome += txn.amount;
           transactionsCount.income++;
@@ -694,11 +812,14 @@ export const DatabaseService = {
           Q.where('user_id', userId),
           Q.where('type', TransactionType.EXPENSE),
           Q.where('transaction_date', Q.gte(firstDay)),
-          Q.where('transaction_date', Q.lte(lastDay))
+          Q.where('transaction_date', Q.lte(lastDay)),
         )
         .fetch();
 
-      const categories = await this.getUserCategories(userId, CategoryType.EXPENSE);
+      const categories = await this.getUserCategories(
+        userId,
+        CategoryType.EXPENSE,
+      );
       const categoryMap = new Map(categories.map(c => [c.id, c]));
 
       // Agrupar por categoria
@@ -708,7 +829,7 @@ export const DatabaseService = {
       expenses.forEach(txn => {
         // Ignora transações de cartão de crédito
         if (txn.creditCardId) return;
-        
+
         if (txn.categoryId) {
           grouped[txn.categoryId] = (grouped[txn.categoryId] || 0) + txn.amount;
         } else {
@@ -765,14 +886,12 @@ export const DatabaseService = {
         .query(
           Q.where('user_id', userId),
           Q.where('type', TransactionType.EXPENSE),
-          Q.sortBy('amount', Q.desc)
+          Q.sortBy('amount', Q.desc),
         )
         .fetch();
 
       // Filtrar transações de cartão de crédito e pegar o top N
-      return allExpenses
-        .filter(txn => !txn.creditCardId)
-        .slice(0, limit);
+      return allExpenses.filter(txn => !txn.creditCardId).slice(0, limit);
     } catch (error) {
       console.error('❌ Error getting top expenses:', error);
       return [];
@@ -785,26 +904,28 @@ export const DatabaseService = {
   async getLastMonthsReport(userId: string, monthsCount: number = 6) {
     try {
       const today = new Date();
-      
+
       // Gerar array de promessas
       const promises = [];
       for (let i = monthsCount - 1; i >= 0; i--) {
         const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
         const year = date.getFullYear();
         const month = date.getMonth() + 1;
-        
+
         promises.push(
           this.getMonthlyReport(userId, year, month).then(report => ({
             month: month,
             year: year,
-            monthName: date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+            monthName: date
+              .toLocaleDateString('pt-BR', { month: 'short' })
+              .replace('.', ''),
             totalIncome: report.totalIncome,
             totalExpense: report.totalExpense,
             balance: report.balance,
-          }))
+          })),
         );
       }
-      
+
       // Executar todas em paralelo
       return await Promise.all(promises);
     } catch (error) {
@@ -819,7 +940,7 @@ export const DatabaseService = {
   async getBalanceEvolution(userId: string, monthsCount: number = 6) {
     try {
       const reports = await this.getLastMonthsReport(userId, monthsCount);
-      
+
       let accumulatedBalance = 0;
       return reports.map(report => {
         accumulatedBalance += report.balance;
@@ -838,10 +959,13 @@ export const DatabaseService = {
 
   // ============= METAS =============
 
-  async getUserGoals(userId: string, activeOnly: boolean = false): Promise<Goal[]> {
+  async getUserGoals(
+    userId: string,
+    activeOnly: boolean = false,
+  ): Promise<Goal[]> {
     try {
       const conditions = [Q.where('user_id', userId)];
-      
+
       if (activeOnly) {
         conditions.push(Q.where('is_active', true));
       }
@@ -900,7 +1024,7 @@ export const DatabaseService = {
   async updateGoalProgress(goalId: string): Promise<void> {
     try {
       const goal = await database.get<Goal>('goals').find(goalId);
-      
+
       let currentAmount = 0;
       const now = Date.now();
 
@@ -910,7 +1034,7 @@ export const DatabaseService = {
         .query(
           Q.where('user_id', goal.userId),
           Q.where('transaction_date', Q.gte(goal.startDate)),
-          Q.where('transaction_date', Q.lte(Math.min(goal.endDate, now)))
+          Q.where('transaction_date', Q.lte(Math.min(goal.endDate, now))),
         )
         .fetch();
 
@@ -918,26 +1042,27 @@ export const DatabaseService = {
         // Para metas de economia: receitas - despesas
         let income = 0;
         let expense = 0;
-        
+
         transactions.forEach(txn => {
           // Ignora transações de cartão de crédito
           if (txn.creditCardId) return;
-          
+
           if (txn.type === TransactionType.INCOME) {
             income += txn.amount;
           } else if (txn.type === TransactionType.EXPENSE) {
             expense += txn.amount;
           }
         });
-        
+
         currentAmount = income - expense;
       } else if (goal.type === GoalType.CATEGORY_LIMIT) {
         // Para limites de categoria: somar despesas da categoria
         currentAmount = transactions
-          .filter(txn => 
-            txn.type === TransactionType.EXPENSE && 
-            txn.categoryId === goal.categoryId &&
-            !txn.creditCardId // Ignora cartão
+          .filter(
+            txn =>
+              txn.type === TransactionType.EXPENSE &&
+              txn.categoryId === goal.categoryId &&
+              !txn.creditCardId, // Ignora cartão
           )
           .reduce((sum, txn) => sum + txn.amount, 0);
       }
@@ -946,12 +1071,15 @@ export const DatabaseService = {
       await database.write(async () => {
         await goal.update(() => {
           goal.currentAmount = currentAmount;
-          
+
           // Marcar como completa se atingiu o objetivo
-          if (goal.type === GoalType.SAVINGS && currentAmount >= goal.targetAmount) {
+          if (
+            goal.type === GoalType.SAVINGS &&
+            currentAmount >= goal.targetAmount
+          ) {
             goal.isCompleted = true;
           }
-          
+
           goal.syncStatus = 1;
         });
       });
@@ -966,7 +1094,7 @@ export const DatabaseService = {
   async updateAllGoalsProgress(userId: string): Promise<void> {
     try {
       const goals = await this.getUserGoals(userId, true);
-      
+
       // Executar atualizações em paralelo
       await Promise.all(goals.map(goal => this.updateGoalProgress(goal.id)));
     } catch (error) {
@@ -1015,42 +1143,52 @@ export const DatabaseService = {
       throw new Error('Data inicial inválida');
     }
 
-    if (ruleData.endDate && !Validations.isValidPeriod(ruleData.startDate, ruleData.endDate)) {
+    if (
+      ruleData.endDate &&
+      !Validations.isValidPeriod(ruleData.startDate, ruleData.endDate)
+    ) {
       throw new Error('Data final deve ser posterior à data inicial');
     }
 
     return await database.write(async () => {
-      return await database.get<RecurringRule>('recurrence_rules').create(rule => {
-        rule.userId = ruleData.userId;
-        rule.accountId = ruleData.accountId;
-        rule.categoryId = ruleData.categoryId;
-        rule.name = ruleData.name;
-        rule.description = ruleData.description || '';
-        rule.amount = ruleData.amount;
-        rule.type = ruleData.type;
-        rule.frequency = ruleData.frequency;
-        rule.intervalValue = ruleData.intervalValue || 1;
-        rule.dayOfMonth = ruleData.dayOfMonth;
-        rule.dayOfWeek = ruleData.dayOfWeek;
-        rule.startDate = ruleData.startDate.getTime();
-        rule.endDate = ruleData.endDate ? ruleData.endDate.getTime() : undefined;
-        rule.maxOccurrences = ruleData.maxOccurrences;
-        rule.nextOccurrenceDate = ruleData.startDate.getTime();
-        rule.lastExecution = undefined;
-        rule.requireConfirmation = ruleData.requireConfirmation || false; // NOVO
-        rule.isActive = true;
-        rule.syncStatus = 1;
-      });
+      return await database
+        .get<RecurringRule>('recurrence_rules')
+        .create(rule => {
+          rule.userId = ruleData.userId;
+          rule.accountId = ruleData.accountId;
+          rule.categoryId = ruleData.categoryId;
+          rule.name = ruleData.name;
+          rule.description = ruleData.description || '';
+          rule.amount = ruleData.amount;
+          rule.type = ruleData.type;
+          rule.frequency = ruleData.frequency;
+          rule.intervalValue = ruleData.intervalValue || 1;
+          rule.dayOfMonth = ruleData.dayOfMonth;
+          rule.dayOfWeek = ruleData.dayOfWeek;
+          rule.startDate = ruleData.startDate.getTime();
+          rule.endDate = ruleData.endDate
+            ? ruleData.endDate.getTime()
+            : undefined;
+          rule.maxOccurrences = ruleData.maxOccurrences;
+          rule.nextOccurrenceDate = ruleData.startDate.getTime();
+          rule.lastExecution = undefined;
+          rule.requireConfirmation = ruleData.requireConfirmation || false; // NOVO
+          rule.isActive = true;
+          rule.syncStatus = 1;
+        });
     });
   },
 
   /**
    * Lista regras de recorrência do usuário
    */
-  async getUserRecurringRules(userId: string, activeOnly: boolean = true): Promise<RecurringRule[]> {
+  async getUserRecurringRules(
+    userId: string,
+    activeOnly: boolean = true,
+  ): Promise<RecurringRule[]> {
     try {
       const conditions = [Q.where('user_id', userId)];
-      
+
       if (activeOnly) {
         conditions.push(Q.where('is_active', true));
       }
@@ -1080,7 +1218,7 @@ export const DatabaseService = {
           Q.where('user_id', userId),
           Q.where('is_active', true),
           Q.where('require_confirmation', true),
-          Q.where('next_occurrence_date', Q.lte(todayTimestamp))
+          Q.where('next_occurrence_date', Q.lte(todayTimestamp)),
         )
         .fetch();
     } catch (error) {
@@ -1094,11 +1232,13 @@ export const DatabaseService = {
    */
   async confirmAndProcessRule(
     ruleId: string,
-    confirmedAmount: number
+    confirmedAmount: number,
   ): Promise<Transaction | null> {
     try {
-      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
-      
+      const rule = await database
+        .get<RecurringRule>('recurrence_rules')
+        .find(ruleId);
+
       // Validar se a regra ainda é válida
       if (!rule.isActive) {
         console.log('⏭️ Regra desativada, pulando...');
@@ -1106,7 +1246,7 @@ export const DatabaseService = {
       }
 
       const now = Date.now();
-      
+
       // Verificar se já passou da data final
       if (rule.endDate && now > rule.endDate) {
         console.log('⏭️ Regra expirada, desativando...');
@@ -1120,7 +1260,7 @@ export const DatabaseService = {
           .get<Transaction>('transactions')
           .query(Q.where('recurrence_rule_id', ruleId))
           .fetchCount();
-        
+
         if (transactions >= rule.maxOccurrences) {
           console.log('⏭️ Limite de ocorrências atingido, desativando...');
           await this.deleteRecurringRule(ruleId);
@@ -1146,7 +1286,7 @@ export const DatabaseService = {
           const nextDate = this.calculateNextOccurrence(
             new Date(rule.nextOccurrenceDate),
             rule.frequency,
-            rule.intervalValue
+            rule.intervalValue,
           );
           rule.nextOccurrenceDate = nextDate.getTime();
           rule.lastExecution = now;
@@ -1176,7 +1316,7 @@ export const DatabaseService = {
         .query(
           Q.where('user_id', userId),
           Q.where('is_active', true),
-          Q.where('next_occurrence_date', Q.lte(todayTimestamp))
+          Q.where('next_occurrence_date', Q.lte(todayTimestamp)),
         )
         .fetch();
     } catch (error) {
@@ -1200,23 +1340,33 @@ export const DatabaseService = {
       maxOccurrences?: number;
       requireConfirmation?: boolean;
       isActive?: boolean;
-    }
+    },
   ): Promise<RecurringRule> {
-    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+    if (
+      updates.amount !== undefined &&
+      !Validations.isPositiveAmount(updates.amount)
+    ) {
       throw new Error('Valor deve ser positivo');
     }
 
     return await database.write(async () => {
-      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      const rule = await database
+        .get<RecurringRule>('recurrence_rules')
+        .find(ruleId);
       await rule.update(() => {
         if (updates.name !== undefined) rule.name = updates.name;
-        if (updates.description !== undefined) rule.description = updates.description;
+        if (updates.description !== undefined)
+          rule.description = updates.description;
         if (updates.amount !== undefined) rule.amount = updates.amount;
         if (updates.accountId !== undefined) rule.accountId = updates.accountId;
-        if (updates.categoryId !== undefined) rule.categoryId = updates.categoryId;
-        if (updates.endDate !== undefined) rule.endDate = updates.endDate.getTime();
-        if (updates.maxOccurrences !== undefined) rule.maxOccurrences = updates.maxOccurrences;
-        if (updates.requireConfirmation !== undefined) rule.requireConfirmation = updates.requireConfirmation;
+        if (updates.categoryId !== undefined)
+          rule.categoryId = updates.categoryId;
+        if (updates.endDate !== undefined)
+          rule.endDate = updates.endDate.getTime();
+        if (updates.maxOccurrences !== undefined)
+          rule.maxOccurrences = updates.maxOccurrences;
+        if (updates.requireConfirmation !== undefined)
+          rule.requireConfirmation = updates.requireConfirmation;
         if (updates.isActive !== undefined) rule.isActive = updates.isActive;
         rule.syncStatus = 1;
       });
@@ -1229,7 +1379,9 @@ export const DatabaseService = {
    */
   async deleteRecurringRule(ruleId: string): Promise<void> {
     await database.write(async () => {
-      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
+      const rule = await database
+        .get<RecurringRule>('recurrence_rules')
+        .find(ruleId);
       await rule.update(() => {
         rule.isActive = false;
         rule.syncStatus = 1;
@@ -1240,15 +1392,19 @@ export const DatabaseService = {
   /**
    * Calcula próxima data de ocorrência baseado na frequência
    */
-  calculateNextOccurrence(currentDate: Date, frequency: number, intervalValue: number = 1): Date {
+  calculateNextOccurrence(
+    currentDate: Date,
+    frequency: number,
+    intervalValue: number = 1,
+  ): Date {
     const next = new Date(currentDate);
-    
+
     switch (frequency) {
       case 1: // DAILY
         next.setDate(next.getDate() + intervalValue);
         break;
       case 2: // WEEKLY
-        next.setDate(next.getDate() + (7 * intervalValue));
+        next.setDate(next.getDate() + 7 * intervalValue);
         break;
       case 3: // MONTHLY
         next.setMonth(next.getMonth() + intervalValue);
@@ -1257,7 +1413,7 @@ export const DatabaseService = {
         next.setFullYear(next.getFullYear() + intervalValue);
         break;
     }
-    
+
     return next;
   },
 
@@ -1266,8 +1422,10 @@ export const DatabaseService = {
    */
   async processRecurringRule(ruleId: string): Promise<Transaction | null> {
     try {
-      const rule = await database.get<RecurringRule>('recurrence_rules').find(ruleId);
-      
+      const rule = await database
+        .get<RecurringRule>('recurrence_rules')
+        .find(ruleId);
+
       // Validar se a regra ainda é válida
       if (!rule.isActive) {
         console.log('⏭️ Regra desativada, pulando...');
@@ -1276,12 +1434,14 @@ export const DatabaseService = {
 
       // NOVO: Se requer confirmação, não processa automaticamente
       if (rule.requireConfirmation) {
-        console.log(`⏳ Regra "${rule.name}" aguardando confirmação do usuário`);
+        console.log(
+          `⏳ Regra "${rule.name}" aguardando confirmação do usuário`,
+        );
         return null;
       }
 
       const now = Date.now();
-      
+
       // Verificar se já passou da data final
       if (rule.endDate && now > rule.endDate) {
         console.log('⏭️ Regra expirada, desativando...');
@@ -1295,7 +1455,7 @@ export const DatabaseService = {
           .get<Transaction>('transactions')
           .query(Q.where('recurrence_rule_id', ruleId))
           .fetchCount();
-        
+
         if (transactions >= rule.maxOccurrences) {
           console.log('⏭️ Limite de ocorrências atingido, desativando...');
           await this.deleteRecurringRule(ruleId);
@@ -1321,7 +1481,7 @@ export const DatabaseService = {
           const nextDate = this.calculateNextOccurrence(
             new Date(rule.nextOccurrenceDate),
             rule.frequency,
-            rule.intervalValue
+            rule.intervalValue,
           );
           rule.nextOccurrenceDate = nextDate.getTime();
           rule.lastExecution = now;
@@ -1344,16 +1504,16 @@ export const DatabaseService = {
     try {
       const rules = await this.getActiveRecurringRules(userId);
       console.log(`🔄 Processando ${rules.length} regras de recorrência...`);
-      
+
       const transactions: Transaction[] = [];
-      
+
       for (const rule of rules) {
         const transaction = await this.processRecurringRule(rule.id);
         if (transaction) {
           transactions.push(transaction);
         }
       }
-      
+
       console.log(`✅ ${transactions.length} transações recorrentes criadas`);
       return transactions;
     } catch (error) {
@@ -1367,10 +1527,13 @@ export const DatabaseService = {
   /**
    * Lista cartões de crédito do usuário
    */
-  async getUserCreditCards(userId: string, activeOnly: boolean = true): Promise<CreditCard[]> {
+  async getUserCreditCards(
+    userId: string,
+    activeOnly: boolean = true,
+  ): Promise<CreditCard[]> {
     try {
       const conditions = [Q.where('user_id', userId)];
-      
+
       if (activeOnly) {
         conditions.push(Q.where('is_active', true));
       }
@@ -1440,17 +1603,26 @@ export const DatabaseService = {
       brand?: string;
       lastFourDigits?: string;
       color?: string;
-    }
+    },
   ): Promise<CreditCard> {
-    if (updates.limitAmount !== undefined && !Validations.isPositiveAmount(updates.limitAmount)) {
+    if (
+      updates.limitAmount !== undefined &&
+      !Validations.isPositiveAmount(updates.limitAmount)
+    ) {
       throw new Error('Limite deve ser positivo');
     }
 
-    if (updates.closingDay !== undefined && (updates.closingDay < 1 || updates.closingDay > 31)) {
+    if (
+      updates.closingDay !== undefined &&
+      (updates.closingDay < 1 || updates.closingDay > 31)
+    ) {
       throw new Error('Dia de fechamento deve estar entre 1 e 31');
     }
 
-    if (updates.dueDay !== undefined && (updates.dueDay < 1 || updates.dueDay > 31)) {
+    if (
+      updates.dueDay !== undefined &&
+      (updates.dueDay < 1 || updates.dueDay > 31)
+    ) {
       throw new Error('Dia de vencimento deve estar entre 1 e 31');
     }
 
@@ -1458,11 +1630,14 @@ export const DatabaseService = {
       const card = await database.get<CreditCard>('credit_cards').find(cardId);
       await card.update(() => {
         if (updates.name !== undefined) card.name = updates.name;
-        if (updates.limitAmount !== undefined) card.limitAmount = updates.limitAmount;
-        if (updates.closingDay !== undefined) card.closingDay = updates.closingDay;
+        if (updates.limitAmount !== undefined)
+          card.limitAmount = updates.limitAmount;
+        if (updates.closingDay !== undefined)
+          card.closingDay = updates.closingDay;
         if (updates.dueDay !== undefined) card.dueDay = updates.dueDay;
         if (updates.brand !== undefined) card.brand = updates.brand;
-        if (updates.lastFourDigits !== undefined) card.lastFourDigits = updates.lastFourDigits;
+        if (updates.lastFourDigits !== undefined)
+          card.lastFourDigits = updates.lastFourDigits;
         if (updates.color !== undefined) card.color = updates.color;
         card.syncStatus = 1;
       });
@@ -1488,7 +1663,10 @@ export const DatabaseService = {
   /**
    * Calcula o período da fatura baseado na data e dia de fechamento
    */
-  calculateBillPeriod(transactionDate: Date, closingDay: number): {
+  calculateBillPeriod(
+    transactionDate: Date,
+    closingDay: number,
+  ): {
     referenceMonth: number;
     closingDate: Date;
     dueDate: Date;
@@ -1529,7 +1707,7 @@ export const DatabaseService = {
   async getOrCreateBill(
     userId: string,
     creditCardId: string,
-    referenceMonth: number
+    referenceMonth: number,
   ): Promise<CreditCardBill> {
     try {
       // Buscar fatura existente
@@ -1538,7 +1716,7 @@ export const DatabaseService = {
         .query(
           Q.where('user_id', userId),
           Q.where('credit_card_id', creditCardId),
-          Q.where('reference_month', referenceMonth)
+          Q.where('reference_month', referenceMonth),
         )
         .fetch();
 
@@ -1547,26 +1725,30 @@ export const DatabaseService = {
       }
 
       // Criar nova fatura
-      const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
-      
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(creditCardId);
+
       const year = Math.floor(referenceMonth / 100);
       const month = referenceMonth % 100;
-      
+
       const closingDate = new Date(year, month - 1, card.closingDay);
       const dueDate = new Date(year, month - 1, card.dueDay);
 
       return await database.write(async () => {
-        return await database.get<CreditCardBill>('credit_card_bills').create(bill => {
-          bill.userId = userId;
-          bill.creditCardId = creditCardId;
-          bill.referenceMonth = referenceMonth;
-          bill.closingDate = closingDate.getTime();
-          bill.dueDate = dueDate.getTime();
-          bill.totalAmount = 0;
-          bill.paidAmount = 0;
-          bill.status = 1; // Open
-          bill.syncStatus = 1;
-        });
+        return await database
+          .get<CreditCardBill>('credit_card_bills')
+          .create(bill => {
+            bill.userId = userId;
+            bill.creditCardId = creditCardId;
+            bill.referenceMonth = referenceMonth;
+            bill.closingDate = closingDate.getTime();
+            bill.dueDate = dueDate.getTime();
+            bill.totalAmount = 0;
+            bill.paidAmount = 0;
+            bill.status = 1; // Open
+            bill.syncStatus = 1;
+          });
       });
     } catch (error) {
       console.error('❌ Error getting or creating bill:', error);
@@ -1583,7 +1765,7 @@ export const DatabaseService = {
         .get<CreditCardBill>('credit_card_bills')
         .query(
           Q.where('credit_card_id', creditCardId),
-          Q.sortBy('reference_month', Q.desc)
+          Q.sortBy('reference_month', Q.desc),
         )
         .fetch();
     } catch (error) {
@@ -1598,21 +1780,28 @@ export const DatabaseService = {
   async updateBillTotal(billId: string): Promise<void> {
     try {
       console.log('🧮 Atualizando total da fatura:', billId);
-      
-      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
-      
+
+      const bill = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .find(billId);
+
       // Buscar todas as transações do cartão no período
       const transactions = await database
         .get<Transaction>('transactions')
         .query(
           Q.where('credit_card_id', bill.creditCardId),
-          Q.where('transaction_date', Q.gte(bill.closingDate - 30 * 24 * 60 * 60 * 1000)),
-          Q.where('transaction_date', Q.lte(bill.closingDate))
+          Q.where(
+            'transaction_date',
+            Q.gte(bill.closingDate - 30 * 24 * 60 * 60 * 1000),
+          ),
+          Q.where('transaction_date', Q.lte(bill.closingDate)),
         )
         .fetch();
 
-      console.log(`📊 Encontradas ${transactions.length} transações para a fatura`);
-      
+      console.log(
+        `📊 Encontradas ${transactions.length} transações para a fatura`,
+      );
+
       const total = transactions.reduce((sum, txn) => sum + txn.amount, 0);
       console.log(`💰 Total calculado: R$ ${total.toFixed(2)}`);
 
@@ -1622,7 +1811,7 @@ export const DatabaseService = {
           bill.syncStatus = 1;
         });
       });
-      
+
       console.log('✅ Total da fatura atualizado com sucesso');
     } catch (error) {
       console.error('❌ Erro ao atualizar total da fatura:', error);
@@ -1633,9 +1822,15 @@ export const DatabaseService = {
   /**
    * Marca fatura como paga
    */
-  async payBill(billId: string, paidAmount: number, paidDate?: Date): Promise<void> {
+  async payBill(
+    billId: string,
+    paidAmount: number,
+    paidDate?: Date,
+  ): Promise<void> {
     await database.write(async () => {
-      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
+      const bill = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .find(billId);
       await bill.update(() => {
         bill.paidAmount = paidAmount;
         bill.paidDate = (paidDate || new Date()).getTime();
@@ -1657,7 +1852,7 @@ export const DatabaseService = {
     transactionDate?: Date;
   }): Promise<Transaction> {
     console.log('🔵 Iniciando createCreditCardTransaction:', transactionData);
-    
+
     // Validações
     if (!Validations.isPositiveAmount(transactionData.amount)) {
       throw new Error('Valor deve ser positivo');
@@ -1667,18 +1862,23 @@ export const DatabaseService = {
     console.log('📅 Data da transação:', txDate);
 
     // Obter cartão
-    const card = await database.get<CreditCard>('credit_cards').find(transactionData.creditCardId);
+    const card = await database
+      .get<CreditCard>('credit_cards')
+      .find(transactionData.creditCardId);
     console.log('💳 Cartão encontrado:', card.name);
 
     // Calcular período da fatura
-    const { referenceMonth } = this.calculateBillPeriod(txDate, card.closingDay);
+    const { referenceMonth } = this.calculateBillPeriod(
+      txDate,
+      card.closingDay,
+    );
     console.log('📆 Período da fatura (referenceMonth):', referenceMonth);
 
     // Obter ou criar fatura
     const bill = await this.getOrCreateBill(
       transactionData.userId,
       transactionData.creditCardId,
-      referenceMonth
+      referenceMonth,
     );
     console.log('🧾 Fatura obtida/criada:', bill.id);
 
@@ -1686,11 +1886,13 @@ export const DatabaseService = {
     const transaction = await database.write(async () => {
       // Usar primeira conta do usuário como padrão
       const accounts = await this.getUserAccounts(transactionData.userId);
-      
+
       if (accounts.length === 0) {
-        throw new Error('Nenhuma conta encontrada. Crie uma conta antes de lançar gastos no cartão.');
+        throw new Error(
+          'Nenhuma conta encontrada. Crie uma conta antes de lançar gastos no cartão.',
+        );
       }
-      
+
       const accountId = accounts[0].id;
       console.log('🏦 Conta padrão:', accountId);
 
@@ -1706,7 +1908,7 @@ export const DatabaseService = {
         txn.syncStatus = 1;
       });
     });
-    
+
     console.log('✅ Transação criada:', transaction.id);
 
     // Atualizar total da fatura
@@ -1728,8 +1930,10 @@ export const DatabaseService = {
     formattedAvailable: string;
   }> {
     try {
-      const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
-      
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(creditCardId);
+
       // Buscar fatura atual (aberta ou fechada mas não paga)
       const now = new Date();
       const currentMonth = now.getMonth() + 1;
@@ -1743,15 +1947,19 @@ export const DatabaseService = {
           Q.where('credit_card_id', creditCardId),
           Q.or(
             Q.where('status', 1), // Aberta
-            Q.where('status', 2)  // Fechada mas não paga
-          )
+            Q.where('status', 2), // Fechada mas não paga
+          ),
         )
         .fetch();
 
       // Somar total das faturas em aberto
-      const totalUsed = openBills.reduce((sum, bill) => sum + bill.totalAmount, 0);
+      const totalUsed = openBills.reduce(
+        (sum, bill) => sum + bill.totalAmount,
+        0,
+      );
       const available = Math.max(0, card.limitAmount - totalUsed);
-      const usagePercentage = card.limitAmount > 0 ? (totalUsed / card.limitAmount) * 100 : 0;
+      const usagePercentage =
+        card.limitAmount > 0 ? (totalUsed / card.limitAmount) * 100 : 0;
 
       return {
         used: totalUsed,
@@ -1783,34 +1991,45 @@ export const DatabaseService = {
    */
   async getBillTransactions(billId: string): Promise<Transaction[]> {
     try {
-      const bill = await database.get<CreditCardBill>('credit_card_bills').find(billId);
-      
+      const bill = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .find(billId);
+
       // Buscar TODAS as transações do cartão (sem filtro de período inicialmente)
       const allTransactions = await database
         .get<Transaction>('transactions')
         .query(
           Q.where('credit_card_id', bill.creditCardId),
-          Q.sortBy('transaction_date', Q.desc)
+          Q.sortBy('transaction_date', Q.desc),
         )
         .fetch();
 
-      console.log(`🔍 Total de transações do cartão: ${allTransactions.length}`);
-      console.log(`📅 Período da fatura: ${new Date(bill.closingDate).toLocaleDateString()}`);
+      console.log(
+        `🔍 Total de transações do cartão: ${allTransactions.length}`,
+      );
+      console.log(
+        `📅 Período da fatura: ${new Date(
+          bill.closingDate,
+        ).toLocaleDateString()}`,
+      );
 
       // Filtrar manualmente pelo período da fatura
       // Período: do último fechamento até este fechamento
-      const card = await database.get<CreditCard>('credit_cards').find(bill.creditCardId);
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(bill.creditCardId);
       const closingDate = new Date(bill.closingDate);
-      
+
       // Calcular data de fechamento anterior
       const previousClosingDate = new Date(closingDate);
       previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
-      
+
       const periodStart = previousClosingDate.getTime();
       const periodEnd = bill.closingDate;
 
-      const filtered = allTransactions.filter(txn => 
-        txn.transactionDate > periodStart && txn.transactionDate <= periodEnd
+      const filtered = allTransactions.filter(
+        txn =>
+          txn.transactionDate > periodStart && txn.transactionDate <= periodEnd,
       );
 
       console.log(`✅ Transações filtradas: ${filtered.length}`);
@@ -1828,10 +2047,7 @@ export const DatabaseService = {
     try {
       return await database
         .get<CreditCardBill>('credit_card_bills')
-        .query(
-          Q.where('user_id', userId),
-          Q.sortBy('reference_month', Q.desc)
-        )
+        .query(Q.where('user_id', userId), Q.sortBy('reference_month', Q.desc))
         .fetch();
     } catch (error) {
       console.error('❌ Error getting all credit card bills:', error);
@@ -1841,17 +2057,118 @@ export const DatabaseService = {
 
   // ============= UTILITÁRIOS =============
 
+  /**
+   * Recalcula o saldo de uma conta baseado no histórico de transações
+   */
+  async recalculateAccountBalance(accountId: string): Promise<{
+    oldBalance: number;
+    newBalance: number;
+    difference: number;
+  }> {
+    try {
+      const account = await database.get<Account>('accounts').find(accountId);
+      const oldBalance = account.currentBalance;
+
+      console.log(`🔄 Recalculando saldo da conta: ${account.name}`);
+      console.log(`📊 Saldo atual: R$ ${oldBalance.toFixed(2)}`);
+
+      // Buscar todas as transações da conta
+      const transactions = await database
+        .get<Transaction>('transactions')
+        .query(Q.where('account_id', accountId))
+        .fetch();
+
+      console.log(`📝 Total de transações: ${transactions.length}`);
+
+      // Começar com o saldo inicial
+      let calculatedBalance = account.initialBalance;
+
+      // Processar cada transação
+      transactions.forEach(txn => {
+        // Ignorar transações de cartão de crédito
+        if (txn.creditCardId) return;
+
+        const txType = Number(txn.type);
+
+        if (txType === TransactionType.INCOME) {
+          calculatedBalance += txn.amount;
+        } else if (txType === TransactionType.EXPENSE) {
+          calculatedBalance -= txn.amount;
+        } else if (txType === TransactionType.TRANSFER) {
+          calculatedBalance -= txn.amount;
+        }
+      });
+
+      // Buscar transferências onde esta conta é o destino
+      const incomingTransfers = await database
+        .get<Transaction>('transactions')
+        .query(Q.where('transfer_to_account_id', accountId))
+        .fetch();
+
+      incomingTransfers.forEach(txn => {
+        calculatedBalance += txn.amount;
+      });
+
+      const difference = calculatedBalance - oldBalance;
+      console.log(`💰 Saldo calculado: R$ ${calculatedBalance.toFixed(2)}`);
+      console.log(`⚖️  Diferença: R$ ${difference.toFixed(2)}`);
+
+      // Atualizar saldo da conta
+      await database.write(async () => {
+        await account.update(() => {
+          account.currentBalance = calculatedBalance;
+          account.syncStatus = 1;
+        });
+      });
+
+      console.log(`✅ Saldo atualizado com sucesso!`);
+
+      return { oldBalance, newBalance: calculatedBalance, difference };
+    } catch (error) {
+      console.error('❌ Erro ao recalcular saldo:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Recalcula o saldo de todas as contas do usuário
+   */
+  async recalculateAllAccountBalances(userId: string): Promise<void> {
+    try {
+      const accounts = await this.getUserAccounts(userId, false);
+
+      console.log(`🔄 Recalculando ${accounts.length} contas...`);
+
+      for (const account of accounts) {
+        if (account.isActive) {
+          await this.recalculateAccountBalance(account.id);
+        }
+      }
+
+      console.log(`✅ Todos os saldos recalculados!`);
+    } catch (error) {
+      console.error('❌ Erro ao recalcular saldos:', error);
+      throw error;
+    }
+  },
+
   async getDatabaseStats() {
     try {
       // Executar todas as contagens em paralelo
-      const [usersCount, accountsCount, categoriesCount, transactionsCount, goalsCount] = await Promise.all([
+      const [
+        usersCount,
+        accountsCount,
+        categoriesCount,
+        transactionsCount,
+        goalsCount,
+      ] = await Promise.all([
         database.get<User>('users').query().fetchCount(),
         database.get<Account>('accounts').query().fetchCount(),
         database.get<Category>('categories').query().fetchCount(),
         database.get<Transaction>('transactions').query().fetchCount(),
         database.get<Goal>('goals').query().fetchCount(),
       ]);
-      
+
       return {
         users: usersCount,
         accounts: accountsCount,
@@ -1876,63 +2193,83 @@ export const DatabaseService = {
     try {
       await database.write(async () => {
         console.log('🧹 Limpando base de dados antes da restauração...');
-        
+
         // PASSO 1: LIMPAR TODAS AS TABELAS (hard delete para evitar duplicação)
-        
+
         // Limpar transações (hard delete para não deixar rastros)
-        const transactions = await database.get<Transaction>('transactions').query().fetch();
+        const transactions = await database
+          .get<Transaction>('transactions')
+          .query()
+          .fetch();
         for (const txn of transactions) {
           await txn.destroyPermanently();
         }
         console.log(`✅ ${transactions.length} transações removidas`);
-        
+
         // Limpar metas
         const goals = await database.get<Goal>('goals').query().fetch();
         for (const goal of goals) {
           await goal.destroyPermanently();
         }
         console.log(`✅ ${goals.length} metas removidas`);
-        
+
         // Limpar regras de recorrência
-        const recurrenceRules = await database.get<RecurringRule>('recurrence_rules').query().fetch();
+        const recurrenceRules = await database
+          .get<RecurringRule>('recurrence_rules')
+          .query()
+          .fetch();
         for (const rule of recurrenceRules) {
           await rule.destroyPermanently();
         }
         console.log(`✅ ${recurrenceRules.length} recorrências removidas`);
-        
+
         // Limpar faturas de cartão
-        const bills = await database.get<CreditCardBill>('credit_card_bills').query().fetch();
+        const bills = await database
+          .get<CreditCardBill>('credit_card_bills')
+          .query()
+          .fetch();
         for (const bill of bills) {
           await bill.destroyPermanently();
         }
         console.log(`✅ ${bills.length} faturas removidas`);
-        
+
         // Limpar cartões de crédito
-        const cards = await database.get<CreditCard>('credit_cards').query().fetch();
+        const cards = await database
+          .get<CreditCard>('credit_cards')
+          .query()
+          .fetch();
         for (const card of cards) {
           await card.destroyPermanently();
         }
         console.log(`✅ ${cards.length} cartões removidos`);
-        
+
         // Limpar categorias customizadas
-        const categories = await database.get<Category>('categories').query(Q.where('is_default', false)).fetch();
+        const categories = await database
+          .get<Category>('categories')
+          .query(Q.where('is_default', false))
+          .fetch();
         for (const cat of categories) {
           await cat.destroyPermanently();
         }
-        console.log(`✅ ${categories.length} categorias personalizadas removidas`);
-        
+        console.log(
+          `✅ ${categories.length} categorias personalizadas removidas`,
+        );
+
         // Limpar contas
-        const accounts = await database.get<Account>('accounts').query().fetch();
+        const accounts = await database
+          .get<Account>('accounts')
+          .query()
+          .fetch();
         for (const account of accounts) {
           await account.destroyPermanently();
         }
         console.log(`✅ ${accounts.length} contas removidas`);
-        
+
         console.log('✅ Base limpa com sucesso!\n');
-        
+
         // PASSO 2: RESTAURAR DADOS DO BACKUP
         console.log('📥 Iniciando restauração dos dados...');
-        
+
         // Restaurar user (atualizar o existente)
         const users = await database.get<User>('users').query().fetch();
         if (users.length > 0) {
@@ -1964,10 +2301,11 @@ export const DatabaseService = {
         }
 
         // Mapear IDs antigos para novos
-        const newAccounts = await database.get<Account>('accounts')
+        const newAccounts = await database
+          .get<Account>('accounts')
           .query(Q.where('user_id', userId), Q.where('is_active', true))
           .fetch();
-        
+
         const accountIdMap = new Map();
         backup.data.accounts.forEach((oldAcc: any, index: number) => {
           if (newAccounts[index]) {
@@ -1976,7 +2314,9 @@ export const DatabaseService = {
         });
 
         // Restaurar categories (apenas as customizadas)
-        const customCategories = backup.data.categories.filter((c: any) => !c.isDefault);
+        const customCategories = backup.data.categories.filter(
+          (c: any) => !c.isDefault,
+        );
         for (const catData of customCategories) {
           await database.get<Category>('categories').create(category => {
             category.userId = userId;
@@ -1990,14 +2330,15 @@ export const DatabaseService = {
         }
 
         // Mapear IDs de categorias
-        const allCategories = await database.get<Category>('categories')
+        const allCategories = await database
+          .get<Category>('categories')
           .query(Q.where('user_id', userId))
           .fetch();
-        
+
         const categoryIdMap = new Map();
         backup.data.categories.forEach((oldCat: any) => {
-          const newCat = allCategories.find(c => 
-            c.name === oldCat.name && c.type === oldCat.type
+          const newCat = allCategories.find(
+            c => c.name === oldCat.name && c.type === oldCat.type,
           );
           if (newCat) {
             categoryIdMap.set(oldCat.id, newCat.id);
@@ -2009,8 +2350,12 @@ export const DatabaseService = {
           const newAccountId = accountIdMap.get(txnData.accountId);
           if (!newAccountId) continue;
 
-          const newCategoryId = txnData.categoryId ? categoryIdMap.get(txnData.categoryId) : undefined;
-          const newTransferToId = txnData.transferToAccountId ? accountIdMap.get(txnData.transferToAccountId) : undefined;
+          const newCategoryId = txnData.categoryId
+            ? categoryIdMap.get(txnData.categoryId)
+            : undefined;
+          const newTransferToId = txnData.transferToAccountId
+            ? accountIdMap.get(txnData.transferToAccountId)
+            : undefined;
 
           await database.get<Transaction>('transactions').create(txn => {
             txn.userId = userId;
@@ -2027,7 +2372,9 @@ export const DatabaseService = {
 
         // Restaurar goals
         for (const goalData of backup.data.goals) {
-          const newCategoryId = goalData.categoryId ? categoryIdMap.get(goalData.categoryId) : undefined;
+          const newCategoryId = goalData.categoryId
+            ? categoryIdMap.get(goalData.categoryId)
+            : undefined;
 
           await database.get<Goal>('goals').create(goal => {
             goal.userId = userId;
@@ -2046,44 +2393,56 @@ export const DatabaseService = {
             goal.syncStatus = 1;
           });
         }
-        
+
         // Restaurar recorrências (se existir no backup)
-        if (backup.data.recurrenceRules && backup.data.recurrenceRules.length > 0) {
-          console.log(`📥 Restaurando ${backup.data.recurrenceRules.length} recorrências...`);
+        if (
+          backup.data.recurrenceRules &&
+          backup.data.recurrenceRules.length > 0
+        ) {
+          console.log(
+            `📥 Restaurando ${backup.data.recurrenceRules.length} recorrências...`,
+          );
           for (const ruleData of backup.data.recurrenceRules) {
             const newAccountId = accountIdMap.get(ruleData.accountId);
             if (!newAccountId) continue;
-            
-            const newCategoryId = ruleData.categoryId ? categoryIdMap.get(ruleData.categoryId) : undefined;
 
-            await database.get<RecurringRule>('recurrence_rules').create(rule => {
-              rule.userId = userId;
-              rule.accountId = newAccountId;
-              rule.categoryId = newCategoryId;
-              rule.name = ruleData.name;
-              rule.description = ruleData.description || '';
-              rule.amount = ruleData.amount;
-              rule.type = ruleData.type;
-              rule.frequency = ruleData.frequency;
-              rule.intervalValue = ruleData.intervalValue || 1;
-              rule.dayOfMonth = ruleData.dayOfMonth;
-              rule.dayOfWeek = ruleData.dayOfWeek;
-              rule.startDate = ruleData.startDate;
-              rule.endDate = ruleData.endDate;
-              rule.maxOccurrences = ruleData.maxOccurrences;
-              rule.nextOccurrenceDate = ruleData.nextOccurrenceDate;
-              rule.lastExecution = ruleData.lastExecution;
-              rule.requireConfirmation = ruleData.requireConfirmation || false;
-              rule.isActive = ruleData.isActive !== false;
-              rule.syncStatus = 1;
-            });
+            const newCategoryId = ruleData.categoryId
+              ? categoryIdMap.get(ruleData.categoryId)
+              : undefined;
+
+            await database
+              .get<RecurringRule>('recurrence_rules')
+              .create(rule => {
+                rule.userId = userId;
+                rule.accountId = newAccountId;
+                rule.categoryId = newCategoryId;
+                rule.name = ruleData.name;
+                rule.description = ruleData.description || '';
+                rule.amount = ruleData.amount;
+                rule.type = ruleData.type;
+                rule.frequency = ruleData.frequency;
+                rule.intervalValue = ruleData.intervalValue || 1;
+                rule.dayOfMonth = ruleData.dayOfMonth;
+                rule.dayOfWeek = ruleData.dayOfWeek;
+                rule.startDate = ruleData.startDate;
+                rule.endDate = ruleData.endDate;
+                rule.maxOccurrences = ruleData.maxOccurrences;
+                rule.nextOccurrenceDate = ruleData.nextOccurrenceDate;
+                rule.lastExecution = ruleData.lastExecution;
+                rule.requireConfirmation =
+                  ruleData.requireConfirmation || false;
+                rule.isActive = ruleData.isActive !== false;
+                rule.syncStatus = 1;
+              });
           }
           console.log('✅ Recorrências restauradas');
         }
-        
+
         // Restaurar cartões de crédito (se existir no backup)
         if (backup.data.creditCards && backup.data.creditCards.length > 0) {
-          console.log(`📥 Restaurando ${backup.data.creditCards.length} cartões...`);
+          console.log(
+            `📥 Restaurando ${backup.data.creditCards.length} cartões...`,
+          );
           for (const cardData of backup.data.creditCards) {
             await database.get<CreditCard>('credit_cards').create(card => {
               card.userId = userId;
@@ -2099,38 +2458,46 @@ export const DatabaseService = {
             });
           }
           console.log('✅ Cartões restaurados');
-          
+
           // Mapear IDs de cartões
-          const newCards = await database.get<CreditCard>('credit_cards')
+          const newCards = await database
+            .get<CreditCard>('credit_cards')
             .query(Q.where('user_id', userId), Q.where('is_active', true))
             .fetch();
-          
+
           const cardIdMap = new Map();
           backup.data.creditCards.forEach((oldCard: any, index: number) => {
             if (newCards[index]) {
               cardIdMap.set(oldCard.id, newCards[index].id);
             }
           });
-          
+
           // Restaurar faturas (se existir no backup)
-          if (backup.data.creditCardBills && backup.data.creditCardBills.length > 0) {
-            console.log(`📥 Restaurando ${backup.data.creditCardBills.length} faturas...`);
+          if (
+            backup.data.creditCardBills &&
+            backup.data.creditCardBills.length > 0
+          ) {
+            console.log(
+              `📥 Restaurando ${backup.data.creditCardBills.length} faturas...`,
+            );
             for (const billData of backup.data.creditCardBills) {
               const newCardId = cardIdMap.get(billData.creditCardId);
               if (!newCardId) continue;
-              
-              await database.get<CreditCardBill>('credit_card_bills').create(bill => {
-                bill.userId = userId;
-                bill.creditCardId = newCardId;
-                bill.referenceMonth = billData.referenceMonth;
-                bill.closingDate = billData.closingDate;
-                bill.dueDate = billData.dueDate;
-                bill.totalAmount = billData.totalAmount;
-                bill.paidAmount = billData.paidAmount || 0;
-                bill.status = billData.status;
-                bill.paidDate = billData.paidDate;
-                bill.syncStatus = 1;
-              });
+
+              await database
+                .get<CreditCardBill>('credit_card_bills')
+                .create(bill => {
+                  bill.userId = userId;
+                  bill.creditCardId = newCardId;
+                  bill.referenceMonth = billData.referenceMonth;
+                  bill.closingDate = billData.closingDate;
+                  bill.dueDate = billData.dueDate;
+                  bill.totalAmount = billData.totalAmount;
+                  bill.paidAmount = billData.paidAmount || 0;
+                  bill.status = billData.status;
+                  bill.paidDate = billData.paidDate;
+                  bill.syncStatus = 1;
+                });
             }
             console.log('✅ Faturas restauradas');
           }

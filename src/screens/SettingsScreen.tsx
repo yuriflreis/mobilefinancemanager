@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
+import { ToastService } from '../services/ToastService';
 import RNFS from 'react-native-fs';
 import type { User } from '../database/models/User';
 
@@ -47,12 +48,13 @@ export default function SettingsScreen({ navigation }: any) {
     try {
       const downloadsPath = RNFS.DownloadDirectoryPath;
       const files = await RNFS.readDir(downloadsPath);
-      
+
       // Filtrar apenas arquivos .json que começam com "backup_finance_"
       const backups = files
-        .filter(file => 
-          file.name.startsWith('backup_finance_') && 
-          file.name.endsWith('.json')
+        .filter(
+          file =>
+            file.name.startsWith('backup_finance_') &&
+            file.name.endsWith('.json'),
         )
         .map(file => file.name)
         .sort()
@@ -77,11 +79,15 @@ export default function SettingsScreen({ navigation }: any) {
       const categories = await DatabaseService.getUserCategories(user.id);
       const transactions = await DatabaseService.getUserTransactions(user.id);
       const goals = await DatabaseService.getUserGoals(user.id);
-      
+
       // NOVO: Buscar recorrências, cartões e faturas
-      const recurrenceRules = await DatabaseService.getUserRecurringRules(user.id);
+      const recurrenceRules = await DatabaseService.getUserRecurringRules(
+        user.id,
+      );
       const creditCards = await DatabaseService.getUserCreditCards(user.id);
-      const creditCardBills = await DatabaseService.getAllCreditCardBills(user.id);
+      const creditCardBills = await DatabaseService.getAllCreditCardBills(
+        user.id,
+      );
 
       await ExportService.createBackup(
         user,
@@ -89,9 +95,9 @@ export default function SettingsScreen({ navigation }: any) {
         categories,
         transactions,
         goals,
-        recurrenceRules,  // NOVO
-        creditCards,       // NOVO
-        creditCardBills    // NOVO
+        recurrenceRules, // NOVO
+        creditCards, // NOVO
+        creditCardBills, // NOVO
       );
     } catch (error) {
       console.error('❌ Erro ao criar backup:', error);
@@ -112,7 +118,7 @@ export default function SettingsScreen({ navigation }: any) {
           style: 'destructive',
           onPress: () => restoreBackup(fileName),
         },
-      ]
+      ],
     );
   };
 
@@ -132,13 +138,14 @@ export default function SettingsScreen({ navigation }: any) {
       const billCount = backup.data.creditCardBills?.length || 0;
 
       // Mostrar detalhes
-      let message = `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
+      let message =
+        `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
         `📊 Conteúdo:\n` +
         `• ${backup.data.accounts.length} contas\n` +
         `• ${backup.data.categories.length} categorias\n` +
         `• ${backup.data.transactions.length} transações\n` +
         `• ${backup.data.goals.length} metas\n`;
-      
+
       // Adicionar novas estatísticas se existirem
       if (recurrenceCount > 0) {
         message += `• ${recurrenceCount} recorrências\n`;
@@ -149,47 +156,46 @@ export default function SettingsScreen({ navigation }: any) {
       if (billCount > 0) {
         message += `• ${billCount} faturas\n`;
       }
-      
+
       message += `\nConfirma a restauração?`;
 
-      Alert.alert(
-        'Confirmar Dados',
-        message,
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Sim, Restaurar',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await DatabaseService.restoreFromBackup(backup);
-                
-                Alert.alert(
-                  '✅ Sucesso!',
-                  'Backup restaurado com sucesso!\n\nO app será recarregado.',
-                  [
-                    {
-                      text: 'OK',
-                      onPress: () => {
-                        loadData();
-                        navigation.navigate('Home');
-                      },
+      Alert.alert('Confirmar Dados', message, [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sim, Restaurar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await DatabaseService.restoreFromBackup(backup);
+
+              Alert.alert(
+                '✅ Sucesso!',
+                'Backup restaurado com sucesso!\n\nO app será recarregado.',
+                [
+                  {
+                    text: 'OK',
+                    onPress: () => {
+                      loadData();
+                      navigation.navigate('Home');
                     },
-                  ]
-                );
-              } catch (error) {
-                console.error('❌ Erro ao restaurar:', error);
-                Alert.alert('Erro', 'Não foi possível restaurar o backup');
-              } finally {
-                setLoading(false);
-              }
-            },
+                  },
+                ],
+              );
+            } catch (error) {
+              console.error('❌ Erro ao restaurar:', error);
+              Alert.alert('Erro', 'Não foi possível restaurar o backup');
+            } finally {
+              setLoading(false);
+            }
           },
-        ]
-      );
+        },
+      ]);
     } catch (error: any) {
       console.error('❌ Erro ao processar backup:', error);
-      Alert.alert('Erro', error.message || 'Não foi possível ler o arquivo de backup');
+      Alert.alert(
+        'Erro',
+        error.message || 'Não foi possível ler o arquivo de backup',
+      );
       setLoading(false);
     }
   };
@@ -204,7 +210,7 @@ export default function SettingsScreen({ navigation }: any) {
           text: 'Ver Backups',
           onPress: loadBackupFiles,
         },
-      ]
+      ],
     );
   };
 
@@ -217,14 +223,48 @@ export default function SettingsScreen({ navigation }: any) {
     );
   }
 
+  const handleRecalculateBalances = async () => {
+    Alert.alert(
+      'Recalcular Saldos',
+      'Isso irá recalcular o saldo de todas as suas contas baseado no histórico de transações. Continuar?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Recalcular',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              const user = await DatabaseService.getCurrentUser();
+              if (user) {
+                await DatabaseService.recalculateAllAccountBalances(user.id);
+                ToastService.success('Saldos recalculados com sucesso!');
+                loadData();
+              }
+            } catch (error) {
+              console.error('Erro:', error);
+              Alert.alert('Erro', 'Não foi possível recalcular os saldos');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+    >
       {/* Informações do Usuário */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>👤 Usuário</Text>
         <View style={styles.card}>
           <Text style={styles.userName}>{user?.name || 'Usuário'}</Text>
-          <Text style={styles.userEmail}>{user?.email || 'email@exemplo.com'}</Text>
+          <Text style={styles.userEmail}>
+            {user?.email || 'email@exemplo.com'}
+          </Text>
         </View>
       </View>
 
@@ -256,19 +296,17 @@ export default function SettingsScreen({ navigation }: any) {
       {/* Backup e Restauração */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>💾 Backup</Text>
-        
+
         <TouchableOpacity style={styles.button} onPress={handleCreateBackup}>
           <Text style={styles.buttonIcon}>📦</Text>
           <View style={styles.buttonContent}>
             <Text style={styles.buttonTitle}>Criar Backup</Text>
-            <Text style={styles.buttonSubtitle}>
-              Exportar todos os dados
-            </Text>
+            <Text style={styles.buttonSubtitle}>Exportar todos os dados</Text>
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.button, styles.buttonDanger]} 
+        <TouchableOpacity
+          style={[styles.button, styles.buttonDanger]}
           onPress={handleRestoreBackup}
         >
           <Text style={styles.buttonIcon}>📥</Text>
@@ -289,7 +327,7 @@ export default function SettingsScreen({ navigation }: any) {
                 <Text style={styles.backupListClose}>✖</Text>
               </TouchableOpacity>
             </View>
-            
+
             {backupFiles.length > 0 ? (
               <FlatList
                 data={backupFiles}
@@ -318,11 +356,25 @@ export default function SettingsScreen({ navigation }: any) {
         )}
       </View>
 
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={handleRecalculateBalances}
+      >
+        <Text style={styles.menuIcon}>🔄</Text>
+        <View style={styles.menuContent}>
+          <Text style={styles.menuTitle}>Recalcular Saldos</Text>
+          <Text style={styles.menuSubtitle}>
+            Corrige inconsistências nos saldos das contas
+          </Text>
+        </View>
+        <Text style={styles.menuArrow}>›</Text>
+      </TouchableOpacity>
+
       {/* Sobre */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>ℹ️ Sobre</Text>
         <View style={styles.card}>
-          <Text style={styles.aboutTitle}>Mobile Finance Manager</Text>
+          <Text style={styles.aboutTitle}>Ta no bolso</Text>
           <Text style={styles.aboutVersion}>Versão 1.1 - Backup Completo</Text>
           <Text style={styles.aboutDescription}>
             Aplicativo de controle financeiro pessoal
