@@ -1,12 +1,16 @@
 // src/database/models/Transaction.ts
 import { Model } from '@nozbe/watermelondb';
-import { field, date, readonly, relation } from '@nozbe/watermelondb/decorators';
+import {
+  field,
+  date,
+  readonly,
+  relation,
+} from '@nozbe/watermelondb/decorators';
 import { TransactionType, TransactionTypeLabels } from '../../constants/enums';
 import type { User } from './User';
 import type { Account } from './Account';
-import type { Category } from './Category';
 
-export class Transaction extends Model {
+export default class Transaction extends Model {
   static table = 'transactions';
 
   @field('user_id') userId!: string;
@@ -30,7 +34,10 @@ export class Transaction extends Model {
 
   // Computed properties
   get typeLabel(): string {
-    return TransactionTypeLabels[this.type as keyof typeof TransactionTypeLabels] || 'Desconhecido';
+    return (
+      TransactionTypeLabels[this.type as keyof typeof TransactionTypeLabels] ||
+      'Desconhecido'
+    );
   }
 
   get formattedAmount(): string {

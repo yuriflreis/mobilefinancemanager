@@ -2,14 +2,14 @@ import { Database, Q } from '@nozbe/watermelondb';
 import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
 
 import { schemas } from './schemas';
-import { User } from './models/User';
-import { Account } from './models/Account';
-import { Category } from './models/Category';
-import { Transaction } from './models/Transaction';
-import { Goal } from './models/Goal';
+import User from './models/User';
+import Account from './models/Account';
+import Category from './models/Category';
+import Transaction from './models/Transaction';
+import Goal from './models/Goal';
 import RecurringRule from './models/RecurringRule';
-import { CreditCard } from './models/CreditCard';
-import { CreditCardBill } from './models/CreditCardBill';
+import CreditCard from './models/CreditCard';
+import CreditCardBill from './models/CreditCardBill';
 import {
   AccountType,
   TransactionType,
@@ -463,11 +463,9 @@ export const DatabaseService = {
 
       // Atualizar saldo da conta
       await account.update(() => {
-        const txType = Number(transactionData.type);
-
-        if (txType === TransactionType.INCOME) {
+        if (transactionData.type === TransactionType.INCOME) {
           account.currentBalance += transactionData.amount;
-        } else if (txType === TransactionType.EXPENSE) {
+        } else if (transactionData.type === TransactionType.EXPENSE) {
           account.currentBalance -= transactionData.amount;
         }
         account.syncStatus = 1;
@@ -610,11 +608,13 @@ export const DatabaseService = {
           Q.sortBy('transaction_date', Q.desc),
         );
 
+      const results = await query.fetch();
+
       if (limit) {
-        return await query.take(limit).fetch();
+        return results.slice(0, limit);
       }
 
-      return await query.fetch();
+      return results;
     } catch (error) {
       console.error('❌ Error getting transactions:', error);
       return [];
@@ -734,11 +734,13 @@ export const DatabaseService = {
           Q.sortBy('transaction_date', Q.desc),
         );
 
+      const results = await query.fetch();
+
       if (limit) {
-        return await query.take(limit).fetch();
+        return results.slice(0, limit);
       }
 
-      return await query.fetch();
+      return results;
     } catch (error) {
       console.error('❌ Error getting account transactions:', error);
       return [];
@@ -1156,7 +1158,7 @@ export const DatabaseService = {
         .create(rule => {
           rule.userId = ruleData.userId;
           rule.accountId = ruleData.accountId;
-          rule.categoryId = ruleData.categoryId;
+          rule.categoryId = ruleData.categoryId || '';
           rule.name = ruleData.name;
           rule.description = ruleData.description || '';
           rule.amount = ruleData.amount;

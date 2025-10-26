@@ -1,11 +1,15 @@
 // src/database/models/Goal.ts
 import { Model } from '@nozbe/watermelondb';
-import { field, date, readonly, relation } from '@nozbe/watermelondb/decorators';
+import {
+  field,
+  date,
+  readonly,
+  relation,
+} from '@nozbe/watermelondb/decorators';
 import { GoalType, GoalTypeLabels } from '../../constants/enums';
 import type { User } from './User';
-import type { Category } from './Category';
 
-export class Goal extends Model {
+export default class Goal extends Model {
   static table = 'goals';
 
   @field('user_id') userId!: string;
@@ -31,7 +35,9 @@ export class Goal extends Model {
 
   // Computed properties
   get typeLabel(): string {
-    return GoalTypeLabels[this.type as keyof typeof GoalTypeLabels] || 'Desconhecido';
+    return (
+      GoalTypeLabels[this.type as keyof typeof GoalTypeLabels] || 'Desconhecido'
+    );
   }
 
   get formattedTarget(): string {
@@ -55,7 +61,7 @@ export class Goal extends Model {
 
   get progressStatus(): 'success' | 'warning' | 'danger' {
     const progress = this.progress;
-    
+
     if (this.type === GoalType.SAVINGS) {
       // Para metas de economia, quanto mais próximo de 100% melhor
       if (progress >= 100) return 'success';

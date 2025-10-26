@@ -9,7 +9,7 @@ import {
 import { CategoryType } from '../../constants/enums';
 import type { User } from './User';
 
-export class Category extends Model {
+export default class Category extends Model {
   static table = 'categories';
 
   @field('user_id') userId!: string;

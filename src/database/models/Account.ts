@@ -6,10 +6,10 @@ import {
   readonly,
   relation,
 } from '@nozbe/watermelondb/decorators';
-import { AccountType, AccountTypeLabels } from '../../constants/enums';
+import { AccountTypeLabels } from '../../constants/enums';
 import type { User } from './User';
 
-export class Account extends Model {
+export default class Account extends Model {
   static table = 'accounts';
 
   @field('user_id') userId!: string;

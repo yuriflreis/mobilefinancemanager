@@ -2,7 +2,7 @@
 import { Model } from '@nozbe/watermelondb';
 import { field, date, readonly } from '@nozbe/watermelondb/decorators';
 
-export class CreditCard extends Model {
+export default class CreditCard extends Model {
   static table = 'credit_cards';
 
   @field('user_id') userId!: string;

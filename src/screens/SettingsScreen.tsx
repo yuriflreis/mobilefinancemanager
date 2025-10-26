@@ -13,7 +13,7 @@ import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
 import { ToastService } from '../services/ToastService';
 import RNFS from 'react-native-fs';
-import type { User } from '../database/models/User';
+import type User from '../database/models/User';
 
 export default function SettingsScreen({ navigation }: any) {
   const [loading, setLoading] = useState(false);
@@ -553,5 +553,34 @@ const styles = StyleSheet.create({
   aboutDescription: {
     fontSize: 14,
     color: '#424242',
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  menuIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  menuContent: {
+    flex: 1,
+  },
+  menuTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  menuSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 4,
+  },
+  menuArrow: {
+    fontSize: 24,
+    color: '#999',
   },
 });

@@ -1,9 +1,14 @@
 // src/database/models/CreditCardBill.ts
 import { Model } from '@nozbe/watermelondb';
-import { field, date, readonly, relation } from '@nozbe/watermelondb/decorators';
+import {
+  field,
+  date,
+  readonly,
+  relation,
+} from '@nozbe/watermelondb/decorators';
 import type { CreditCard } from './CreditCard';
 
-export class CreditCardBill extends Model {
+export default class CreditCardBill extends Model {
   static table = 'credit_card_bills';
 
   static associations = {
@@ -52,7 +57,9 @@ export class CreditCardBill extends Model {
   }
 
   get isOverdue(): boolean {
-    return this.status === 4 || (this.status !== 3 && Date.now() > this.dueDate);
+    return (
+      this.status === 4 || (this.status !== 3 && Date.now() > this.dueDate)
+    );
   }
 
   get statusLabel(): string {
@@ -87,8 +94,18 @@ export class CreditCardBill extends Model {
     const year = Math.floor(this.referenceMonth / 100);
     const month = this.referenceMonth % 100;
     const monthNames = [
-      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
-      'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
     ];
     return `${monthNames[month - 1]}/${year}`;
   }

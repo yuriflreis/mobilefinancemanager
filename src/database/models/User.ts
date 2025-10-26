@@ -2,7 +2,7 @@
 import { Model } from '@nozbe/watermelondb';
 import { field, date, readonly } from '@nozbe/watermelondb/decorators';
 
-export class User extends Model {
+export default class User extends Model {
   static table = 'users';
 
   @field('email') email!: string;
