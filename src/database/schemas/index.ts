@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 7, // Incrementada para incluir credit_card_bills e credit_card_id em transactions
+  version: 8, // Incrementada para incluir campos de parcelas (installment_number, total_installments)
   tables: [
     // Users table
     tableSchema({
@@ -151,6 +151,17 @@ export const schemas = appSchema({
           type: 'string',
           isOptional: true,
           isIndexed: true,
+        },
+        // Campos para sistema de parcelas (NOVO)
+        {
+          name: 'installment_number',
+          type: 'number',
+          isOptional: true,
+        },
+        {
+          name: 'total_installments',
+          type: 'number',
+          isOptional: true,
         },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },

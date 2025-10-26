@@ -1527,6 +1527,173 @@ export const DatabaseService = {
   // ============= CARTÕES DE CRÉDITO =============
 
   /**
+   * Processa faturas de cartão - fecha automaticamente e marca vencidas
+   * @param userId - ID do usuário
+   * @returns Número de faturas processadas
+   */
+  async processCreditCardBills(userId: string): Promise<number> {
+    try {
+      const now = Date.now();
+      console.log('💳 Processando faturas de cartão...');
+
+      // Buscar faturas abertas que já passaram da data de fechamento
+      const openBills = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('status', 1), // Abertas
+          Q.where('closing_date', Q.lt(now)), // Passou do fechamento
+        )
+        .fetch();
+
+      console.log(`📊 Encontradas ${openBills.length} faturas para processar`);
+
+      let processedCount = 0;
+
+      for (const bill of openBills) {
+        await database.write(async () => {
+          await bill.update(() => {
+            // Se passou do vencimento
+            if (now > bill.dueDate) {
+              bill.status = 4; // Vencida
+              console.log(`🔴 Fatura ${bill.monthYearLabel} marcada como VENCIDA`);
+            } else {
+              bill.status = 2; // Fechada
+              console.log(`🟡 Fatura ${bill.monthYearLabel} marcada como FECHADA`);
+            }
+            
+            bill.syncStatus = 1;
+            processedCount++;
+          });
+        });
+      }
+
+      if (processedCount > 0) {
+        console.log(`✅ ${processedCount} faturas processadas com sucesso`);
+      } else {
+        console.log('✅ Nenhuma fatura pendente de fechamento');
+      }
+
+      return processedCount;
+    } catch (error) {
+      console.error('❌ Erro ao processar faturas de cartão:', error);
+      return 0;
+    }
+  },
+
+  /**
+   * Divide uma compra em parcelas no cartão de crédito
+   * @param purchaseData - Dados da compra
+   * @param numberOfInstallments - Número de parcelas (ex: 12)
+   * @returns Array com todas as transações criadas
+   */
+  async createInstallmentPurchase(purchaseData: {
+    userId: string;
+    creditCardId: string;
+    categoryId?: string;
+    totalAmount: number;
+    description: string;
+    numberOfInstallments: number;
+    firstInstallmentDate?: Date;
+  }): Promise<Transaction[]> {
+    console.log('💳 Iniciando compra parcelada:', {
+      total: purchaseData.totalAmount,
+      parcelas: purchaseData.numberOfInstallments,
+    });
+
+    // Validações
+    if (!Validations.isPositiveAmount(purchaseData.totalAmount)) {
+      throw new Error('Valor total deve ser positivo');
+    }
+
+    if (purchaseData.numberOfInstallments < 2) {
+      throw new Error('Número de parcelas deve ser maior que 1');
+    }
+
+    if (purchaseData.numberOfInstallments > 48) {
+      throw new Error('Número máximo de parcelas é 48');
+    }
+
+    try {
+      // Calcular valor de cada parcela
+      const installmentAmount = purchaseData.totalAmount / purchaseData.numberOfInstallments;
+      console.log(`💰 Valor por parcela: R$ ${installmentAmount.toFixed(2)}`);
+
+      // Obter cartão para calcular datas das faturas
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(purchaseData.creditCardId);
+
+      const firstDate = purchaseData.firstInstallmentDate || new Date();
+      const transactions: Transaction[] = [];
+
+      // Criar cada parcela
+      for (let i = 1; i <= purchaseData.numberOfInstallments; i++) {
+        // Calcular data da parcela (mês atual + i-1 meses)
+        const installmentDate = new Date(firstDate);
+        installmentDate.setMonth(installmentDate.getMonth() + (i - 1));
+
+        // Criar descrição com identificação da parcela
+        const installmentDescription = `${purchaseData.description} (${i}/${purchaseData.numberOfInstallments})`;
+
+        console.log(`📅 Criando parcela ${i}/${purchaseData.numberOfInstallments} para ${installmentDate.toLocaleDateString('pt-BR')}`);
+
+        // Calcular período da fatura para esta parcela
+        const { referenceMonth } = this.calculateBillPeriod(
+          installmentDate,
+          card.closingDay,
+        );
+
+        // Obter ou criar fatura
+        const bill = await this.getOrCreateBill(
+          purchaseData.userId,
+          purchaseData.creditCardId,
+          referenceMonth,
+        );
+
+        // Criar transação da parcela
+        const transaction = await database.write(async () => {
+          // Usar primeira conta do usuário como padrão
+          const accounts = await this.getUserAccounts(purchaseData.userId);
+
+          if (accounts.length === 0) {
+            throw new Error(
+              'Nenhuma conta encontrada. Crie uma conta antes de parcelar compras no cartão.',
+            );
+          }
+
+          const accountId = accounts[0].id;
+
+          return await database.get<Transaction>('transactions').create(txn => {
+            txn.userId = purchaseData.userId;
+            txn.accountId = accountId;
+            txn.creditCardId = purchaseData.creditCardId;
+            txn.categoryId = purchaseData.categoryId;
+            txn.type = TransactionType.EXPENSE;
+            txn.amount = installmentAmount;
+            txn.description = installmentDescription;
+            txn.transactionDate = installmentDate.getTime();
+            txn.installmentNumber = i; // NOVO: Número da parcela
+            txn.totalInstallments = purchaseData.numberOfInstallments; // NOVO: Total de parcelas
+            txn.syncStatus = 1;
+          });
+        });
+
+        transactions.push(transaction);
+
+        // Atualizar total da fatura
+        await this.updateBillTotal(bill.id);
+      }
+
+      console.log(`✅ Compra parcelada criada com sucesso: ${purchaseData.numberOfInstallments} parcelas`);
+      return transactions;
+    } catch (error) {
+      console.error('❌ Error creating installment purchase:', error);
+      throw error;
+    }
+  },
+
+  /**
    * Lista cartões de crédito do usuário
    */
   async getUserCreditCards(
@@ -1705,6 +1872,7 @@ export const DatabaseService = {
 
   /**
    * Obtém ou cria fatura para um cartão em um período específico
+   * IMPORTANTE: Só busca faturas ABERTAS (status 1)
    */
   async getOrCreateBill(
     userId: string,
@@ -1712,13 +1880,14 @@ export const DatabaseService = {
     referenceMonth: number,
   ): Promise<CreditCardBill> {
     try {
-      // Buscar fatura existente
+      // Buscar fatura existente ABERTA (status 1)
       const existingBills = await database
         .get<CreditCardBill>('credit_card_bills')
         .query(
           Q.where('user_id', userId),
           Q.where('credit_card_id', creditCardId),
           Q.where('reference_month', referenceMonth),
+          Q.where('status', 1), // CRÍTICO: Só faturas abertas!
         )
         .fetch();
 

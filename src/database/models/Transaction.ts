@@ -23,6 +23,8 @@ export default class Transaction extends Model {
   @field('transaction_date') transactionDate!: number;
   @field('transfer_to_account_id') transferToAccountId?: string;
   @field('recurrence_rule_id') recurrenceRuleId?: string;
+  @field('installment_number') installmentNumber?: number; // NOVO: Número da parcela (ex: 1, 2, 3...)
+  @field('total_installments') totalInstallments?: number; // NOVO: Total de parcelas (ex: 12)
   @field('sync_status') syncStatus!: number;
 
   @readonly @date('created_at') createdAt!: Date;
@@ -74,5 +76,14 @@ export default class Transaction extends Model {
 
   get isCreditCard(): boolean {
     return !!this.creditCardId;
+  }
+
+  get isInstallment(): boolean {
+    return !!this.installmentNumber && !!this.totalInstallments;
+  }
+
+  get installmentLabel(): string {
+    if (!this.isInstallment) return '';
+    return `${this.installmentNumber}/${this.totalInstallments}`;
   }
 }

@@ -47,6 +47,8 @@ export default function CreditCardExpenseModal({
   const [description, setDescription] = useState('');
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
+  // Sistema de parcelas (NOVO)
+  const [numberOfInstallments, setNumberOfInstallments] = useState<number>(1); // 1 = à vista
 
   useEffect(() => {
     if (visible) {
@@ -89,6 +91,7 @@ export default function CreditCardExpenseModal({
     setAmount(0); // CORRIGIDO: 0 em vez de ''
     setDescription('');
     setTransactionDate(new Date());
+    setNumberOfInstallments(1); // Reset para à vista
   }, [preSelectedCardId]);
 
   const validateForm = useCallback(() => {
@@ -136,7 +139,8 @@ export default function CreditCardExpenseModal({
     try {
       setLoading(true);
 
-      console.log('💵 Valor a ser salvo:', amount); // Já é number
+      console.log('💵 Valor a ser salvo:', amount);
+      console.log('💳 Parcelas:', numberOfInstallments);
 
       const user = await DatabaseService.getCurrentUser();
       if (!user) {
@@ -144,19 +148,34 @@ export default function CreditCardExpenseModal({
         return;
       }
 
-      console.log('🟢 Tentando criar transação de cartão...');
+      // Decidir entre compra à vista ou parcelada
+      if (numberOfInstallments > 1) {
+        console.log('🟢 Criando compra parcelada...');
+        await DatabaseService.createInstallmentPurchase({
+          userId: user.id,
+          creditCardId: selectedCardId,
+          categoryId: selectedCategoryId || undefined,
+          totalAmount: amount,
+          description: description.trim(),
+          numberOfInstallments: numberOfInstallments,
+          firstInstallmentDate: transactionDate,
+        });
+        console.log('✅ Compra parcelada criada!');
+        ToastService.success(`Compra parcelada em ${numberOfInstallments}x!`);
+      } else {
+        console.log('🟢 Criando compra à vista...');
+        await DatabaseService.createCreditCardTransaction({
+          userId: user.id,
+          creditCardId: selectedCardId,
+          categoryId: selectedCategoryId || undefined,
+          amount: amount,
+          description: description.trim(),
+          transactionDate,
+        });
+        console.log('✅ Gasto à vista lançado!');
+        ToastService.success('Gasto lançado no cartão!');
+      }
 
-      await DatabaseService.createCreditCardTransaction({
-        userId: user.id,
-        creditCardId: selectedCardId,
-        categoryId: selectedCategoryId || undefined,
-        amount: amount, // Já é number
-        description: description.trim(),
-        transactionDate,
-      });
-
-      console.log('✅ Gasto lançado com sucesso!');
-      ToastService.success('Gasto lançado no cartão!');
       onSave();
       onClose();
       resetForm();
@@ -173,6 +192,7 @@ export default function CreditCardExpenseModal({
     amount,
     description,
     transactionDate,
+    numberOfInstallments,
     validateForm,
     onSave,
     onClose,
@@ -233,6 +253,88 @@ export default function CreditCardExpenseModal({
         value={amount}
         onChangeText={setAmount}
       />
+
+      {/* Sistema de Parcelas (NOVO) */}
+      <Text style={styles.label}>Número de Parcelas</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.installmentsScroll}
+      >
+        <View style={styles.installmentsContainer}>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24].map((num) => (
+            <TouchableOpacity
+              key={num}
+              style={[
+                styles.installmentButton,
+                numberOfInstallments === num && styles.installmentButtonActive,
+              ]}
+              onPress={() => setNumberOfInstallments(num)}
+            >
+              <Text
+                style={[
+                  styles.installmentButtonText,
+                  numberOfInstallments === num &&
+                    styles.installmentButtonTextActive,
+                ]}
+              >
+                {num === 1 ? 'À vista' : `${num}x`}
+              </Text>
+              {num > 1 && amount > 0 && (
+                <Text
+                  style={[
+                    styles.installmentValue,
+                    numberOfInstallments === num &&
+                      styles.installmentValueActive,
+                  ]}
+                >
+                  {new Intl.NumberFormat('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  }).format(amount / num)}
+                </Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+
+      {/* Preview das parcelas */}
+      {numberOfInstallments > 1 && amount > 0 && (
+        <View style={styles.previewBox}>
+          <Text style={styles.previewTitle}>
+            📊 Preview das Parcelas
+          </Text>
+          <Text style={styles.previewTotal}>
+            Valor total: {new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(amount)}
+          </Text>
+          <Text style={styles.previewInstallment}>
+            {numberOfInstallments}x de {new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(amount / numberOfInstallments)}
+          </Text>
+          <Text style={styles.previewSubtitle}>
+            Primeira parcela: {new Date(transactionDate).toLocaleDateString('pt-BR', {
+              month: 'short',
+              year: 'numeric',
+            })}
+          </Text>
+          <Text style={styles.previewSubtitle}>
+            Última parcela: {(() => {
+              const lastDate = new Date(transactionDate);
+              lastDate.setMonth(lastDate.getMonth() + numberOfInstallments - 1);
+              return lastDate.toLocaleDateString('pt-BR', {
+                month: 'short',
+                year: 'numeric',
+              });
+            })()}
+          </Text>
+        </View>
+      )}
 
       <FormInput
         label="Descrição *"
@@ -380,5 +482,82 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FontSizes.sm,
     color: '#1976D2',
+  },
+  // Estilos de parcelas (NOVO)
+  installmentsScroll: {
+    marginBottom: Spacing.md,
+  },
+  installmentsContainer: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  installmentButton: {
+    minWidth: 90,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 2,
+    borderColor: Colors.veryLightGray,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+  },
+  installmentButtonActive: {
+    borderColor: '#9C27B0',
+    backgroundColor: '#F3E5F5',
+  },
+  installmentButtonText: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    fontWeight: FontWeights.semibold,
+  },
+  installmentButtonTextActive: {
+    color: '#9C27B0',
+  },
+  installmentValue: {
+    fontSize: FontSizes.xs,
+    color: Colors.lightGray,
+    marginTop: 2,
+  },
+  installmentValueActive: {
+    color: '#7B1FA2',
+  },
+  // Preview box
+  previewBox: {
+    backgroundColor: '#F3E5F5',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#CE93D8',
+  },
+  previewTitle: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.bold,
+    color: '#7B1FA2',
+    marginBottom: Spacing.xs,
+  },
+  previewTotal: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: '#4A148C',
+    marginBottom: Spacing.xs,
+  },
+  previewInstallment: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+    color: '#7B1FA2',
+    marginBottom: Spacing.md,
+  },
+  previewDates: {
+    gap: Spacing.xs,
+  },
+  previewDateItem: {
+    fontSize: FontSizes.sm,
+    color: '#6A1B9A',
+  },
+  previewSubtitle: {
+    fontSize: FontSizes.sm,
+    color: '#6A1B9A',
+    marginTop: Spacing.xs,
   },
 });

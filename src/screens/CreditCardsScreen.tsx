@@ -198,6 +198,19 @@ export default function CreditCardsScreen({ navigation }: any) {
       setCreditCards(userCreditCards);
 
       console.log(`💳 ${userCreditCards.length} cartões carregados`);
+
+      // Processar faturas automaticamente
+      try {
+        const processedBills = await DatabaseService.processCreditCardBills(currentUser.id);
+        if (processedBills > 0) {
+          ToastService.info(
+            `${processedBills} fatura(s) fechada(s)/vencida(s)`,
+            '💳 Faturas Processadas'
+          );
+        }
+      } catch (error) {
+        console.error('⚠️ Erro ao processar faturas:', error);
+      }
     } catch (error) {
       console.error('❌ Erro ao carregar cartões:', error);
       Alert.alert('Erro', 'Não foi possível carregar os cartões');

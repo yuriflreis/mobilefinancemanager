@@ -52,6 +52,21 @@ export default function HomeScreen({ navigation }: any) {
           // Não mostrar alerta ao usuário, apenas log
         }
 
+        // Processar faturas de cartão automaticamente (fechar/vencer)
+        try {
+          const processedBills = await DatabaseService.processCreditCardBills(user.id);
+          if (processedBills > 0) {
+            console.log(`✅ ${processedBills} fatura(s) de cartão processada(s) automaticamente`);
+            ToastService.info(
+              `${processedBills} fatura(s) fechada(s)/vencida(s)`,
+              '💳 Faturas'
+            );
+          }
+        } catch (error) {
+          console.error('⚠️ Erro ao processar faturas de cartão:', error);
+          // Não mostrar alerta ao usuário, apenas log
+        }
+
         const accounts = await DatabaseService.getUserAccounts(user.id);
         const categories = await DatabaseService.getUserCategories(user.id);
         const creditCards = await DatabaseService.getUserCreditCards(user.id);

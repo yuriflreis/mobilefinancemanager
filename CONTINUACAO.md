@@ -1,37 +1,48 @@
 # 🚀 GUIA DE CONTINUAÇÃO - MOBILE FINANCE MANAGER
 
-**Data:** 23/10/2025  
-**Status:** ✅ App Funcional com Core Completo + Cartões 60% + UX Melhorada  
+**Data:** 25/10/2025  
+**Status:** ✅ App Funcional com Core Completo + Cartões 75% + Sistema de Parcelas!  
 **Versão React Native:** 0.81.4  
-**Versão Atual:** 1.1.0  
-**Última Atualização:** CRUD Categorias e Toast Messages implementados
+**Versão Atual:** 1.2.0  
+**Última Atualização:** Sistema de Parcelas no Cartão implementado
 
 ---
 
-## 🎉 **MELHORIAS RECÉM-IMPLEMENTADAS** (23/10/2025)
+## 🎉 **MELHORIAS RECÉM-IMPLEMENTADAS** (25/10/2025)
 
-### ✅ FASE 10 - Melhorias de UX Críticas (CONCLUÍDA!)
+### ✅ FASE 11A - Sistema de Parcelas no Cartão (CONCLUÍDA!)
 
 **Implementado com sucesso:**
-1. ✅ **CRUD de Categorias** - Usuário agora pode criar categorias personalizadas!
-   - ✅ Modal CategoryModal.tsx criado
-   - ✅ Criar, editar e deletar categorias
-   - ✅ Seletor de ícones e cores
-   - ✅ Validações completas
-   - ✅ Integrado em todas as telas
+1. ✅ **Estrutura de Dados** - Schema v8
+   - ✅ Campos `installment_number` e `total_installments` em transactions
+   - ✅ Model Transaction com computed properties (`isInstallment`, `installmentLabel`)
+   - ✅ Método `createInstallmentPurchase()` no DatabaseService
+   - ✅ Validações completas: mín 2 parcelas, máx 48 parcelas
 
-2. ✅ **Sistema de Toast Messages** - UX muito melhor!
-   - ✅ ToastService implementado
-   - ✅ Substituídos todos Alert.alert de sucesso
-   - ✅ Feedback não bloqueia mais a UI
-   - ✅ Toast desaparece automaticamente
-   - ✅ Mantido Alert apenas para confirmações críticas
+2. ✅ **Interface de Usuário** - Modal de lançamento aprimorado
+   - ✅ Seletor de parcelas: 1x, 2x até 24x (15 opções)
+   - ✅ Cálculo em tempo real do valor da parcela
+   - ✅ Preview visual das parcelas (primeira e última data)
+   - ✅ Scroll horizontal para navegação fácil
+   - ✅ Feedback diferenciado com Toast
 
-3. ✅ **Seletor de Período nas Transações** - Performance otimizada!
-   - ✅ Query otimizada por período (últimos 7 dias padrão)
-   - ✅ Modal de seleção de período com botões rápidos
-   - ✅ Validação de período máximo (31 dias)
-   - ✅ Performance MUITO melhor para muitas transações
+3. ✅ **Lógica de Negócio** - Divisão automática
+   - ✅ Divisão automática em N parcelas iguais
+   - ✅ Distribuição em meses futuros consecutivos
+   - ✅ Criação/atualização automática de faturas
+   - ✅ Identificação clara da parcela na descrição (1/12, 2/12...)
+   - ✅ Tratamento de compras à vista (1x) e parceladas (2x+)
+
+**Impacto:** 🚀🚀🚀🚀🚀 Gestão completa de compras parceladas! Muito útil para cartões!
+
+---
+
+### ✅ FASE 10 - Melhorias de UX Críticas (CONCLUÍDA - 23/10/2025)
+
+**Implementado:**
+1. ✅ **CRUD de Categorias** - Criar categorias personalizadas
+2. ✅ **Toast Messages** - Feedback não bloqueante
+3. ✅ **Seletor de Período** - Performance otimizada
 
 **Impacto:** 🚀🚀🚀🚀🚀 UX profissional, rápida e fluida!
 
@@ -55,19 +66,20 @@
 - ✅ Navegação entre telas funcionando perfeitamente
 
 #### Database (WatermelonDB)
-- ✅ Database configurado e funcionando (Schema v5)
+- ✅ Database configurado e funcionando (**Schema v8** 🆕)
 - ✅ **Models implementados:**
   - User (usuário)
   - Account (contas)
-  - Category (categorias - **CRUD COMPLETO!** ✅)
-  - Transaction (transações com campo recurrence_rule_id)
+  - Category (categorias - CRUD COMPLETO!)
+  - Transaction (transações com **campos de parcelas** 🆕)
   - Goal (metas)
-  - RecurringRule - Recorrências com confirmação de valor
+  - RecurringRule (recorrências)
   - CreditCard (cartões de crédito)
   - CreditCardBill (faturas)
 - ✅ DatabaseService **OTIMIZADO** com:
   - Validações robustas
   - CRUD completo incluindo categorias
+  - **Método createInstallmentPurchase()** 🆕
   - Queries paralelas (Promise.all)
   - Query por período otimizada
   - Métodos helper, análises e restauração
@@ -79,8 +91,8 @@
 - ✅ `FormInput` - Input de formulário genérico
 - ✅ `MoneyInput` - Input com máscara de valor monetário
 - ✅ `FormButtons` - Botões de ação padronizados
-- ✅ `ToastService` - Sistema de notificações toast **NOVO!**
-- ✅ `CategoryModal` - Modal de CRUD de categorias **NOVO!**
+- ✅ `ToastService` - Sistema de notificações toast
+- ✅ `CategoryModal` - Modal de CRUD de categorias
 - ✅ Sistema de Tema (`theme.ts`) - Cores e espaçamentos
 
 #### Funcionalidades Core Implementadas
@@ -107,7 +119,7 @@
 
 **💰 Transações (Transactions)**
 - ✅ Listar transações por período (performance otimizada)
-- ✅ **Seletor de período** com botões rápidos (7, 15, 30 dias) **NOVO!**
+- ✅ Seletor de período com botões rápidos (7, 15, 30 dias)
 - ✅ Filtros básicos e avançados
 - ✅ Exportar para CSV
 - ✅ Criar, editar e excluir transações
@@ -116,6 +128,7 @@
 - ✅ Validações robustas
 - ✅ Atualização automática de saldos
 - ✅ Transações geradas por recorrências identificadas
+- ✅ **Transações parceladas com identificação (1/12, 2/12...)** 🆕
 - ✅ Feedback com Toast
 
 **📂 Categorias (Categories) - COMPLETO!** 🎉
@@ -123,9 +136,9 @@
 - ✅ Listagem com ícones e cores
 - ✅ Filtros por tipo de categoria
 - ✅ Estatísticas de categorias
-- ✅ **CRUD COMPLETO!** Criar, editar e deletar categorias **NOVO!**
-- ✅ **Seletor de ícone** (emojis) **NOVO!**
-- ✅ **Seletor de cor** (palette) **NOVO!**
+- ✅ CRUD COMPLETO! Criar, editar e deletar categorias
+- ✅ Seletor de ícone (emojis)
+- ✅ Seletor de cor (palette)
 - ✅ Validações de nome único
 - ✅ Feedback com Toast
 
@@ -157,11 +170,14 @@
 - ✅ Seção de pendentes
 - ✅ Notificações visuais (Toast!)
 
-**💳 Cartões de Crédito** 💳
+**💳 Cartões de Crédito - 75% COMPLETO!** 💳
 - ✅ Tela de listagem de cartões com visual de cartão físico
 - ✅ Modal criar/editar cartão completo
 - ✅ Sistema de faturas (geração automática)
 - ✅ Lançar gastos no cartão
+- ✅ **Sistema de Parcelas (2x até 24x)** 🆕
+- ✅ **Preview de parcelas em tempo real** 🆕
+- ✅ **Distribuição automática nas faturas** 🆕
 - ✅ Calcular limite disponível com barra de progresso visual
 - ✅ Transações de cartão filtradas corretamente
 - ✅ Relatórios e metas excluem transações de cartão
@@ -185,22 +201,25 @@
 
 ### 🔴 **PRIORIDADE ALTA** (Impacto Grande no Uso Diário)
 
-#### 1️⃣ **RF04.5 - Sistema de Parcelas no Cartão** 📊
-**Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐⭐ (Média-Alta)  
-**Impacto:** 🎯🎯🎯🎯🎯 (Muito Alto)  
-**Estimativa:** 2-3 dias
+#### 1️⃣ **RF04.5 - Sistema de Parcelas (Melhorias)** 📊
+**Status:** ✅ 70% Implementado (Etapas 1 e 2 concluídas)  
+**Complexidade:** ⭐⭐ (Baixa-Média)  
+**Impacto:** 🎯🎯🎯🎯 (Alto)  
+**Estimativa:** 1-2 dias
 
-**O que falta:**
-- [ ] Adicionar campo "Parcelas" no modal de lançamento
-- [ ] Dividir compra em X parcelas automaticamente
-- [ ] Criar transações futuras para cada parcela
-- [ ] Identificar parcelas (1/12, 2/12, etc) na descrição
-- [ ] Distribuir parcelas nas faturas dos próximos meses
-- [ ] Editar/cancelar parcelas futuras
-- [ ] Visualização clara de compras parceladas
+**O que foi feito:**
+- ✅ Criar compras parceladas (2x a 24x)
+- ✅ Preview em tempo real
+- ✅ Distribuição automática em faturas
+- ✅ Identificação de parcelas (1/12, 2/12...)
 
-**Motivo:** Compras parceladas são muito comuns, especialmente no cartão de crédito.
+**O que falta (Etapa 3):**
+- [ ] Editar parcelas futuras (cancelar/modificar)
+- [ ] Visualização agrupada de parcelas da mesma compra
+- [ ] Badge visual para identificar parcelas na lista
+- [ ] Progresso de parcelas pagas (2/12 pagas)
+
+**Motivo:** Tornar gestão de parcelas ainda mais completa e visual.
 
 ---
 
@@ -220,16 +239,18 @@
 
 #### 3️⃣ **RF02.7 - Sistema de Parcelas Geral** 📊
 **Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐⭐ (Média-Alta)  
+**Complexidade:** ⭐⭐ (Baixa - base já existe)  
 **Impacto:** 🎯🎯🎯🎯 (Alto)  
-**Estimativa:** 3-4 dias
+**Estimativa:** 2-3 dias
 
 **O que falta:**
-- [ ] Dividir despesa em parcelas (transações normais)
+- [ ] Dividir despesa em parcelas (transações normais, não cartão)
 - [ ] Criar transações futuras automaticamente
 - [ ] Identificar parcela (1/12, 2/12, etc)
 - [ ] Editar/cancelar parcelas futuras
 - [ ] Visualização de parcelas pendentes
+
+**Nota:** Pode reutilizar muita coisa do sistema de parcelas do cartão!
 
 ---
 
@@ -366,34 +387,40 @@
 **Tempo gasto:** 2-3 dias  
 **Status:** ✅✅✅ 100% Implementada!
 
-**Implementado:**
-1. ✅ **CRUD de Categorias** - Categorias personalizadas funcionando
-2. ✅ **Toast Messages** - UX fluida sem bloqueios
-3. ✅ **Seletor de Período** - Performance otimizada
+---
 
-**Resultado:** 🚀🚀🚀🚀🚀 UX profissional e muito mais rápida!
+### ✅ **FASE 11A: Sistema de Parcelas no Cartão** (CONCLUÍDA!)
+**Tempo gasto:** 2 dias  
+**Status:** ✅✅✅ 70% Implementada!
+
+**Implementado:**
+1. ✅ Estrutura de dados (Schema v8)
+2. ✅ Interface de usuário (seletor de parcelas)
+3. ✅ Lógica de divisão automática
+
+**Resultado:** 🚀🚀🚀🚀🚀 Compras parceladas funcionando!
 
 ---
 
-### **🔥 FASE 11: Finalizar Cartões de Crédito** (PRÓXIMA!)
-**Estimativa:** 5-7 dias  
+### **🔥 FASE 11B: Completar Cartões de Crédito** (PRÓXIMA!)
+**Estimativa:** 3-4 dias  
 **Impacto:** 🎯🎯🎯🎯🎯 Muito Alto
 
 **Implementar:**
-1. 💳 Sistema de Parcelas no Cartão (2-3 dias)
-2. 🎚️ Melhorias de Controle de Limite (2-3 dias)
-3. 📊 Dashboard por Cartão (2 dias)
+1. 📊 Melhorias de Parcelas - Editar/Cancelar (1 dia)
+2. 🎚️ Melhorias de Controle de Limite (2 dias)
+3. 📊 Dashboard por Cartão (1-2 dias)
 
 **Resultado:** Gestão 100% completa de cartões de crédito
 
 ---
 
 ### **Fase 12: Parcelas Gerais e Comprovantes**
-**Estimativa:** 5-6 dias  
+**Estimativa:** 4-5 dias  
 **Impacto:** 🎯🎯🎯🎯 Alto
 
-- 📊 Sistema de parcelas para transações normais
-- 📷 Anexar comprovantes/fotos
+- 📊 Sistema de parcelas para transações normais (2 dias)
+- 📷 Anexar comprovantes/fotos (2-3 dias)
 
 ---
 
@@ -427,24 +454,25 @@
 ## 📊 ESTATÍSTICAS DO PROJETO
 
 **Total de Requisitos (especificacao-requisitos.md):** ~50
-- ✅ **Implementados:** ~28 (56%)
-- ⏳ **Pendentes:** ~22 (44%)
+- ✅ **Implementados:** ~30 (60%)
+- ⏳ **Pendentes:** ~20 (40%)
 
 **Por Prioridade:**
-- 🔴 **Alta:** 3 features (~8 dias)
+- 🔴 **Alta:** 3 features (~6 dias)
 - 🟡 **Média:** 4 features (~13 dias)
 - 🟢 **Baixa:** 3 features (~24 dias)
 
-**Tempo Total Estimado:** ~45 dias de trabalho
+**Tempo Total Estimado:** ~43 dias de trabalho
 
 **Status Atual:**
 - ✅ **8 telas** implementadas
 - ✅ **17 componentes** (10 modais/gráficos + 7 comuns)
 - ✅ **8 models** completos
-- ✅ **50+ métodos** no DatabaseService
-- ✅ **~12.000 linhas** de código
+- ✅ **50+ métodos** no DatabaseService (incluindo parcelas!)
+- ✅ **~13.000 linhas** de código
 - ✅ **APK funcional** testado em dispositivo real
-- ✅ **UX profissional** com Toast e CRUD de categorias
+- ✅ **UX profissional** com Toast, CRUD de categorias e Sistema de Parcelas
+- ✅ **Schema v8** com suporte a parcelas
 
 ---
 
@@ -455,23 +483,28 @@
 - ✅ **Core completo:** Contas, Transações, Categorias (CRUD completo!), Metas, Recorrências
 - ✅ **UX profissional:** Toast Messages, Seletor de Período, Performance otimizada
 - ✅ **Recursos avançados:** Filtros, Relatórios, Gráficos, Backup
-- ✅ **Cartões de Crédito:** 60% implementado
+- ✅ **Cartões de Crédito:** 75% implementado (agora com parcelas!)
+- ✅ **Sistema de Parcelas:** Criar compras de 2x a 24x
 - ✅ **Totalmente offline**
 - ✅ **Testado em dispositivo real**
 
-### **✅ Recém-Implementado (23/10/2025):**
-1. ✅ **CRUD de Categorias** - Criar categorias personalizadas
-2. ✅ **Toast Messages** - Feedback não bloqueante
-3. ✅ **Seletor de Período** - Performance otimizada
+### **✅ Recém-Implementado (25/10/2025):**
+1. ✅ **Sistema de Parcelas** - Parcelar compras no cartão (2x a 24x)
+2. ✅ **Preview em Tempo Real** - Mostra valor e datas das parcelas
+3. ✅ **Distribuição Automática** - Parcelas nas faturas futuras
 
 ### **🎯 Próximo Passo:**
-👉 **Implementar Fase 11 (5-7 dias)** - Finalizar Cartões de Crédito com parcelas!
+👉 **Completar Fase 11B (3-4 dias)** - Finalizar Cartões com edição de parcelas e controle de limite!
 
 ---
 
-**📱 App Mobile Finance Manager v1.1.0**  
+**📱 App Mobile Finance Manager v1.2.0**  
 **🚀 Pronto para uso diário | 🔧 Em evolução constante**  
-**📊 56% dos requisitos implementados | ⚡ 100% funcional**  
-**💳 Próximo: Finalizar Cartões com Sistema de Parcelas**
+**📊 60% dos requisitos implementados | ⚡ 100% funcional**  
+**💳 Próximo: Completar gestão de cartões de crédito**
 
-**🎯 Meta atual: Completar gestão de cartões de crédito (80%)!**
+**🎯 Meta atual: Completar gestão de cartões de crédito (75% → 95%)!**
+
+---
+
+**📝 Documentação de Testes:** Veja `TEST_INSTALLMENTS.md` para roteiro completo de testes do sistema de parcelas.

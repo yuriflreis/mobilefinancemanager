@@ -80,3 +80,5 @@ android/app/src/main/res/raw/node_modules_*
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+*.apk
+TaNoBolso-DEBUG.apk
