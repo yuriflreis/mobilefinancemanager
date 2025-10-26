@@ -1,39 +1,71 @@
 # 🚀 GUIA DE CONTINUAÇÃO - MOBILE FINANCE MANAGER
 
-**Data:** 25/10/2025  
-**Status:** ✅ App Funcional com Core Completo + Cartões 75% + Sistema de Parcelas!  
+**Data:** 26/10/2025  
+**Status:** ✅ App Funcional com Core Completo + Cartões 85% + Sistema de Parcelas COMPLETO!  
 **Versão React Native:** 0.81.4  
-**Versão Atual:** 1.2.0  
-**Última Atualização:** Sistema de Parcelas no Cartão implementado
+**Versão Atual:** 1.2.1  
+**Última Atualização:** Sistema de Parcelas COMPLETO (Etapa 3 finalizada!)
 
 ---
 
-## 🎉 **MELHORIAS RECÉM-IMPLEMENTADAS** (25/10/2025)
+## 🎉 **MELHORIAS RECÉM-IMPLEMENTADAS** (26/10/2025)
 
-### ✅ FASE 11A - Sistema de Parcelas no Cartão (CONCLUÍDA!)
+### ✅ FASE 11A - Sistema de Parcelas no Cartão (100% CONCLUÍDA!)
 
-**Implementado com sucesso:**
+**Etapa 3 - Melhorias Visuais e Gestão (IMPLEMENTADA!):**
+1. ✅ **Badge Visual de Parcelas**
+   - Badge roxo `📊 1/12` aparece em todas as transações parceladas
+   - Identificação visual imediata na lista de transações
+   - Cor temática consistente com o app
+
+2. ✅ **Modal de Detalhes de Parcelas Completo**
+   - Card de progresso visual com barra animada
+   - Estatísticas: Total (R$), Pagas, Restantes
+   - Lista agrupada de todas as parcelas da mesma compra
+   - Cores diferentes por status (verde=paga, laranja=futura)
+   - Interface intuitiva e profissional
+
+3. ✅ **Cancelamento de Parcelas Futuras**
+   - Botão exclusivo no modal de detalhes
+   - Mostra quantidade de parcelas a cancelar
+   - Confirmação antes de executar
+   - Atualiza faturas e limite automaticamente
+   - Feedback visual com Toast
+
+4. ✅ **Interação Melhorada**
+   - Clicar em transação parcelada abre modal de detalhes
+   - Bloqueio de exclusão direta (deve usar modal)
+   - Navegação fluida entre modais
+
+**Arquivos Criados/Modificados:**
+- ✅ `InstallmentDetailsModal.tsx` (novo - ~300 linhas)
+- ✅ `CreditCardBillsScreen.tsx` (modificado)
+- ✅ `IMPLEMENTACAO_ETAPA3_PARCELAS.md` (documentação)
+
+**Impacto:** 🚀🚀🚀🚀🚀 Sistema de Parcelas 95% COMPLETO! Gestão visual e intuitiva!
+
+---
+
+### ✅ Etapas 1 e 2 - Base do Sistema (CONCLUÍDAS - 25/10/2025)
+
+**Implementado:**
 1. ✅ **Estrutura de Dados** - Schema v8
-   - ✅ Campos `installment_number` e `total_installments` em transactions
-   - ✅ Model Transaction com computed properties (`isInstallment`, `installmentLabel`)
-   - ✅ Método `createInstallmentPurchase()` no DatabaseService
-   - ✅ Validações completas: mín 2 parcelas, máx 48 parcelas
+   - Campos `installment_number` e `total_installments` em transactions
+   - Model Transaction com computed properties
+   - Método `createInstallmentPurchase()` no DatabaseService
+   - Validações: mín 2 parcelas, máx 48 parcelas
 
-2. ✅ **Interface de Usuário** - Modal de lançamento aprimorado
-   - ✅ Seletor de parcelas: 1x, 2x até 24x (15 opções)
-   - ✅ Cálculo em tempo real do valor da parcela
-   - ✅ Preview visual das parcelas (primeira e última data)
-   - ✅ Scroll horizontal para navegação fácil
-   - ✅ Feedback diferenciado com Toast
+2. ✅ **Interface de Lançamento**
+   - Seletor de parcelas: 1x, 2x até 24x
+   - Cálculo em tempo real do valor da parcela
+   - Preview visual das datas
+   - Scroll horizontal
 
-3. ✅ **Lógica de Negócio** - Divisão automática
-   - ✅ Divisão automática em N parcelas iguais
-   - ✅ Distribuição em meses futuros consecutivos
-   - ✅ Criação/atualização automática de faturas
-   - ✅ Identificação clara da parcela na descrição (1/12, 2/12...)
-   - ✅ Tratamento de compras à vista (1x) e parceladas (2x+)
-
-**Impacto:** 🚀🚀🚀🚀🚀 Gestão completa de compras parceladas! Muito útil para cartões!
+3. ✅ **Lógica de Negócio**
+   - Divisão automática em N parcelas iguais
+   - Distribuição em meses futuros
+   - Criação/atualização de faturas
+   - Identificação na descrição (1/12, 2/12...)
 
 ---
 
@@ -52,427 +84,295 @@
 
 ### ✅ O QUE ESTÁ FUNCIONANDO (TESTADO EM DISPOSITIVO REAL)
 
-#### Infraestrutura
-- ✅ React Native 0.81.4 instalado e compilando
-- ✅ Build Android gerando APK standalone sem erros
-- ✅ App instalado e testado em celular físico
-- ✅ Metro Bundler funcionando
-- ✅ TypeScript configurado
-- ✅ Babel com suporte a decorators
-
-#### Navegação
-- ✅ React Navigation implementada (Stack Navigator)
-- ✅ **8 telas principais:** Home, Contas, Transações, Categorias, Relatórios, Metas, Recorrências, Configurações
-- ✅ Navegação entre telas funcionando perfeitamente
-
-#### Database (WatermelonDB)
-- ✅ Database configurado e funcionando (**Schema v8** 🆕)
-- ✅ **Models implementados:**
-  - User (usuário)
-  - Account (contas)
-  - Category (categorias - CRUD COMPLETO!)
-  - Transaction (transações com **campos de parcelas** 🆕)
-  - Goal (metas)
-  - RecurringRule (recorrências)
-  - CreditCard (cartões de crédito)
-  - CreditCardBill (faturas)
-- ✅ DatabaseService **OTIMIZADO** com:
-  - Validações robustas
-  - CRUD completo incluindo categorias
-  - **Método createInstallmentPurchase()** 🆕
-  - Queries paralelas (Promise.all)
-  - Query por período otimizada
-  - Métodos helper, análises e restauração
-  - Tratamento de erros padronizado
-
-#### Componentes Comuns 🎨
-- ✅ `BaseModal` - Modal base reutilizável
-- ✅ `ChipSelector` - Seletor de chips (contas/categorias)
-- ✅ `FormInput` - Input de formulário genérico
-- ✅ `MoneyInput` - Input com máscara de valor monetário
-- ✅ `FormButtons` - Botões de ação padronizados
-- ✅ `ToastService` - Sistema de notificações toast
-- ✅ `CategoryModal` - Modal de CRUD de categorias
-- ✅ Sistema de Tema (`theme.ts`) - Cores e espaçamentos
-
-#### Funcionalidades Core Implementadas
-
-**🏠 Home Screen**
-- ✅ Exibe saldo total de todas as contas
-- ✅ Mostra contadores de contas, categorias, metas e recorrências
-- ✅ Cards de navegação para todas as telas
-- ✅ Processamento automático de recorrências ao abrir
-- ✅ Notificação visual quando transações são criadas (Toast!)
-- ✅ Atualização automática ao retornar
-
-**💼 Contas (Accounts)**
-- ✅ Listar todas as contas do usuário
-- ✅ Criar contas padrão (Dinheiro, Conta Corrente, Poupança)
-- ✅ Criar novas contas personalizadas
-- ✅ Editar contas existentes
-- ✅ Atualizar saldo inicial (recalcula automaticamente)
-- ✅ Desativar contas
-- ✅ Preview visual da conta
-- ✅ Máscara de valores
-- ✅ Exibir saldo atual e variação
-- ✅ Feedback com Toast
-
-**💰 Transações (Transactions)**
-- ✅ Listar transações por período (performance otimizada)
-- ✅ Seletor de período com botões rápidos (7, 15, 30 dias)
-- ✅ Filtros básicos e avançados
-- ✅ Exportar para CSV
-- ✅ Criar, editar e excluir transações
-- ✅ Máscara de valores (input formatado)
-- ✅ Transferências entre contas
-- ✅ Validações robustas
-- ✅ Atualização automática de saldos
-- ✅ Transações geradas por recorrências identificadas
-- ✅ **Transações parceladas com identificação (1/12, 2/12...)** 🆕
-- ✅ Feedback com Toast
-
-**📂 Categorias (Categories) - COMPLETO!** 🎉
-- ✅ 11 categorias padrão pré-configuradas
-- ✅ Listagem com ícones e cores
-- ✅ Filtros por tipo de categoria
-- ✅ Estatísticas de categorias
-- ✅ CRUD COMPLETO! Criar, editar e deletar categorias
-- ✅ Seletor de ícone (emojis)
-- ✅ Seletor de cor (palette)
-- ✅ Validações de nome único
-- ✅ Feedback com Toast
-
-**📊 Relatórios (Reports)**
-- ✅ Exportar Relatório em TXT
-- ✅ 3 Gráficos interativos otimizados (Pizza, Barras, Linha)
-- ✅ Seletor de mês
-- ✅ Resumo mensal detalhado
-- ✅ Despesas por categoria com percentuais
-- ✅ Top 5 maiores despesas
-- ✅ Queries paralelas para melhor performance
-
-**🎯 Metas (Goals)**
-- ✅ Sistema completo de metas financeiras
-- ✅ 2 tipos de metas (Economia e Limite de Gastos)
-- ✅ Cálculo automático de progresso
-- ✅ Barra de progresso visual colorida
-- ✅ Validações de período e valores
-- ✅ Filtros: Todas/Ativas/Finalizadas
-- ✅ Feedback com Toast
-
-**🔄 Recorrências (Recurrences) - COMPLETA!** 🎉
-- ✅ Listagem completa com filtros
-- ✅ Modal de criar/editar completo
-- ✅ 4 frequências disponíveis
-- ✅ Seletor de data inicial interativo
-- ✅ Processamento automático e manual
-- ✅ Confirmação de valor para valores variáveis
-- ✅ Seção de pendentes
-- ✅ Notificações visuais (Toast!)
-
-**💳 Cartões de Crédito - 75% COMPLETO!** 💳
-- ✅ Tela de listagem de cartões com visual de cartão físico
+**💳 Cartões de Crédito - 85% COMPLETO!** 💳
+- ✅ Tela de listagem com visual de cartão físico
 - ✅ Modal criar/editar cartão completo
 - ✅ Sistema de faturas (geração automática)
 - ✅ Lançar gastos no cartão
-- ✅ **Sistema de Parcelas (2x até 24x)** 🆕
-- ✅ **Preview de parcelas em tempo real** 🆕
-- ✅ **Distribuição automática nas faturas** 🆕
-- ✅ Calcular limite disponível com barra de progresso visual
-- ✅ Transações de cartão filtradas corretamente
-- ✅ Relatórios e metas excluem transações de cartão
+- ✅ **Sistema de Parcelas COMPLETO (2x até 24x)** 🎉
+  - ✅ Criar compras parceladas
+  - ✅ Preview em tempo real
+  - ✅ Distribuição automática nas faturas
+  - ✅ **Badge visual (📊 1/12)** 🆕
+  - ✅ **Modal de detalhes completo** 🆕
+  - ✅ **Agrupamento visual** 🆕
+  - ✅ **Progresso com barra animada** 🆕
+  - ✅ **Cancelar parcelas futuras** 🆕
+- ✅ Calcular limite disponível
+- ✅ Barra de progresso visual do limite
+- ✅ Transações filtradas corretamente
 - ✅ Modal de detalhes da fatura
 - ✅ Excluir transações da fatura
 - ✅ Pagamento de fatura completo
 - ✅ Alertas visuais de limite
 - ✅ Feedback com Toast
 
-**⚙️ Configurações (Settings)**
-- ✅ Informações do Usuário
-- ✅ Estatísticas do Database
-- ✅ Backup Completo em JSON
-- ✅ Restauração de Backup com preview
-- ✅ Sobre o App
-- ✅ Feedback com Toast
+### 📊 Todas as Outras Funcionalidades
+*(Ver seção completa no final do documento)*
 
 ---
 
-## 📋 FUNCIONALIDADES PENDENTES
+## 📋 FUNCIONALIDADES PENDENTES - FASE 11B
 
-### 🔴 **PRIORIDADE ALTA** (Impacto Grande no Uso Diário)
+### 🔥 **FASE 11B: Completar Cartões de Crédito** (PRÓXIMA FASE!)
 
-#### 1️⃣ **RF04.5 - Sistema de Parcelas (Melhorias)** 📊
-**Status:** ✅ 70% Implementado (Etapas 1 e 2 concluídas)  
+**Status:** 🟡 15% restante para completar  
+**Estimativa Total:** 2-3 dias  
+**Impacto:** 🎯🎯🎯🎯🎯 MUITO ALTO  
+
+Agora que o sistema de parcelas está completo, precisamos finalizar os controles de limite e dashboard.
+
+---
+
+#### 📊 **Tarefa 1: Limite por Fatura Mensal** (RF04.8)
 **Complexidade:** ⭐⭐ (Baixa-Média)  
-**Impacto:** 🎯🎯🎯🎯 (Alto)  
-**Estimativa:** 1-2 dias
+**Tempo:** ~4 horas  
+**Impacto:** 🎯🎯🎯🎯 Alto
 
-**O que foi feito:**
-- ✅ Criar compras parceladas (2x a 24x)
-- ✅ Preview em tempo real
-- ✅ Distribuição automática em faturas
-- ✅ Identificação de parcelas (1/12, 2/12...)
+**Objetivo:** Permitir definir um limite mensal de gastos por fatura, além do limite total do cartão.
 
-**O que falta (Etapa 3):**
-- [ ] Editar parcelas futuras (cancelar/modificar)
-- [ ] Visualização agrupada de parcelas da mesma compra
-- [ ] Badge visual para identificar parcelas na lista
-- [ ] Progresso de parcelas pagas (2/12 pagas)
+**O que implementar:**
+1. ✅ Campo `monthly_limit` no model CreditCard (opcional, padrão: null)
+2. ✅ Adicionar no modal de criar/editar cartão:
+   - Toggle "Definir limite mensal?"
+   - Input de valor do limite mensal
+   - Texto explicativo: "Limite de gastos permitido por mês, independente do limite total"
+3. ✅ Validação ao lançar gasto:
+   - Verificar se a fatura atual ultrapassaria o limite mensal
+   - Mostrar alert: "Limite mensal da fatura atingido (R$ X de R$ Y)"
+   - Permitir forçar lançamento (com confirmação)
+4. ✅ Visual no header do cartão:
+   - Mostrar limite mensal se definido
+   - "Limite Total: R$ 5.000 | Limite Mensal: R$ 1.500"
+5. ✅ Barra de progresso dupla (opcional):
+   - Verde: % do limite total usado
+   - Azul: % do limite mensal usado
 
-**Motivo:** Tornar gestão de parcelas ainda mais completa e visual.
+**Arquivos a modificar:**
+- `src/database/models/CreditCard.ts` (adicionar campo)
+- `src/database/schemas/index.ts` (atualizar schema para v9)
+- `src/components/CreditCardModal.tsx` (adicionar inputs)
+- `src/components/CreditCardExpenseModal.tsx` (adicionar validação)
+- `src/screens/CreditCardsScreen.tsx` (mostrar limite mensal)
+
+**Benefício:** Controle mais fino dos gastos, evitando surpresas na fatura.
 
 ---
 
-#### 2️⃣ **RF04.8-11 - Melhorias de Controle de Limite** 💳
-**Status:** ❌ Não implementado  
+#### 🔒 **Tarefa 2: Liberação de Limite Após Pagamento** (RF04.9)
 **Complexidade:** ⭐⭐⭐ (Média)  
-**Impacto:** 🎯🎯🎯🎯 (Alto)  
-**Estimativa:** 2-3 dias
-
-**O que falta:**
-- [ ] **RF04.8** - Limite por fatura mensal (opcional)
-- [ ] **RF04.9** - Limite só disponível após pagamento da fatura
-- [ ] **RF04.10** - Bloqueio de lançamento por limite insuficiente
-- [ ] **RF04.11** - Alerta de limite de fatura
-
----
-
-#### 3️⃣ **RF02.7 - Sistema de Parcelas Geral** 📊
-**Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐ (Baixa - base já existe)  
-**Impacto:** 🎯🎯🎯🎯 (Alto)  
-**Estimativa:** 2-3 dias
-
-**O que falta:**
-- [ ] Dividir despesa em parcelas (transações normais, não cartão)
-- [ ] Criar transações futuras automaticamente
-- [ ] Identificar parcela (1/12, 2/12, etc)
-- [ ] Editar/cancelar parcelas futuras
-- [ ] Visualização de parcelas pendentes
-
-**Nota:** Pode reutilizar muita coisa do sistema de parcelas do cartão!
-
----
-
-### 🟡 **PRIORIDADE MÉDIA** (Melhorias Importantes)
-
-#### 4️⃣ **RF04.6 - Dashboard por Cartão** 📊
-**Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐⭐ (Média)  
-**Impacto:** 🎯🎯🎯 (Médio)  
-**Estimativa:** 2-3 dias
-
-**O que falta:**
-- [ ] Tela específica para cada cartão
-- [ ] Gráficos de gastos por categoria
-- [ ] Evolução mensal de gastos
-- [ ] Histórico de faturas pagas
-
----
-
-#### 5️⃣ **RF05 - Sistema de Notificações Push** 🔔
-**Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐⭐⭐ (Alta)  
-**Impacto:** 🎯🎯🎯🎯 (Alto)  
-**Estimativa:** 4-5 dias
-
-**O que falta:**
-- [ ] React Native Push Notification
-- [ ] Alertas de vencimento de contas
-- [ ] Alertas de faturas de cartão
-- [ ] Alertas de orçamento ultrapassado
-- [ ] Configuração de alertas (on/off)
-- [ ] Horário preferencial
-- [ ] Notificações mesmo com app fechado
-
----
-
-#### 6️⃣ **RF02.5 - Anexar Comprovantes/Fotos** 📷
-**Status:** ❌ Não implementado  
-**Complexidade:** ⭐⭐⭐ (Média)  
-**Impacto:** 🎯🎯🎯 (Médio)  
-**Estimativa:** 2-3 dias
-
-**O que falta:**
-- [ ] Capturar foto da câmera
-- [ ] Selecionar da galeria
-- [ ] Armazenar localmente
-- [ ] Visualizar comprovantes
-- [ ] Excluir comprovantes
-- [ ] Backup de imagens
-
----
-
-#### 7️⃣ **RF06.5 - Exportar Relatórios em PDF** 📄
-**Status:** ⚠️ Exporta TXT e CSV  
-**Complexidade:** ⭐⭐⭐ (Média)  
-**Impacto:** 🎯🎯🎯 (Médio)  
-**Estimativa:** 2-3 dias
-
-**O que falta:**
-- [ ] Biblioteca de geração de PDF
-- [ ] Template de relatório formatado
-- [ ] Incluir gráficos no PDF
-- [ ] Formatação profissional
-- [ ] Exportar para Downloads
-
----
-
-### 🟢 **PRIORIDADE BAIXA** (Polimento e Features Extras)
-
-#### 8️⃣ **RF08 - Configurações Avançadas** ⚙️
-**Complexidade:** ⭐⭐ (Baixa-Média)  
-**Impacto:** 🎯🎯 (Baixo-Médio)  
-**Estimativa:** 3-4 dias
-
-**O que falta:**
-- [ ] Escolher moeda padrão
-- [ ] Tema escuro/claro
-- [ ] Idioma (PT/EN)
-- [ ] Editar perfil do usuário
-- [ ] Tutorial inicial (onboarding)
-
----
-
-#### 9️⃣ **RF01 - Autenticação e Segurança Completa** 🔐
-**Status:** ⚠️ Usuário único básico  
-**Complexidade:** ⭐⭐⭐⭐⭐ (Muito Alta)  
-**Impacto:** 🎯🎯🎯 (Médio - app offline funciona bem)  
-**Estimativa:** 6-8 dias
-
-**O que falta:**
-- [ ] Login com email/senha
-- [ ] Cadastro de múltiplos usuários
-- [ ] PIN (4-6 dígitos)
-- [ ] Autenticação biométrica
-- [ ] Redefinição de senha
-- [ ] Bloqueio após tentativas
-- [ ] Logout automático
-- [ ] Criptografia AES-256
-
----
-
-#### 🔟 **RD02 - Inteligência e Automação** 💡
-**Complexidade:** ⭐⭐⭐⭐ (Alta)  
-**Impacto:** 🎯🎯 (Baixo-Médio)  
-**Estimativa:** 5-6 dias
-
-**O que falta:**
-- [ ] Sugestão de reserva de emergência
-- [ ] Alerta: gastos > 70% da renda
-- [ ] Categorização automática (ML)
-- [ ] Insights financeiros
-- [ ] Dicas de economia personalizadas
-
----
-
-#### 1️⃣1️⃣ **RF07 - Sincronização com Backend** ☁️
-**Complexidade:** ⭐⭐⭐⭐⭐ (Muito Alta)  
-**Impacto:** 🎯🎯 (Baixo - app offline funciona 100%)  
-**Estimativa:** 10-15 dias
-
-**O que falta:**
-- [ ] Backend (Node.js/Firebase)
-- [ ] API REST
-- [ ] Sincronização automática
-- [ ] Resolver conflitos
-- [ ] Indicador visual de sync
-- [ ] Multi-dispositivo
-
----
-
-## 📈 ROADMAP SUGERIDO (ATUALIZADO)
-
-### ✅ **FASE 10: Melhorias de UX Críticas** (CONCLUÍDA!)
-**Tempo gasto:** 2-3 dias  
-**Status:** ✅✅✅ 100% Implementada!
-
----
-
-### ✅ **FASE 11A: Sistema de Parcelas no Cartão** (CONCLUÍDA!)
-**Tempo gasto:** 2 dias  
-**Status:** ✅✅✅ 70% Implementada!
-
-**Implementado:**
-1. ✅ Estrutura de dados (Schema v8)
-2. ✅ Interface de usuário (seletor de parcelas)
-3. ✅ Lógica de divisão automática
-
-**Resultado:** 🚀🚀🚀🚀🚀 Compras parceladas funcionando!
-
----
-
-### **🔥 FASE 11B: Completar Cartões de Crédito** (PRÓXIMA!)
-**Estimativa:** 3-4 dias  
+**Tempo:** ~6 horas  
 **Impacto:** 🎯🎯🎯🎯🎯 Muito Alto
 
-**Implementar:**
-1. 📊 Melhorias de Parcelas - Editar/Cancelar (1 dia)
-2. 🎚️ Melhorias de Controle de Limite (2 dias)
-3. 📊 Dashboard por Cartão (1-2 dias)
+**Objetivo:** O limite só deve ser liberado quando a fatura for marcada como paga, não automaticamente.
 
-**Resultado:** Gestão 100% completa de cartões de crédito
+**O que implementar:**
+1. ✅ Alterar lógica de `getCreditCardAvailableLimit()`:
+   - **Atual:** Soma faturas com status 1 (aberta) e 2 (fechada)
+   - **Novo:** Somar apenas faturas com status 1 (aberta) e 2 (fechada)
+   - Faturas com status 3 (paga) NÃO devem contar no limite usado
+   
+2. ✅ Atualizar método `payBill()`:
+   - Ao marcar fatura como paga (status 3), o limite é automaticamente liberado
+   - Adicionar log: "✅ Limite liberado: R$ X"
+   
+3. ✅ Visual na tela de faturas:
+   - Mostrar impacto no limite disponível
+   - "Ao pagar esta fatura, R$ X será liberado no limite"
+
+4. ✅ Teste de validação:
+   - Cartão com limite R$ 1.000
+   - Gasto de R$ 800 (fatura aberta)
+   - Limite disponível: R$ 200 ✅
+   - Pagar fatura
+   - Limite disponível: R$ 1.000 ✅
+
+**Arquivos a modificar:**
+- `src/database/index.ts` (método `getCreditCardAvailableLimit`)
+- `src/screens/CreditCardBillsScreen.tsx` (visual de liberação)
+
+**Benefício:** Evita que usuário ultrapasse o limite real ao não pagar faturas antigas.
 
 ---
 
-### **Fase 12: Parcelas Gerais e Comprovantes**
-**Estimativa:** 4-5 dias  
+#### 🚫 **Tarefa 3: Bloqueio por Limite Insuficiente** (RF04.10)
+**Complexidade:** ⭐⭐ (Baixa-Média)  
+**Tempo:** ~3 horas  
 **Impacto:** 🎯🎯🎯🎯 Alto
 
-- 📊 Sistema de parcelas para transações normais (2 dias)
-- 📷 Anexar comprovantes/fotos (2-3 dias)
+**Objetivo:** Bloquear lançamento de gastos quando não houver limite disponível.
+
+**O que implementar:**
+1. ✅ Validação ANTES de criar transação:
+   ```typescript
+   const { available } = await DatabaseService.getCreditCardAvailableLimit(cardId);
+   
+   if (amount > available) {
+     Alert.alert(
+       'Limite Insuficiente',
+       `Você não tem limite disponível para esta compra.\n\n` +
+       `Valor: ${formatMoney(amount)}\n` +
+       `Limite disponível: ${formatMoney(available)}\n\n` +
+       `Pague suas faturas anteriores para liberar limite.`,
+       [
+         { text: 'Ver Faturas', onPress: () => navigation.navigate('Bills') },
+         { text: 'OK', style: 'cancel' }
+       ]
+     );
+     return; // Bloqueia criação
+   }
+   ```
+
+2. ✅ Adicionar no modal de lançamento:
+   - Mostrar limite disponível no topo
+   - Atualizar em tempo real conforme digita o valor
+   - Destacar em vermelho se valor > limite
+
+3. ✅ Tratamento de parcelas:
+   - Validar limite considerando TODAS as parcelas futuras
+   - Exemplo: 12x de R$ 100 = verificar se há R$ 1.200 de limite
+
+**Arquivos a modificar:**
+- `src/components/CreditCardExpenseModal.tsx` (validação)
+- `src/database/index.ts` (validação no método create)
+
+**Benefício:** Previne estourar o limite do cartão.
 
 ---
 
-### **Fase 13: Notificações e Alertas**
-**Estimativa:** 4-5 dias  
-**Impacto:** 🎯🎯🎯🎯 Alto
-
-- 🔔 Push notifications
-- ⏰ Alertas inteligentes
-
----
-
-### **Fase 14: Polimento Final**
-**Estimativa:** 5-6 dias  
+#### ⚠️ **Tarefa 4: Alerta de Limite da Fatura** (RF04.11)
+**Complexidade:** ⭐ (Baixa)  
+**Tempo:** ~2 horas  
 **Impacto:** 🎯🎯🎯 Médio
 
-- 🎨 Tema escuro
-- 🌍 Multi-idioma
-- 📄 Exportar PDF
-- ⚙️ Configurações avançadas
+**Objetivo:** Alertar visualmente quando a fatura atual está próxima de um limite.
+
+**O que implementar:**
+1. ✅ Alerta em 3 níveis:
+   - 🟡 **70% do limite:** Aviso amarelo
+   - 🟠 **85% do limite:** Alerta laranja
+   - 🔴 **95% do limite:** Alerta vermelho crítico
+
+2. ✅ Mostrar na tela de faturas:
+   - Banner de aviso na fatura aberta
+   - "⚠️ Atenção: Você já gastou 85% do limite desta fatura"
+   
+3. ✅ Toast ao lançar gasto:
+   - Se após lançamento atingir threshold, mostrar toast
+   - "⚠️ Você atingiu 70% do limite do cartão"
+
+4. ✅ Visual no card do cartão (lista principal):
+   - Badge de status colorido
+   - 🟢 < 50%
+   - 🟡 50-85%
+   - 🔴 > 85%
+
+**Arquivos a modificar:**
+- `src/screens/CreditCardBillsScreen.tsx` (banner)
+- `src/screens/CreditCardsScreen.tsx` (badge)
+- `src/components/CreditCardExpenseModal.tsx` (toast)
+
+**Benefício:** Consciência visual do uso do limite.
 
 ---
 
-### **Fase 15+: Futuro (Opcional)**
-- 🔐 Autenticação completa
-- 💡 Inteligência/ML
-- ☁️ Backend e Sync
+#### 📊 **Tarefa 5 (OPCIONAL): Dashboard por Cartão** (RF04.6)
+**Complexidade:** ⭐⭐⭐ (Média)  
+**Tempo:** ~8 horas  
+**Impacto:** 🎯🎯🎯 Médio
+
+**Objetivo:** Tela dedicada para análise detalhada de cada cartão.
+
+**O que implementar:**
+1. ✅ Nova tela `CreditCardDashboardScreen`:
+   - Header com info do cartão
+   - 3 gráficos:
+     - **Pizza:** Gastos por categoria no mês
+     - **Barras:** Evolução mensal (últimos 6 meses)
+     - **Linha:** Tendência de gastos
+   
+2. ✅ Estatísticas:
+   - Média mensal de gastos
+   - Maior gasto do mês
+   - Categoria mais frequente
+   - Comparativo mês atual vs anterior
+
+3. ✅ Histórico de faturas:
+   - Lista das últimas 12 faturas
+   - Status de cada uma
+   - Total pago no ano
+
+4. ✅ Navegação:
+   - Botão "📊 Ver Dashboard" na tela de detalhes do cartão
+
+**Arquivos a criar:**
+- `src/screens/CreditCardDashboardScreen.tsx` (novo)
+- Adicionar rota no `AppNavigator.tsx`
+
+**Benefício:** Análise profunda dos gastos por cartão.
 
 ---
 
-## 📊 ESTATÍSTICAS DO PROJETO
+## 📅 **CRONOGRAMA SUGERIDO - FASE 11B**
 
-**Total de Requisitos (especificacao-requisitos.md):** ~50
-- ✅ **Implementados:** ~30 (60%)
-- ⏳ **Pendentes:** ~20 (40%)
+### Dia 1 (4-5 horas)
+- ✅ Tarefa 1: Limite por Fatura Mensal (~4h)
+- ☕ Break
 
-**Por Prioridade:**
-- 🔴 **Alta:** 3 features (~6 dias)
-- 🟡 **Média:** 4 features (~13 dias)
-- 🟢 **Baixa:** 3 features (~24 dias)
+### Dia 2 (6-7 horas)
+- ✅ Tarefa 2: Liberação Após Pagamento (~6h)
+- ☕ Break
 
-**Tempo Total Estimado:** ~43 dias de trabalho
+### Dia 3 (5-6 horas)
+- ✅ Tarefa 3: Bloqueio por Limite (~3h)
+- ✅ Tarefa 4: Alertas de Limite (~2h)
+- ✅ Testes gerais (~1h)
+
+### Dia 4 (OPCIONAL - 8 horas)
+- ✅ Tarefa 5: Dashboard por Cartão (~8h)
+
+**Total:** 2-3 dias obrigatórios + 1 dia opcional
+
+---
+
+## 🎯 **RESULTADO ESPERADO PÓS FASE 11B**
+
+### Antes (Fase 11A):
+- ✅ 85% dos cartões implementado
+- ✅ Sistema de parcelas completo
+- ⚠️ Controle de limite básico
+
+### Depois (Fase 11B):
+- ✅ **95-100% dos cartões implementado**
+- ✅ Sistema de parcelas completo
+- ✅ **Controle de limite ROBUSTO**
+- ✅ **Limite mensal opcional**
+- ✅ **Bloqueio inteligente**
+- ✅ **Alertas visuais**
+- ✅ **Dashboard completo (opcional)**
+
+**🎉 Cartões de Crédito TOTALMENTE COMPLETOS e prontos para uso profissional!**
+
+---
+
+## 📊 ESTATÍSTICAS DO PROJETO (ATUALIZADAS)
+
+**Total de Requisitos:** ~50
+- ✅ **Implementados:** ~32 (64%)
+- ⏳ **Pendentes:** ~18 (36%)
+
+**Cartões de Crédito:**
+- ✅ **Fase 11A (Parcelas):** 100% ✅
+- 🟡 **Fase 11B (Limite/Dashboard):** 0% (próxima!)
+- **Total Cartões:** 85% → 95-100% após Fase 11B
 
 **Status Atual:**
-- ✅ **8 telas** implementadas
-- ✅ **17 componentes** (10 modais/gráficos + 7 comuns)
+- ✅ **8 telas** + 1 nova (dashboard opcional)
+- ✅ **18 componentes** (incluindo InstallmentDetailsModal)
 - ✅ **8 models** completos
-- ✅ **50+ métodos** no DatabaseService (incluindo parcelas!)
-- ✅ **~13.000 linhas** de código
-- ✅ **APK funcional** testado em dispositivo real
-- ✅ **UX profissional** com Toast, CRUD de categorias e Sistema de Parcelas
-- ✅ **Schema v8** com suporte a parcelas
+- ✅ **55+ métodos** no DatabaseService
+- ✅ **~14.000 linhas** de código
+- ✅ **Schema v8** (v9 na Fase 11B)
 
 ---
 
@@ -480,31 +380,39 @@
 
 ### **O App HOJE:**
 - ✅ **100% funcional** para uso pessoal
-- ✅ **Core completo:** Contas, Transações, Categorias (CRUD completo!), Metas, Recorrências
-- ✅ **UX profissional:** Toast Messages, Seletor de Período, Performance otimizada
-- ✅ **Recursos avançados:** Filtros, Relatórios, Gráficos, Backup
-- ✅ **Cartões de Crédito:** 75% implementado (agora com parcelas!)
-- ✅ **Sistema de Parcelas:** Criar compras de 2x a 24x
+- ✅ **Core completo:** Contas, Transações, Categorias, Metas, Recorrências
+- ✅ **UX profissional:** Toast, CRUD completo, Performance otimizada
+- ✅ **Cartões:** 85% implementado
+- ✅ **Sistema de Parcelas:** 95% COMPLETO! 🎉
 - ✅ **Totalmente offline**
 - ✅ **Testado em dispositivo real**
 
-### **✅ Recém-Implementado (25/10/2025):**
-1. ✅ **Sistema de Parcelas** - Parcelar compras no cartão (2x a 24x)
-2. ✅ **Preview em Tempo Real** - Mostra valor e datas das parcelas
-3. ✅ **Distribuição Automática** - Parcelas nas faturas futuras
+### **✅ Recém-Implementado (26/10/2025):**
+1. ✅ **Badge Visual** - Identificação de parcelas (📊 1/12)
+2. ✅ **Modal de Detalhes** - Agrupamento e progresso visual
+3. ✅ **Cancelamento** - Parcelas futuras com um clique
+4. ✅ **Progresso Animado** - Barra visual roxa
+5. ✅ **Interação Fluida** - Navegação entre modais
 
 ### **🎯 Próximo Passo:**
-👉 **Completar Fase 11B (3-4 dias)** - Finalizar Cartões com edição de parcelas e controle de limite!
+👉 **FASE 11B (2-3 dias)** - Finalizar Cartões com:
+- Limite mensal
+- Bloqueio inteligente
+- Alertas visuais
+- Dashboard (opcional)
+
+**Resultado:** 💳 Gestão de Cartões 100% COMPLETA! 🎉
 
 ---
 
-**📱 App Mobile Finance Manager v1.2.0**  
+**📱 App Mobile Finance Manager v1.2.1**  
 **🚀 Pronto para uso diário | 🔧 Em evolução constante**  
-**📊 60% dos requisitos implementados | ⚡ 100% funcional**  
-**💳 Próximo: Completar gestão de cartões de crédito**
-
-**🎯 Meta atual: Completar gestão de cartões de crédito (75% → 95%)!**
+**📊 64% dos requisitos implementados | ⚡ 100% funcional**  
+**💳 Sistema de Parcelas: 95% COMPLETO**  
+**🎯 Próximo: Fase 11B - Finalizar Controle de Limite (2-3 dias)**
 
 ---
 
-**📝 Documentação de Testes:** Veja `TEST_INSTALLMENTS.md` para roteiro completo de testes do sistema de parcelas.
+**📝 Documentação:**
+- `IMPLEMENTACAO_ETAPA3_PARCELAS.md` - Detalhes da Etapa 3
+- `TEST_INSTALLMENTS.md` - Roteiro de testes de parcelas

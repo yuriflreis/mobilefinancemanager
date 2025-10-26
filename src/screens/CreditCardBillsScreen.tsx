@@ -13,6 +13,7 @@ import {
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
+import InstallmentDetailsModal from '../components/InstallmentDetailsModal';
 import type { CreditCardBill } from '../database/models/CreditCardBill';
 import type { CreditCard } from '../database/models/CreditCard';
 import type { Transaction } from '../database/models/Transaction';
@@ -32,6 +33,9 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const [billToPay, setBillToPay] = useState<CreditCardBill | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // NOVO: Estado para modal de detalhes de parcelas
+  const [installmentModalVisible, setInstallmentModalVisible] = useState(false);
+  const [selectedInstallmentTransaction, setSelectedInstallmentTransaction] = useState<Transaction | null>(null);
 
   useEffect(() => {
     loadData();
@@ -108,10 +112,44 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     setBillTransactions([]);
   };
 
+  // NOVO: Abrir modal de detalhes de parcelas
+  const handleOpenInstallmentDetails = (transaction: Transaction) => {
+    setSelectedInstallmentTransaction(transaction);
+    setInstallmentModalVisible(true);
+  };
+
+  // NOVO: Fechar modal de detalhes de parcelas
+  const handleCloseInstallmentDetails = () => {
+    setInstallmentModalVisible(false);
+    setSelectedInstallmentTransaction(null);
+  };
+
+  // NOVO: Callback quando parcelas são atualizadas
+  const handleInstallmentsUpdated = () => {
+    // Recarregar transações da fatura se o modal de detalhes estiver aberto
+    if (selectedBill) {
+      DatabaseService.getBillTransactions(selectedBill.id).then(transactions => {
+        setBillTransactions(transactions);
+      });
+    }
+    // Recarregar dados gerais
+    loadData();
+  };
+
   const handleDeleteTransaction = (transaction: Transaction) => {
     // Verificar se a fatura já foi paga
     if (selectedBill && selectedBill.status === 3) {
       ToastService.error('Não é possível excluir transações de faturas pagas');
+      return;
+    }
+
+    // Se for parcela, avisar que deve usar o modal de detalhes
+    if (transaction.isInstallment) {
+      Alert.alert(
+        'Transação Parcelada',
+        'Para cancelar parcelas futuras, clique na transação para ver os detalhes.',
+        [{ text: 'OK' }]
+      );
       return;
     }
 
@@ -257,9 +295,28 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     const category = categories.find(c => c.id === item.categoryId);
     
     return (
-      <View style={styles.transactionItem}>
+      <TouchableOpacity
+        style={styles.transactionItem}
+        // NOVO: Se for parcela, permite clicar para ver detalhes
+        onPress={() => {
+          if (item.isInstallment) {
+            handleOpenInstallmentDetails(item);
+          }
+        }}
+        activeOpacity={item.isInstallment ? 0.7 : 1}
+      >
         <View style={styles.transactionInfo}>
-          <Text style={styles.transactionDesc}>{item.description}</Text>
+          <View style={styles.transactionDescRow}>
+            <Text style={styles.transactionDesc}>{item.description}</Text>
+            {/* NOVO: Badge visual para parcelas */}
+            {item.isInstallment && (
+              <View style={styles.installmentBadge}>
+                <Text style={styles.installmentBadgeText}>
+                  📊 {item.installmentLabel}
+                </Text>
+              </View>
+            )}
+          </View>
           <View style={styles.transactionMeta}>
             {category && (
               <View style={[styles.categoryBadge, { backgroundColor: category.color }]}>
@@ -282,7 +339,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
             <Text style={styles.deleteButtonText}>🗑️</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -414,6 +471,14 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         onClose={handleCloseExpenseModal}
         onSave={handleSaveExpense}
         preSelectedCardId={creditCardId}
+      />
+
+      {/* NOVO: Modal de Detalhes de Parcelas */}
+      <InstallmentDetailsModal
+        visible={installmentModalVisible}
+        onClose={handleCloseInstallmentDetails}
+        transaction={selectedInstallmentTransaction}
+        onUpdate={handleInstallmentsUpdated}
       />
 
       {/* Modal de Pagamento */}
@@ -695,11 +760,31 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 12,
   },
+  // NOVO: Linha da descrição com badge
+  transactionDescRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+    flexWrap: 'wrap',
+  },
   transactionDesc: {
     fontSize: 14,
     fontWeight: '600',
     color: '#212121',
-    marginBottom: 4,
+    marginRight: 8,
+  },
+  // NOVO: Badge de parcela
+  installmentBadge: {
+    backgroundColor: '#E1BEE7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginLeft: 4,
+  },
+  installmentBadgeText: {
+    fontSize: 11,
+    color: '#7B1FA2',
+    fontWeight: '600',
   },
   transactionMeta: {
     flexDirection: 'row',

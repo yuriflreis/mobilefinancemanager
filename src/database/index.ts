@@ -2226,6 +2226,148 @@ export const DatabaseService = {
     }
   },
 
+  // ============= GESTÃO DE PARCELAS =============
+
+  /**
+   * Busca todas as parcelas de uma mesma compra parcelada
+   * @param description - Descrição base da compra (sem o número da parcela)
+   * @param creditCardId - ID do cartão
+   * @returns Array com todas as parcelas da compra
+   */
+  async getInstallmentGroup(description: string, creditCardId: string): Promise<Transaction[]> {
+    try {
+      // Buscar todas as transações do cartão que contenham a descrição base
+      const allTransactions = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('credit_card_id', creditCardId),
+          Q.where('installment_number', Q.notEq(null)),
+        )
+        .fetch();
+
+      // Filtrar manualmente pelas que têm a mesma descrição base
+      // Remover o " (X/Y)" do final para comparar
+      const filtered = allTransactions.filter(txn => {
+        const baseDesc = txn.description.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+        return baseDesc === description;
+      });
+
+      // Ordenar por número da parcela
+      return filtered.sort((a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0));
+    } catch (error) {
+      console.error('❌ Erro ao buscar grupo de parcelas:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Calcula progresso de parcelas pagas
+   * @param description - Descrição base da compra
+   * @param creditCardId - ID do cartão
+   * @returns Objeto com total, pagas e progresso percentual
+   */
+  async getInstallmentProgress(description: string, creditCardId: string): Promise<{
+    total: number;
+    paid: number;
+    percentage: number;
+    remaining: number;
+  }> {
+    try {
+      const installments = await this.getInstallmentGroup(description, creditCardId);
+      
+      if (installments.length === 0) {
+        return { total: 0, paid: 0, percentage: 0, remaining: 0 };
+      }
+
+      const now = Date.now();
+      
+      // Contar parcelas que já passaram da data (consideradas pagas)
+      const paid = installments.filter(inst => inst.transactionDate <= now).length;
+      const total = installments.length;
+      const remaining = total - paid;
+      const percentage = total > 0 ? (paid / total) * 100 : 0;
+
+      return { total, paid, percentage, remaining };
+    } catch (error) {
+      console.error('❌ Erro ao calcular progresso de parcelas:', error);
+      return { total: 0, paid: 0, percentage: 0, remaining: 0 };
+    }
+  },
+
+  /**
+   * Cancela parcelas futuras de uma compra parcelada
+   * @param description - Descrição base da compra
+   * @param creditCardId - ID do cartão
+   * @param fromInstallment - A partir de qual parcela cancelar (opcional, default: próxima)
+   * @returns Número de parcelas canceladas
+   */
+  async cancelFutureInstallments(
+    description: string,
+    creditCardId: string,
+    fromInstallment?: number,
+  ): Promise<number> {
+    try {
+      const installments = await this.getInstallmentGroup(description, creditCardId);
+      
+      if (installments.length === 0) {
+        console.log('⚠️ Nenhuma parcela encontrada para cancelar');
+        return 0;
+      }
+
+      const now = Date.now();
+      let canceledCount = 0;
+
+      // Determinar a partir de qual parcela cancelar
+      const startFrom = fromInstallment || 
+        (installments.find(inst => inst.transactionDate > now)?.installmentNumber || installments.length + 1);
+
+      console.log(`🔴 Cancelando parcelas a partir de ${startFrom}/${installments[0].totalInstallments}`);
+
+      for (const installment of installments) {
+        // Só cancela parcelas futuras
+        if (installment.transactionDate > now && (installment.installmentNumber || 0) >= startFrom) {
+          // Buscar fatura e subtrair o valor
+          const { referenceMonth } = this.calculateBillPeriod(
+            new Date(installment.transactionDate),
+            (await database.get<CreditCard>('credit_cards').find(creditCardId)).closingDay,
+          );
+
+          const bills = await database
+            .get<CreditCardBill>('credit_card_bills')
+            .query(
+              Q.where('credit_card_id', creditCardId),
+              Q.where('reference_month', referenceMonth),
+            )
+            .fetch();
+
+          if (bills.length > 0) {
+            const bill = bills[0];
+            await database.write(async () => {
+              await bill.update(() => {
+                bill.totalAmount = Math.max(0, bill.totalAmount - installment.amount);
+                bill.syncStatus = 1;
+              });
+            });
+          }
+
+          // Deletar a transação
+          await database.write(async () => {
+            await installment.markAsDeleted();
+          });
+
+          canceledCount++;
+          console.log(`✅ Parcela ${installment.installmentNumber} cancelada`);
+        }
+      }
+
+      console.log(`✅ Total de ${canceledCount} parcelas canceladas`);
+      return canceledCount;
+    } catch (error) {
+      console.error('❌ Erro ao cancelar parcelas futuras:', error);
+      throw error;
+    }
+  },
+
   // ============= UTILITÁRIOS =============
 
   /**
