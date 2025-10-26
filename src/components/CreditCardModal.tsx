@@ -49,6 +49,8 @@ export default function CreditCardModal({
 }: CreditCardModalProps) {
   const [name, setName] = useState('');
   const [limitAmount, setLimitAmount] = useState<number>(0); // CORRIGIDO: number
+  const [hasMonthlyLimit, setHasMonthlyLimit] = useState(false);
+  const [monthlyLimit, setMonthlyLimit] = useState<number>(0);
   const [closingDay, setClosingDay] = useState(10);
   const [dueDay, setDueDay] = useState(20);
   const [brand, setBrand] = useState('visa');
@@ -60,6 +62,8 @@ export default function CreditCardModal({
     if (creditCard) {
       setName(creditCard.name);
       setLimitAmount(creditCard.limitAmount); // CORRIGIDO: usar direto
+      setHasMonthlyLimit(!!creditCard.monthlyLimit);
+      setMonthlyLimit(creditCard.monthlyLimit || 0);
       setClosingDay(creditCard.closingDay);
       setDueDay(creditCard.dueDay);
       setBrand(creditCard.brand || 'visa');
@@ -73,6 +77,8 @@ export default function CreditCardModal({
   const resetForm = useCallback(() => {
     setName('');
     setLimitAmount(0); // CORRIGIDO: 0 em vez de ''
+    setHasMonthlyLimit(false);
+    setMonthlyLimit(0);
     setClosingDay(10);
     setDueDay(20);
     setBrand('visa');
@@ -112,8 +118,18 @@ export default function CreditCardModal({
       return false;
     }
 
+    if (hasMonthlyLimit && (isNaN(monthlyLimit) || monthlyLimit <= 0)) {
+      Alert.alert('Erro', 'Informe um limite mensal válido');
+      return false;
+    }
+
+    if (hasMonthlyLimit && monthlyLimit > limitAmount) {
+      Alert.alert('Erro', 'Limite mensal não pode ser maior que o limite total');
+      return false;
+    }
+
     return true;
-  }, [name, limitAmount, closingDay, dueDay, lastFourDigits]);
+  }, [name, limitAmount, closingDay, dueDay, lastFourDigits, hasMonthlyLimit, monthlyLimit]);
 
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
@@ -128,6 +144,7 @@ export default function CreditCardModal({
         await DatabaseService.updateCreditCard(creditCard.id, {
           name: name.trim(),
           limitAmount: limitAmount, // CORRIGIDO: usar direto
+          monthlyLimit: hasMonthlyLimit ? monthlyLimit : undefined,
           closingDay,
           dueDay,
           brand,
@@ -148,6 +165,7 @@ export default function CreditCardModal({
           userId: user.id,
           name: name.trim(),
           limitAmount: limitAmount, // CORRIGIDO: usar direto
+          monthlyLimit: hasMonthlyLimit ? monthlyLimit : undefined,
           closingDay,
           dueDay,
           brand,
@@ -171,6 +189,8 @@ export default function CreditCardModal({
     creditCard,
     name,
     limitAmount,
+    hasMonthlyLimit,
+    monthlyLimit,
     closingDay,
     dueDay,
     brand,
@@ -233,6 +253,48 @@ export default function CreditCardModal({
         value={limitAmount}
         onChangeText={setLimitAmount}
       />
+
+      {/* Limite Mensal (NOVO) */}
+      <View style={styles.monthlyLimitSection}>
+        <View style={styles.monthlyLimitHeader}>
+          <View style={styles.monthlyLimitHeaderText}>
+            <Text style={styles.label}>Definir Limite Mensal?</Text>
+            <Text style={styles.monthlyLimitDescription}>
+              Limite de gastos permitido por mês, independente do limite total
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.toggle,
+              hasMonthlyLimit && styles.toggleActive,
+            ]}
+            onPress={() => setHasMonthlyLimit(!hasMonthlyLimit)}
+          >
+            <View
+              style={[
+                styles.toggleCircle,
+                hasMonthlyLimit && styles.toggleCircleActive,
+              ]}
+            />
+          </TouchableOpacity>
+        </View>
+
+        {hasMonthlyLimit && (
+          <View style={styles.monthlyLimitInputContainer}>
+            <MoneyInput
+              label="Limite Mensal (R$) *"
+              value={monthlyLimit}
+              onChangeText={setMonthlyLimit}
+            />
+            <View style={styles.infoBox}>
+              <Text style={styles.infoEmoji}>ℹ️</Text>
+              <Text style={styles.infoText}>
+                Este limite é renovado a cada mês e impede gastos acima do valor definido, mesmo que haja limite total disponível.
+              </Text>
+            </View>
+          </View>
+        )}
+      </View>
 
       <Text style={styles.label}>Bandeira</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollView}>
@@ -349,8 +411,13 @@ export default function CreditCardModal({
           </Text>
           <Text style={styles.previewName}>{name || 'Nome do Cartão'}</Text>
           <Text style={styles.previewLimit}>
-            Limite: R$ {limitAmount > 0 ? limitAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'}
+            Limite Total: R$ {limitAmount > 0 ? limitAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'}
           </Text>
+          {hasMonthlyLimit && monthlyLimit > 0 && (
+            <Text style={styles.previewLimit}>
+              Limite Mensal: R$ {monthlyLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -494,5 +561,68 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#FFF',
     opacity: 0.9,
+  },
+  // Estilos do Limite Mensal (NOVO)
+  monthlyLimitSection: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: '#F5F5F5',
+    borderRadius: BorderRadius.md,
+  },
+  monthlyLimitHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  monthlyLimitHeaderText: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  monthlyLimitDescription: {
+    fontSize: FontSizes.xs,
+    color: Colors.gray,
+    marginTop: Spacing.xs,
+  },
+  toggle: {
+    width: 50,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#BDBDBD',
+    justifyContent: 'center',
+    padding: 2,
+  },
+  toggleActive: {
+    backgroundColor: '#4CAF50',
+  },
+  toggleCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFF',
+  },
+  toggleCircleActive: {
+    alignSelf: 'flex-end',
+  },
+  monthlyLimitInputContainer: {
+    marginTop: Spacing.md,
+  },
+  infoBox: {
+    flexDirection: 'row',
+    backgroundColor: '#E3F2FD',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing.sm,
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  infoEmoji: {
+    fontSize: 18,
+    marginTop: 2,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: FontSizes.xs,
+    color: '#1976D2',
+    lineHeight: 18,
   },
 });

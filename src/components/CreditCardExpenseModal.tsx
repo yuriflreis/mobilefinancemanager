@@ -148,6 +148,57 @@ export default function CreditCardExpenseModal({
         return;
       }
 
+      // Validar limite mensal da fatura (NOVO)
+      const selectedCard = creditCards.find(c => c.id === selectedCardId);
+      if (selectedCard?.monthlyLimit) {
+        const currentBill = await DatabaseService.getCurrentCreditCardBill(selectedCardId);
+        const currentBillTotal = currentBill?.totalAmount || 0;
+        const totalAmount = numberOfInstallments > 1 ? amount / numberOfInstallments : amount;
+        const newTotal = currentBillTotal + totalAmount;
+
+        if (newTotal > selectedCard.monthlyLimit) {
+          const shouldContinue = await new Promise<boolean>((resolve) => {
+            Alert.alert(
+              'Limite Mensal Atingido',
+              `O valor desta compra ultrapassará o limite mensal da fatura.\n\n` +
+              `Valor atual da fatura: ${new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(currentBillTotal)}\n` +
+              `Nova compra: ${new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(totalAmount)}\n` +
+              `Total: ${new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(newTotal)}\n` +
+              `Limite mensal: ${new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(selectedCard.monthlyLimit)}\n\n` +
+              `Deseja lançar mesmo assim?`,
+              [
+                { 
+                  text: 'Cancelar', 
+                  style: 'cancel',
+                  onPress: () => resolve(false)
+                },
+                { 
+                  text: 'Lançar Mesmo Assim', 
+                  onPress: () => resolve(true)
+                }
+              ]
+            );
+          });
+
+          if (!shouldContinue) {
+            setLoading(false);
+            return;
+          }
+        }
+      }
+
       // Decidir entre compra à vista ou parcelada
       if (numberOfInstallments > 1) {
         console.log('🟢 Criando compra parcelada...');

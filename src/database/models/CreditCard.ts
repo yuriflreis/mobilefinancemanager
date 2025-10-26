@@ -8,6 +8,7 @@ export default class CreditCard extends Model {
   @field('user_id') userId!: string;
   @field('name') name!: string;
   @field('limit_amount') limitAmount!: number;
+  @field('monthly_limit') monthlyLimit?: number;
   @field('closing_day') closingDay!: number;
   @field('due_day') dueDay!: number;
   @field('brand') brand?: string;

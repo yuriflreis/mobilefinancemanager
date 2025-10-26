@@ -107,6 +107,14 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
           <Text style={styles.cardLimit}>
             Limite Total: {card.formattedLimit}
           </Text>
+          {card.monthlyLimit && (
+            <Text style={styles.cardLimit}>
+              Limite Mensal: {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(card.monthlyLimit)}
+            </Text>
+          )}
 
           {limitInfo && (
             <View style={styles.limitContainer}>

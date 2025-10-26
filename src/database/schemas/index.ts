@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 8, // Incrementada para incluir campos de parcelas (installment_number, total_installments)
+  version: 9, // Incrementada para incluir campo monthly_limit em credit_cards
   tables: [
     // Users table
     tableSchema({
@@ -61,6 +61,7 @@ export const schemas = appSchema({
         { name: 'user_id', type: 'string', isIndexed: true },
         { name: 'name', type: 'string' },
         { name: 'limit_amount', type: 'number' },
+        { name: 'monthly_limit', type: 'number', isOptional: true },
         { name: 'closing_day', type: 'number' }, // Dia do fechamento (1-31)
         { name: 'due_day', type: 'number' }, // Dia do vencimento (1-31)
         { name: 'brand', type: 'string', isOptional: true }, // Visa, Mastercard, etc

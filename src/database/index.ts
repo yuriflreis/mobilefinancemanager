@@ -501,18 +501,22 @@ export const DatabaseService = {
         .find(transactionId);
       const oldAccountId = transaction.accountId;
       const oldAmount = transaction.amount;
-      const oldAccount = await database
-        .get<Account>('accounts')
-        .find(oldAccountId);
 
-      // Reverter saldo antigo
-      await oldAccount.update(() => {
-        if (transaction.type === TransactionType.INCOME) {
-          oldAccount.currentBalance -= oldAmount;
-        } else if (transaction.type === TransactionType.EXPENSE) {
-          oldAccount.currentBalance += oldAmount;
-        }
-      });
+      // ✅ NOVO: Só reverter/aplicar saldo se NÃO for transação de cartão
+      if (!transaction.creditCardId) {
+        const oldAccount = await database
+          .get<Account>('accounts')
+          .find(oldAccountId);
+
+        // Reverter saldo antigo
+        await oldAccount.update(() => {
+          if (transaction.type === TransactionType.INCOME) {
+            oldAccount.currentBalance -= oldAmount;
+          } else if (transaction.type === TransactionType.EXPENSE) {
+            oldAccount.currentBalance += oldAmount;
+          }
+        });
+      }
 
       // Atualizar transação
       await transaction.update(() => {
@@ -529,21 +533,26 @@ export const DatabaseService = {
         transaction.syncStatus = 1;
       });
 
-      // Aplicar novo saldo
-      const newAccountId = updates.accountId || oldAccountId;
-      const newAmount = updates.amount || oldAmount;
-      const newAccount = await database
-        .get<Account>('accounts')
-        .find(newAccountId);
+      // ✅ NOVO: Só aplicar novo saldo se NÃO for transação de cartão
+      if (!transaction.creditCardId) {
+        // Aplicar novo saldo
+        const newAccountId = updates.accountId || oldAccountId;
+        const newAmount = updates.amount || oldAmount;
+        const newAccount = await database
+          .get<Account>('accounts')
+          .find(newAccountId);
 
-      await newAccount.update(() => {
-        if (transaction.type === TransactionType.INCOME) {
-          newAccount.currentBalance += newAmount;
-        } else if (transaction.type === TransactionType.EXPENSE) {
-          newAccount.currentBalance -= newAmount;
-        }
-        newAccount.syncStatus = 1;
-      });
+        await newAccount.update(() => {
+          if (transaction.type === TransactionType.INCOME) {
+            newAccount.currentBalance += newAmount;
+          } else if (transaction.type === TransactionType.EXPENSE) {
+            newAccount.currentBalance -= newAmount;
+          }
+          newAccount.syncStatus = 1;
+        });
+      } else {
+        console.log('💳 Transação de cartão - saldo da conta não afetado');
+      }
 
       return transaction;
     });
@@ -558,37 +567,42 @@ export const DatabaseService = {
         .get<Transaction>('transactions')
         .find(transactionId);
 
-      // Reverter saldo antes de deletar
-      if (transaction.type !== TransactionType.TRANSFER) {
-        const account = await database
-          .get<Account>('accounts')
-          .find(transaction.accountId);
-        await account.update(() => {
-          if (transaction.type === TransactionType.INCOME) {
-            account.currentBalance -= transaction.amount;
-          } else if (transaction.type === TransactionType.EXPENSE) {
-            account.currentBalance += transaction.amount;
-          }
-          account.syncStatus = 1;
-        });
+      // ✅ NOVO: Não reverter saldo se for transação de cartão
+      if (!transaction.creditCardId) {
+        // Reverter saldo antes de deletar
+        if (transaction.type !== TransactionType.TRANSFER) {
+          const account = await database
+            .get<Account>('accounts')
+            .find(transaction.accountId);
+          await account.update(() => {
+            if (transaction.type === TransactionType.INCOME) {
+              account.currentBalance -= transaction.amount;
+            } else if (transaction.type === TransactionType.EXPENSE) {
+              account.currentBalance += transaction.amount;
+            }
+            account.syncStatus = 1;
+          });
+        } else {
+          // Para transferências, reverter ambas as contas
+          const fromAccount = await database
+            .get<Account>('accounts')
+            .find(transaction.accountId);
+          const toAccount = await database
+            .get<Account>('accounts')
+            .find(transaction.transferToAccountId!);
+
+          await fromAccount.update(() => {
+            fromAccount.currentBalance += transaction.amount;
+            fromAccount.syncStatus = 1;
+          });
+
+          await toAccount.update(() => {
+            toAccount.currentBalance -= transaction.amount;
+            toAccount.syncStatus = 1;
+          });
+        }
       } else {
-        // Para transferências, reverter ambas as contas
-        const fromAccount = await database
-          .get<Account>('accounts')
-          .find(transaction.accountId);
-        const toAccount = await database
-          .get<Account>('accounts')
-          .find(transaction.transferToAccountId!);
-
-        await fromAccount.update(() => {
-          fromAccount.currentBalance += transaction.amount;
-          fromAccount.syncStatus = 1;
-        });
-
-        await toAccount.update(() => {
-          toAccount.currentBalance -= transaction.amount;
-          toAccount.syncStatus = 1;
-        });
+        console.log('💳 Transação de cartão - saldo da conta não afetado');
       }
 
       // Soft delete
@@ -1536,34 +1550,46 @@ export const DatabaseService = {
       const now = Date.now();
       console.log('💳 Processando faturas de cartão...');
 
-      // Buscar faturas abertas que já passaram da data de fechamento
-      const openBills = await database
+      // Buscar todas as faturas abertas ou fechadas (não pagas e não vencidas)
+      const billsToProcess = await database
         .get<CreditCardBill>('credit_card_bills')
         .query(
           Q.where('user_id', userId),
-          Q.where('status', 1), // Abertas
-          Q.where('closing_date', Q.lt(now)), // Passou do fechamento
+          Q.or(
+            Q.where('status', 1), // Abertas
+            Q.where('status', 2), // Fechadas (mas não pagas)
+          ),
         )
         .fetch();
 
-      console.log(`📊 Encontradas ${openBills.length} faturas para processar`);
+      console.log(`📊 Encontradas ${billsToProcess.length} faturas para processar`);
 
       let processedCount = 0;
 
-      for (const bill of openBills) {
+      for (const bill of billsToProcess) {
+        let needsUpdate = false;
+        let newStatus = bill.status;
+
         await database.write(async () => {
           await bill.update(() => {
-            // Se passou do vencimento
-            if (now > bill.dueDate) {
-              bill.status = 4; // Vencida
+            // Se passou do vencimento -> VENCIDA
+            if (now > bill.dueDate && bill.status !== 4) {
+              newStatus = 4; // Vencida
+              needsUpdate = true;
               console.log(`🔴 Fatura ${bill.monthYearLabel} marcada como VENCIDA`);
-            } else {
-              bill.status = 2; // Fechada
+            }
+            // Se passou do fechamento mas não do vencimento -> FECHADA
+            else if (now > bill.closingDate && bill.status === 1) {
+              newStatus = 2; // Fechada
+              needsUpdate = true;
               console.log(`🟡 Fatura ${bill.monthYearLabel} marcada como FECHADA`);
             }
             
-            bill.syncStatus = 1;
-            processedCount++;
+            if (needsUpdate) {
+              bill.status = newStatus;
+              bill.syncStatus = 1;
+              processedCount++;
+            }
           });
         });
       }
@@ -1571,7 +1597,7 @@ export const DatabaseService = {
       if (processedCount > 0) {
         console.log(`✅ ${processedCount} faturas processadas com sucesso`);
       } else {
-        console.log('✅ Nenhuma fatura pendente de fechamento');
+        console.log('✅ Nenhuma fatura pendente de processamento');
       }
 
       return processedCount;
@@ -1942,6 +1968,32 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Error getting bills:', error);
       return [];
+    }
+  },
+
+  /**
+   * Busca fatura atual (aberta) de um cartão
+   */
+  async getCurrentCreditCardBill(creditCardId: string): Promise<CreditCardBill | null> {
+    try {
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentYear = now.getFullYear();
+      const referenceMonth = currentYear * 100 + currentMonth;
+
+      const bills = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('credit_card_id', creditCardId),
+          Q.where('reference_month', referenceMonth),
+          Q.where('status', 1), // Apenas faturas abertas
+        )
+        .fetch();
+
+      return bills.length > 0 ? bills[0] : null;
+    } catch (error) {
+      console.error('❌ Error getting current bill:', error);
+      return null;
     }
   },
 
