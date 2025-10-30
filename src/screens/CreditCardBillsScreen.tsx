@@ -33,9 +33,17 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const [billToPay, setBillToPay] = useState<CreditCardBill | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  // NOVO: Estado para modal de detalhes de parcelas
   const [installmentModalVisible, setInstallmentModalVisible] = useState(false);
   const [selectedInstallmentTransaction, setSelectedInstallmentTransaction] = useState<Transaction | null>(null);
+  
+  const [limitImpact, setLimitImpact] = useState<{
+    current: number;
+    afterPayment: number;
+    toBeReleased: number;
+  } | null>(null);
+
+  // ✨ NOVO: Estado para controlar expansão do box de impacto (Correção UX)
+  const [limitImpactExpanded, setLimitImpactExpanded] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -47,27 +55,29 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     return unsubscribe;
   }, [navigation, creditCardId]);
 
+  useEffect(() => {
+    if (selectedBill && creditCard) {
+      calculateLimitImpact();
+    }
+  }, [selectedBill, creditCard]);
+
   const loadData = async () => {
     try {
       setLoading(true);
 
-      // Carregar cartão
       const card = await DatabaseService.database
         .get<CreditCard>('credit_cards')
         .find(creditCardId);
       setCreditCard(card);
 
-      // Carregar faturas
       const cardBills = await DatabaseService.getCreditCardBills(creditCardId);
       setBills(cardBills);
 
-      // Carregar categorias
       const user = await DatabaseService.getCurrentUser();
       if (user) {
         const userCategories = await DatabaseService.getUserCategories(user.id);
         setCategories(userCategories);
         
-        // Carregar contas para pagamento
         const userAccounts = await DatabaseService.getUserAccounts(user.id);
         setAccounts(userAccounts);
       }
@@ -78,6 +88,27 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       Alert.alert('Erro', 'Não foi possível carregar as faturas');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const calculateLimitImpact = async () => {
+    if (!selectedBill || !creditCard) return;
+    
+    try {
+      const currentLimit = await DatabaseService.getCreditCardAvailableLimit(creditCard.id);
+      const toBeReleased = selectedBill.totalAmount;
+      const afterPayment = currentLimit.available + toBeReleased;
+      
+      setLimitImpact({
+        current: currentLimit.available,
+        afterPayment,
+        toBeReleased,
+      });
+      
+      console.log(`💡 Impacto calculado: Atual R$ ${currentLimit.available}, Liberará R$ ${toBeReleased}`);
+    } catch (error) {
+      console.error('❌ Erro ao calcular impacto:', error);
+      setLimitImpact(null);
     }
   };
 
@@ -100,6 +131,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       console.log(`💳 Transações carregadas para o modal: ${transactions.length}`);
       setBillTransactions(transactions);
       setDetailsModalVisible(true);
+      setLimitImpactExpanded(false); // Resetar para recolhido ao abrir
     } catch (error) {
       console.error('❌ Erro ao carregar transações:', error);
       ToastService.error('Não foi possível carregar os detalhes');
@@ -110,40 +142,35 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     setDetailsModalVisible(false);
     setSelectedBill(null);
     setBillTransactions([]);
+    setLimitImpact(null);
+    setLimitImpactExpanded(false);
   };
 
-  // NOVO: Abrir modal de detalhes de parcelas
   const handleOpenInstallmentDetails = (transaction: Transaction) => {
     setSelectedInstallmentTransaction(transaction);
     setInstallmentModalVisible(true);
   };
 
-  // NOVO: Fechar modal de detalhes de parcelas
   const handleCloseInstallmentDetails = () => {
     setInstallmentModalVisible(false);
     setSelectedInstallmentTransaction(null);
   };
 
-  // NOVO: Callback quando parcelas são atualizadas
   const handleInstallmentsUpdated = () => {
-    // Recarregar transações da fatura se o modal de detalhes estiver aberto
     if (selectedBill) {
       DatabaseService.getBillTransactions(selectedBill.id).then(transactions => {
         setBillTransactions(transactions);
       });
     }
-    // Recarregar dados gerais
     loadData();
   };
 
   const handleDeleteTransaction = (transaction: Transaction) => {
-    // Verificar se a fatura já foi paga
     if (selectedBill && selectedBill.status === 3) {
       ToastService.error('Não é possível excluir transações de faturas pagas');
       return;
     }
 
-    // Se for parcela, avisar que deve usar o modal de detalhes
     if (transaction.isInstallment) {
       Alert.alert(
         'Transação Parcelada',
@@ -165,18 +192,16 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
             try {
               await DatabaseService.deleteTransaction(transaction.id);
               
-              // Atualizar total da fatura
               if (selectedBill) {
                 await DatabaseService.updateBillTotal(selectedBill.id);
               }
               
               ToastService.success('Transação excluída!');
               
-              // Recarregar dados
               if (selectedBill) {
                 const transactions = await DatabaseService.getBillTransactions(selectedBill.id);
                 setBillTransactions(transactions);
-                loadData(); // Atualizar lista de faturas e limite do cartão
+                loadData();
               }
             } catch (error) {
               console.error('❌ Erro ao excluir transação:', error);
@@ -189,7 +214,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   };
 
   const handlePayBill = (bill: CreditCardBill) => {
-    // Bloquear pagamento de fatura aberta
     if (bill.status === 1) {
       Alert.alert(
         'Fatura em Aberto',
@@ -207,24 +231,35 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     if (!billToPay) return;
 
     try {
-      // Criar transação de despesa na conta escolhida
       const user = await DatabaseService.getCurrentUser();
       if (!user) return;
+
+      const amountReleased = billToPay.totalAmount;
 
       await DatabaseService.createTransaction({
         userId: user.id,
         accountId: accountId,
-        categoryId: undefined, // Sem categoria para pagamento de fatura
-        type: 2, // EXPENSE
+        categoryId: undefined,
+        type: 2,
         amount: billToPay.totalAmount,
         description: `Pagamento Fatura ${billToPay.monthYearLabel}`,
         transactionDate: new Date(),
       });
 
-      // Marcar fatura como paga
       await DatabaseService.payBill(billToPay.id, billToPay.totalAmount);
       
-      ToastService.success('Fatura paga!');
+      const formattedAmount = new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      }).format(amountReleased);
+      
+      ToastService.success(
+        `Limite liberado: ${formattedAmount}`,
+        '✅ Fatura paga!'
+      );
+      
+      console.log(`✅ Fatura paga! Limite liberado: ${formattedAmount}`);
+      
       setPaymentModalVisible(false);
       setBillToPay(null);
       loadData();
@@ -297,7 +332,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     return (
       <TouchableOpacity
         style={styles.transactionItem}
-        // NOVO: Se for parcela, permite clicar para ver detalhes
         onPress={() => {
           if (item.isInstallment) {
             handleOpenInstallmentDetails(item);
@@ -308,7 +342,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         <View style={styles.transactionInfo}>
           <View style={styles.transactionDescRow}>
             <Text style={styles.transactionDesc}>{item.description}</Text>
-            {/* NOVO: Badge visual para parcelas */}
             {item.isInstallment && (
               <View style={styles.installmentBadge}>
                 <Text style={styles.installmentBadgeText}>
@@ -354,7 +387,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
   return (
     <View style={styles.container}>
-      {/* Header do Cartão */}
       {creditCard && (
         <View style={[styles.cardHeader, { backgroundColor: creditCard.color }]}>
           <Text style={styles.cardName}>{creditCard.displayName}</Text>
@@ -362,7 +394,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       )}
 
-      {/* Lista de Faturas */}
       {bills.length > 0 ? (
         <FlatList
           data={bills}
@@ -380,7 +411,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       )}
 
-      {/* Botão Lançar Gasto */}
       {creditCard && (
         <TouchableOpacity
           style={styles.fab}
@@ -390,7 +420,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </TouchableOpacity>
       )}
 
-      {/* Modal de Detalhes da Fatura */}
       <Modal
         visible={detailsModalVisible}
         animationType="slide"
@@ -425,6 +454,69 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </View>
             )}
 
+            {/* ✨ MODIFICADO: Box de Impacto Recolhível (Correção UX) */}
+            {limitImpact && selectedBill && selectedBill.status !== 3 && (
+              <TouchableOpacity 
+                style={styles.limitImpactBox}
+                onPress={() => setLimitImpactExpanded(!limitImpactExpanded)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.limitImpactHeader}>
+                  <Text style={styles.limitImpactTitle}>
+                    💡 Impacto no Limite {limitImpactExpanded ? '▼' : '▶'}
+                  </Text>
+                  <Text style={styles.limitImpactQuickValue}>
+                    {new Intl.NumberFormat('pt-BR', {
+                      style: 'currency',
+                      currency: 'BRL',
+                    }).format(limitImpact.toBeReleased)}
+                  </Text>
+                </View>
+                
+                {limitImpactExpanded && (
+                  <>
+                    <View style={styles.limitImpactRow}>
+                      <Text style={styles.limitImpactLabel}>Ao pagar esta fatura:</Text>
+                    </View>
+                    
+                    <View style={styles.limitImpactRow}>
+                      <Text style={styles.limitImpactEmoji}>✅</Text>
+                      <Text style={styles.limitImpactValue}>
+                        {new Intl.NumberFormat('pt-BR', {
+                          style: 'currency',
+                          currency: 'BRL',
+                        }).format(limitImpact.toBeReleased)} será liberado
+                      </Text>
+                    </View>
+                    
+                    <View style={styles.limitProgressContainer}>
+                      <View style={styles.limitProgressRow}>
+                        <Text style={styles.limitProgressLabel}>Disponível agora:</Text>
+                        <Text style={styles.limitProgressValue}>
+                          {new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          }).format(limitImpact.current)}
+                        </Text>
+                      </View>
+                      
+                      <Text style={styles.limitProgressArrow}>↓</Text>
+                      
+                      <View style={styles.limitProgressRow}>
+                        <Text style={styles.limitProgressLabel}>Após pagamento:</Text>
+                        <Text style={[styles.limitProgressValue, styles.limitProgressHighlight]}>
+                          {new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          }).format(limitImpact.afterPayment)}
+                        </Text>
+                      </View>
+                    </View>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+
             <Text style={styles.sectionTitle}>Transações ({billTransactions.length})</Text>
             
             {billTransactions.length > 0 ? (
@@ -440,7 +532,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </View>
             )}
 
-            {/* Botão Pagar Fatura - apenas para faturas fechadas */}
             {selectedBill && selectedBill.status === 2 && (
               <TouchableOpacity
                 style={styles.payModalButton}
@@ -465,7 +556,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       </Modal>
 
-      {/* Modal de Lançar Gasto */}
       <CreditCardExpenseModal
         visible={expenseModalVisible}
         onClose={handleCloseExpenseModal}
@@ -473,7 +563,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         preSelectedCardId={creditCardId}
       />
 
-      {/* NOVO: Modal de Detalhes de Parcelas */}
       <InstallmentDetailsModal
         visible={installmentModalVisible}
         onClose={handleCloseInstallmentDetails}
@@ -481,7 +570,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         onUpdate={handleInstallmentsUpdated}
       />
 
-      {/* Modal de Pagamento */}
       <Modal
         visible={paymentModalVisible}
         animationType="slide"
@@ -735,6 +823,81 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#9C27B0',
   },
+  // ✨ MODIFICADO: Estilos do Box Recolhível (Correção UX)
+  limitImpactBox: {
+    backgroundColor: '#E3F2FD',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#90CAF9',
+  },
+  limitImpactHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  limitImpactTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1976D2',
+  },
+  limitImpactQuickValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1976D2',
+  },
+  limitImpactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 4,
+    marginTop: 12,
+  },
+  limitImpactLabel: {
+    fontSize: 14,
+    color: '#424242',
+    fontWeight: '600',
+  },
+  limitImpactEmoji: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  limitImpactValue: {
+    fontSize: 14,
+    color: '#1976D2',
+    fontWeight: 'bold',
+  },
+  limitProgressContainer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#90CAF9',
+  },
+  limitProgressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 4,
+  },
+  limitProgressLabel: {
+    fontSize: 13,
+    color: '#616161',
+  },
+  limitProgressValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#424242',
+  },
+  limitProgressHighlight: {
+    color: '#4CAF50',
+    fontSize: 16,
+  },
+  limitProgressArrow: {
+    fontSize: 20,
+    color: '#1976D2',
+    textAlign: 'center',
+    marginVertical: 4,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
@@ -760,7 +923,6 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 12,
   },
-  // NOVO: Linha da descrição com badge
   transactionDescRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -773,7 +935,6 @@ const styles = StyleSheet.create({
     color: '#212121',
     marginRight: 8,
   },
-  // NOVO: Badge de parcela
   installmentBadge: {
     backgroundColor: '#E1BEE7',
     paddingHorizontal: 8,

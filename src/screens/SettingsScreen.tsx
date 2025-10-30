@@ -183,7 +183,10 @@ export default function SettingsScreen({ navigation }: any) {
               );
             } catch (error) {
               console.error('❌ Erro ao restaurar:', error);
-              Alert.alert('Erro', 'Não foi possível restaurar o backup');
+              Alert.alert(
+                'Erro',
+                'Não foi possível restaurar o backup. ' + error,
+              );
             } finally {
               setLoading(false);
             }

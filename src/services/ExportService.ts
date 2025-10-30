@@ -11,7 +11,7 @@ export const ExportService = {
   async exportTransactionsToCSV(
     transactions: Transaction[],
     accounts: Account[],
-    categories: Category[]
+    categories: Category[],
   ): Promise<void> {
     try {
       // Criar mapas para lookup rápido
@@ -26,13 +26,13 @@ export const ExportService = {
         'Valor',
         'Conta',
         'Categoria',
-        'Transferência Para'
+        'Transferência Para',
       ].join(',');
 
       // Linhas de dados
       const rows = transactions.map(txn => {
         const date = new Date(txn.transactionDate).toLocaleDateString('pt-BR');
-        
+
         let type = '';
         if (txn.type === 1) type = 'Receita';
         else if (txn.type === 2) type = 'Despesa';
@@ -40,11 +40,13 @@ export const ExportService = {
 
         const description = this.escapeCsvValue(txn.description);
         const amount = txn.amount.toFixed(2).replace('.', ',');
-        
+
         const account = accountMap.get(txn.accountId);
         const accountName = account ? this.escapeCsvValue(account.name) : '';
-        
-        const category = txn.categoryId ? categoryMap.get(txn.categoryId) : null;
+
+        const category = txn.categoryId
+          ? categoryMap.get(txn.categoryId)
+          : null;
         const categoryName = category ? this.escapeCsvValue(category.name) : '';
 
         let transferTo = '';
@@ -53,18 +55,29 @@ export const ExportService = {
           transferTo = toAccount ? this.escapeCsvValue(toAccount.name) : '';
         }
 
-        return [date, type, description, amount, accountName, categoryName, transferTo].join(',');
+        return [
+          date,
+          type,
+          description,
+          amount,
+          accountName,
+          categoryName,
+          transferTo,
+        ].join(',');
       });
 
       // Combinar cabeçalho e linhas
       const csvContent = [headers, ...rows].join('\n');
 
       // Usar pasta Downloads no Android
-      const downloadsPath = Platform.OS === 'android' 
-        ? RNFS.DownloadDirectoryPath 
-        : RNFS.DocumentDirectoryPath;
+      const downloadsPath =
+        Platform.OS === 'android'
+          ? RNFS.DownloadDirectoryPath
+          : RNFS.DocumentDirectoryPath;
 
-      const fileName = `transacoes_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.csv`;
+      const fileName = `transacoes_${new Date()
+        .toLocaleDateString('pt-BR')
+        .replace(/\//g, '-')}.csv`;
       const filePath = `${downloadsPath}/${fileName}`;
 
       // Escrever arquivo
@@ -85,9 +98,8 @@ export const ExportService = {
             text: 'OK',
             style: 'cancel',
           },
-        ]
+        ],
       );
-
     } catch (error) {
       console.error('❌ Erro ao exportar CSV:', error);
       Alert.alert('Erro', 'Não foi possível exportar os dados');
@@ -99,14 +111,14 @@ export const ExportService = {
    */
   escapeCsvValue(value: string): string {
     if (!value) return '';
-    
+
     // Se contém vírgula, quebra de linha ou aspas, envolver em aspas
     if (value.includes(',') || value.includes('\n') || value.includes('"')) {
       // Duplicar aspas internas
       const escaped = value.replace(/"/g, '""');
       return `"${escaped}"`;
     }
-    
+
     return value;
   },
 
@@ -117,9 +129,10 @@ export const ExportService = {
     try {
       if (Platform.OS === 'android') {
         // Tentar abrir o gerenciador de arquivos na pasta Downloads
-        const url = 'content://com.android.externalstorage.documents/document/primary:Download';
+        const url =
+          'content://com.android.externalstorage.documents/document/primary:Download';
         const canOpen = await Linking.canOpenURL(url);
-        
+
         if (canOpen) {
           await Linking.openURL(url);
         } else {
@@ -128,10 +141,12 @@ export const ExportService = {
         }
       }
     } catch (error) {
-      console.log('ℹ️ Não foi possível abrir a pasta Downloads automaticamente');
+      console.log(
+        'ℹ️ Não foi possível abrir a pasta Downloads automaticamente',
+      );
       Alert.alert(
         'Arquivo Salvo',
-        'O arquivo foi salvo na pasta Downloads do seu dispositivo.'
+        'O arquivo foi salvo na pasta Downloads do seu dispositivo.',
       );
     }
   },
@@ -159,7 +174,7 @@ export const ExportService = {
     balance: number,
     expensesByCategory: any[],
     topExpenses: Transaction[],
-    categories: Category[]
+    categories: Category[],
   ): Promise<void> {
     try {
       const formatCurrency = (value: number) => {
@@ -175,7 +190,7 @@ export const ExportService = {
       report += '📊 RELATÓRIO FINANCEIRO\n';
       report += '═══════════════════════════════\n\n';
       report += `📅 Período: ${monthName} ${year}\n\n`;
-      
+
       report += '💰 RESUMO\n';
       report += '───────────────────────────────\n';
       report += `Receitas:  ${formatCurrency(totalIncome)}\n`;
@@ -188,7 +203,9 @@ export const ExportService = {
         report += '───────────────────────────────\n';
         expensesByCategory.forEach((item, index) => {
           report += `${item.categoryIcon} ${item.categoryName}\n`;
-          report += `   ${formatCurrency(item.amount)} (${item.percentage.toFixed(1)}%)\n`;
+          report += `   ${formatCurrency(
+            item.amount,
+          )} (${item.percentage.toFixed(1)}%)\n`;
           if (index < expensesByCategory.length - 1) report += '\n';
         });
         report += '\n';
@@ -200,7 +217,9 @@ export const ExportService = {
         report += '───────────────────────────────\n';
         topExpenses.forEach((txn, index) => {
           const category = categories.find(c => c.id === txn.categoryId);
-          const categoryInfo = category ? `${category.icon} ${category.name}` : 'Sem categoria';
+          const categoryInfo = category
+            ? `${category.icon} ${category.name}`
+            : 'Sem categoria';
           report += `${index + 1}. ${txn.description}\n`;
           report += `   ${categoryInfo}\n`;
           report += `   ${formatCurrency(txn.amount)}\n`;
@@ -215,9 +234,10 @@ export const ExportService = {
       report += '═══════════════════════════════';
 
       // Salvar arquivo TXT
-      const downloadsPath = Platform.OS === 'android' 
-        ? RNFS.DownloadDirectoryPath 
-        : RNFS.DocumentDirectoryPath;
+      const downloadsPath =
+        Platform.OS === 'android'
+          ? RNFS.DownloadDirectoryPath
+          : RNFS.DocumentDirectoryPath;
 
       const fileName = `relatorio_${monthName}_${year}.txt`;
       const filePath = `${downloadsPath}/${fileName}`;
@@ -239,9 +259,8 @@ export const ExportService = {
             text: 'OK',
             style: 'cancel',
           },
-        ]
+        ],
       );
-
     } catch (error) {
       console.error('❌ Erro ao exportar relatório:', error);
       Alert.alert('Erro', 'Não foi possível exportar o relatório');
@@ -258,9 +277,9 @@ export const ExportService = {
     categories: Category[],
     transactions: Transaction[],
     goals: any[],
-    recurrenceRules: any[] = [],      // NOVO
-    creditCards: any[] = [],           // NOVO
-    creditCardBills: any[] = []        // NOVO
+    recurrenceRules: any[] = [], // NOVO
+    creditCards: any[] = [], // NOVO
+    creditCardBills: any[] = [], // NOVO
   ): Promise<void> {
     try {
       const backup = {
@@ -302,6 +321,8 @@ export const ExportService = {
             description: t.description,
             transactionDate: t.transactionDate,
             recurrenceId: t.recurrenceId,
+            installmentNumber: t.installmentNumber,
+            totalInstallments: t.totalInstallments,
           })),
           goals: goals.map(g => ({
             id: g.id,
@@ -342,6 +363,7 @@ export const ExportService = {
             id: cc.id,
             name: cc.name,
             limitAmount: cc.limitAmount,
+            monthlyLimit: cc.monthlyLimit,
             closingDay: cc.closingDay,
             dueDay: cc.dueDay,
             brand: cc.brand,
@@ -367,11 +389,15 @@ export const ExportService = {
       const backupJson = JSON.stringify(backup, null, 2);
 
       // Salvar arquivo JSON
-      const downloadsPath = Platform.OS === 'android' 
-        ? RNFS.DownloadDirectoryPath 
-        : RNFS.DocumentDirectoryPath;
+      const downloadsPath =
+        Platform.OS === 'android'
+          ? RNFS.DownloadDirectoryPath
+          : RNFS.DocumentDirectoryPath;
 
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+      const timestamp = new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-')
+        .slice(0, -5);
       const fileName = `backup_finance_${timestamp}.json`;
       const filePath = `${downloadsPath}/${fileName}`;
 
@@ -404,9 +430,8 @@ export const ExportService = {
             text: 'OK',
             style: 'cancel',
           },
-        ]
+        ],
       );
-
     } catch (error) {
       console.error('❌ Erro ao criar backup:', error);
       Alert.alert('Erro', 'Não foi possível criar o backup');
@@ -420,7 +445,7 @@ export const ExportService = {
     try {
       const content = await RNFS.readFile(filePath, 'utf8');
       const backup = JSON.parse(content);
-      
+
       // Validar estrutura básica
       if (!backup.version || !backup.data) {
         throw new Error('Arquivo de backup inválido');

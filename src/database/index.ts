@@ -1562,7 +1562,9 @@ export const DatabaseService = {
         )
         .fetch();
 
-      console.log(`📊 Encontradas ${billsToProcess.length} faturas para processar`);
+      console.log(
+        `📊 Encontradas ${billsToProcess.length} faturas para processar`,
+      );
 
       let processedCount = 0;
 
@@ -1576,15 +1578,19 @@ export const DatabaseService = {
             if (now > bill.dueDate && bill.status !== 4) {
               newStatus = 4; // Vencida
               needsUpdate = true;
-              console.log(`🔴 Fatura ${bill.monthYearLabel} marcada como VENCIDA`);
+              console.log(
+                `🔴 Fatura ${bill.monthYearLabel} marcada como VENCIDA`,
+              );
             }
             // Se passou do fechamento mas não do vencimento -> FECHADA
             else if (now > bill.closingDate && bill.status === 1) {
               newStatus = 2; // Fechada
               needsUpdate = true;
-              console.log(`🟡 Fatura ${bill.monthYearLabel} marcada como FECHADA`);
+              console.log(
+                `🟡 Fatura ${bill.monthYearLabel} marcada como FECHADA`,
+              );
             }
-            
+
             if (needsUpdate) {
               bill.status = newStatus;
               bill.syncStatus = 1;
@@ -1642,7 +1648,8 @@ export const DatabaseService = {
 
     try {
       // Calcular valor de cada parcela
-      const installmentAmount = purchaseData.totalAmount / purchaseData.numberOfInstallments;
+      const installmentAmount =
+        purchaseData.totalAmount / purchaseData.numberOfInstallments;
       console.log(`💰 Valor por parcela: R$ ${installmentAmount.toFixed(2)}`);
 
       // Obter cartão para calcular datas das faturas
@@ -1662,7 +1669,11 @@ export const DatabaseService = {
         // Criar descrição com identificação da parcela
         const installmentDescription = `${purchaseData.description} (${i}/${purchaseData.numberOfInstallments})`;
 
-        console.log(`📅 Criando parcela ${i}/${purchaseData.numberOfInstallments} para ${installmentDate.toLocaleDateString('pt-BR')}`);
+        console.log(
+          `📅 Criando parcela ${i}/${
+            purchaseData.numberOfInstallments
+          } para ${installmentDate.toLocaleDateString('pt-BR')}`,
+        );
 
         // Calcular período da fatura para esta parcela
         const { referenceMonth } = this.calculateBillPeriod(
@@ -1711,7 +1722,9 @@ export const DatabaseService = {
         await this.updateBillTotal(bill.id);
       }
 
-      console.log(`✅ Compra parcelada criada com sucesso: ${purchaseData.numberOfInstallments} parcelas`);
+      console.log(
+        `✅ Compra parcelada criada com sucesso: ${purchaseData.numberOfInstallments} parcelas`,
+      );
       return transactions;
     } catch (error) {
       console.error('❌ Error creating installment purchase:', error);
@@ -1930,7 +1943,9 @@ export const DatabaseService = {
       const month = referenceMonth % 100;
 
       const closingDate = new Date(year, month - 1, card.closingDay);
-      const dueDate = new Date(year, month - 1, card.dueDay);
+      // Se dueDay > closingDay, mantém month - 1, senão usa month
+      const dueMonth = card.dueDay > card.closingDay ? month - 1 : month;
+      const dueDate = new Date(year, dueMonth, card.dueDay);
 
       return await database.write(async () => {
         return await database
@@ -1974,7 +1989,9 @@ export const DatabaseService = {
   /**
    * Busca fatura atual (aberta) de um cartão
    */
-  async getCurrentCreditCardBill(creditCardId: string): Promise<CreditCardBill | null> {
+  async getCurrentCreditCardBill(
+    creditCardId: string,
+  ): Promise<CreditCardBill | null> {
     try {
       const now = new Date();
       const currentMonth = now.getMonth() + 1;
@@ -2286,7 +2303,10 @@ export const DatabaseService = {
    * @param creditCardId - ID do cartão
    * @returns Array com todas as parcelas da compra
    */
-  async getInstallmentGroup(description: string, creditCardId: string): Promise<Transaction[]> {
+  async getInstallmentGroup(
+    description: string,
+    creditCardId: string,
+  ): Promise<Transaction[]> {
     try {
       // Buscar todas as transações do cartão que contenham a descrição base
       const allTransactions = await database
@@ -2300,12 +2320,16 @@ export const DatabaseService = {
       // Filtrar manualmente pelas que têm a mesma descrição base
       // Remover o " (X/Y)" do final para comparar
       const filtered = allTransactions.filter(txn => {
-        const baseDesc = txn.description.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+        const baseDesc = txn.description
+          .replace(/\s*\(\d+\/\d+\)\s*$/, '')
+          .trim();
         return baseDesc === description;
       });
 
       // Ordenar por número da parcela
-      return filtered.sort((a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0));
+      return filtered.sort(
+        (a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0),
+      );
     } catch (error) {
       console.error('❌ Erro ao buscar grupo de parcelas:', error);
       return [];
@@ -2318,23 +2342,31 @@ export const DatabaseService = {
    * @param creditCardId - ID do cartão
    * @returns Objeto com total, pagas e progresso percentual
    */
-  async getInstallmentProgress(description: string, creditCardId: string): Promise<{
+  async getInstallmentProgress(
+    description: string,
+    creditCardId: string,
+  ): Promise<{
     total: number;
     paid: number;
     percentage: number;
     remaining: number;
   }> {
     try {
-      const installments = await this.getInstallmentGroup(description, creditCardId);
-      
+      const installments = await this.getInstallmentGroup(
+        description,
+        creditCardId,
+      );
+
       if (installments.length === 0) {
         return { total: 0, paid: 0, percentage: 0, remaining: 0 };
       }
 
       const now = Date.now();
-      
+
       // Contar parcelas que já passaram da data (consideradas pagas)
-      const paid = installments.filter(inst => inst.transactionDate <= now).length;
+      const paid = installments.filter(
+        inst => inst.transactionDate <= now,
+      ).length;
       const total = installments.length;
       const remaining = total - paid;
       const percentage = total > 0 ? (paid / total) * 100 : 0;
@@ -2359,8 +2391,11 @@ export const DatabaseService = {
     fromInstallment?: number,
   ): Promise<number> {
     try {
-      const installments = await this.getInstallmentGroup(description, creditCardId);
-      
+      const installments = await this.getInstallmentGroup(
+        description,
+        creditCardId,
+      );
+
       if (installments.length === 0) {
         console.log('⚠️ Nenhuma parcela encontrada para cancelar');
         return 0;
@@ -2370,18 +2405,27 @@ export const DatabaseService = {
       let canceledCount = 0;
 
       // Determinar a partir de qual parcela cancelar
-      const startFrom = fromInstallment || 
-        (installments.find(inst => inst.transactionDate > now)?.installmentNumber || installments.length + 1);
+      const startFrom =
+        fromInstallment ||
+        installments.find(inst => inst.transactionDate > now)
+          ?.installmentNumber ||
+        installments.length + 1;
 
-      console.log(`🔴 Cancelando parcelas a partir de ${startFrom}/${installments[0].totalInstallments}`);
+      console.log(
+        `🔴 Cancelando parcelas a partir de ${startFrom}/${installments[0].totalInstallments}`,
+      );
 
       for (const installment of installments) {
         // Só cancela parcelas futuras
-        if (installment.transactionDate > now && (installment.installmentNumber || 0) >= startFrom) {
+        if (
+          installment.transactionDate > now &&
+          (installment.installmentNumber || 0) >= startFrom
+        ) {
           // Buscar fatura e subtrair o valor
           const { referenceMonth } = this.calculateBillPeriod(
             new Date(installment.transactionDate),
-            (await database.get<CreditCard>('credit_cards').find(creditCardId)).closingDay,
+            (await database.get<CreditCard>('credit_cards').find(creditCardId))
+              .closingDay,
           );
 
           const bills = await database
@@ -2396,7 +2440,10 @@ export const DatabaseService = {
             const bill = bills[0];
             await database.write(async () => {
               await bill.update(() => {
-                bill.totalAmount = Math.max(0, bill.totalAmount - installment.amount);
+                bill.totalAmount = Math.max(
+                  0,
+                  bill.totalAmount - installment.amount,
+                );
                 bill.syncStatus = 1;
               });
             });
@@ -2710,31 +2757,6 @@ export const DatabaseService = {
           }
         });
 
-        // Restaurar transactions
-        for (const txnData of backup.data.transactions) {
-          const newAccountId = accountIdMap.get(txnData.accountId);
-          if (!newAccountId) continue;
-
-          const newCategoryId = txnData.categoryId
-            ? categoryIdMap.get(txnData.categoryId)
-            : undefined;
-          const newTransferToId = txnData.transferToAccountId
-            ? accountIdMap.get(txnData.transferToAccountId)
-            : undefined;
-
-          await database.get<Transaction>('transactions').create(txn => {
-            txn.userId = userId;
-            txn.accountId = newAccountId;
-            txn.categoryId = newCategoryId;
-            txn.transferToAccountId = newTransferToId;
-            txn.type = txnData.type;
-            txn.amount = txnData.amount;
-            txn.description = txnData.description;
-            txn.transactionDate = txnData.transactionDate;
-            txn.syncStatus = 1;
-          });
-        }
-
         // Restaurar goals
         for (const goalData of backup.data.goals) {
           const newCategoryId = goalData.categoryId
@@ -2803,6 +2825,7 @@ export const DatabaseService = {
           console.log('✅ Recorrências restauradas');
         }
 
+        const cardIdMap = new Map();
         // Restaurar cartões de crédito (se existir no backup)
         if (backup.data.creditCards && backup.data.creditCards.length > 0) {
           console.log(
@@ -2813,6 +2836,7 @@ export const DatabaseService = {
               card.userId = userId;
               card.name = cardData.name;
               card.limitAmount = cardData.limitAmount;
+              card.monthlyLimit = cardData.monthlyLimit;
               card.closingDay = cardData.closingDay;
               card.dueDay = cardData.dueDay;
               card.brand = cardData.brand || 'other';
@@ -2830,7 +2854,7 @@ export const DatabaseService = {
             .query(Q.where('user_id', userId), Q.where('is_active', true))
             .fetch();
 
-          const cardIdMap = new Map();
+          //const cardIdMap = new Map();
           backup.data.creditCards.forEach((oldCard: any, index: number) => {
             if (newCards[index]) {
               cardIdMap.set(oldCard.id, newCards[index].id);
@@ -2849,6 +2873,18 @@ export const DatabaseService = {
               const newCardId = cardIdMap.get(billData.creditCardId);
               if (!newCardId) continue;
 
+              const newDueDate =
+                billData.dueDate > billData.closingDate
+                  ? billData.dueDate
+                  : (() => {
+                      const dueDateObj = new Date(billData.dueDate);
+                      return new Date(
+                        dueDateObj.getFullYear(),
+                        dueDateObj.getMonth() + 1,
+                        dueDateObj.getDate(),
+                      ).getTime(); // Retorna timestamp
+                    })();
+
               await database
                 .get<CreditCardBill>('credit_card_bills')
                 .create(bill => {
@@ -2856,7 +2892,7 @@ export const DatabaseService = {
                   bill.creditCardId = newCardId;
                   bill.referenceMonth = billData.referenceMonth;
                   bill.closingDate = billData.closingDate;
-                  bill.dueDate = billData.dueDate;
+                  bill.dueDate = newDueDate;
                   bill.totalAmount = billData.totalAmount;
                   bill.paidAmount = billData.paidAmount || 0;
                   bill.status = billData.status;
@@ -2866,6 +2902,37 @@ export const DatabaseService = {
             }
             console.log('✅ Faturas restauradas');
           }
+        }
+
+        // Restaurar transactions
+        for (const txnData of backup.data.transactions) {
+          const newAccountId = accountIdMap.get(txnData.accountId);
+          if (!newAccountId) continue;
+
+          const newCategoryId = txnData.categoryId
+            ? categoryIdMap.get(txnData.categoryId)
+            : undefined;
+          const newTransferToId = txnData.transferToAccountId
+            ? accountIdMap.get(txnData.transferToAccountId)
+            : undefined;
+          const newCardId = txnData.creditCardId
+            ? cardIdMap.get(txnData.creditCardId)
+            : undefined;
+
+          await database.get<Transaction>('transactions').create(txn => {
+            txn.userId = userId;
+            txn.accountId = newAccountId;
+            txn.categoryId = newCategoryId;
+            txn.creditCardId = newCardId;
+            txn.transferToAccountId = newTransferToId;
+            txn.type = txnData.type;
+            txn.amount = txnData.amount;
+            txn.description = txnData.description;
+            txn.transactionDate = txnData.transactionDate;
+            txn.installmentNumber = txnData.installmentNumber;
+            txn.totalInstallments = txnData.totalInstallments;
+            txn.syncStatus = 1;
+          });
         }
       });
 

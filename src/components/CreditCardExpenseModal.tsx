@@ -43,12 +43,13 @@ export default function CreditCardExpenseModal({
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCardId, setSelectedCardId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
-  const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
+  const [amount, setAmount] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
-  // Sistema de parcelas (NOVO)
-  const [numberOfInstallments, setNumberOfInstallments] = useState<number>(1); // 1 = à vista
+  const [numberOfInstallments, setNumberOfInstallments] = useState<number>(1);
+  const [availableLimit, setAvailableLimit] = useState<number | null>(null);
+  const [totalLimit, setTotalLimit] = useState<number>(0);
 
   useEffect(() => {
     if (visible) {
@@ -62,6 +63,12 @@ export default function CreditCardExpenseModal({
       setSelectedCardId(preSelectedCardId);
     }
   }, [preSelectedCardId]);
+
+  useEffect(() => {
+    if (selectedCardId) {
+      loadAvailableLimit(selectedCardId);
+    }
+  }, [selectedCardId]);
 
   const loadData = async () => {
     try {
@@ -85,43 +92,56 @@ export default function CreditCardExpenseModal({
     }
   };
 
+  // ✅ CORRIGIDO: Validação de valores para evitar NaN (Fase 11B - Correção)
+  const loadAvailableLimit = async (cardId: string) => {
+    try {
+      const limitInfo = await DatabaseService.getCreditCardAvailableLimit(cardId);
+      
+      // Validar e garantir que sejam números válidos
+      const available = typeof limitInfo.available === 'number' && !isNaN(limitInfo.available) 
+        ? limitInfo.available 
+        : 0;
+      const total = typeof limitInfo.total === 'number' && !isNaN(limitInfo.total) 
+        ? limitInfo.total 
+        : 0;
+      
+      setAvailableLimit(available);
+      setTotalLimit(total);
+      console.log(`💳 Limite carregado: R$ ${available.toFixed(2)} de R$ ${total.toFixed(2)}`);
+    } catch (error) {
+      console.error('❌ Erro ao carregar limite:', error);
+      setAvailableLimit(0);
+      setTotalLimit(0);
+    }
+  };
+
   const resetForm = useCallback(() => {
     setSelectedCardId(preSelectedCardId || '');
     setSelectedCategoryId('');
-    setAmount(0); // CORRIGIDO: 0 em vez de ''
+    setAmount(0);
     setDescription('');
     setTransactionDate(new Date());
-    setNumberOfInstallments(1); // Reset para à vista
+    setNumberOfInstallments(1);
+    setAvailableLimit(null);
   }, [preSelectedCardId]);
 
   const validateForm = useCallback(() => {
     try {
-      console.log('🔍 Validando formulário...');
-      console.log('selectedCardId:', selectedCardId);
-      console.log('amount:', amount);
-      console.log('amount type:', typeof amount);
-      console.log('description:', description);
-
       if (!selectedCardId) {
-        console.log('❌ Validação falhou: cartão não selecionado');
         Alert.alert('Erro', 'Selecione um cartão');
         return false;
       }
 
-      // Já é number, só validar
       if (isNaN(amount) || amount <= 0) {
-        console.log('❌ Validação falhou: valor inválido');
         Alert.alert('Erro', 'Informe um valor válido');
         return false;
       }
 
       if (!description.trim()) {
-        console.log('❌ Validação falhou: descrição vazia');
         Alert.alert('Erro', 'Informe uma descrição');
         return false;
       }
 
-      console.log('✅ Validação passou!');
       return true;
     } catch (error) {
       console.error('❌ Erro na validação:', error);
@@ -130,17 +150,47 @@ export default function CreditCardExpenseModal({
     }
   }, [selectedCardId, amount, description]);
 
-  const handleSave = useCallback(async () => {
-    console.log('🔴 handleSave foi chamado!');
-    console.log('loading atual:', loading);
+  const validateLimit = useCallback(async (): Promise<boolean> => {
+    if (availableLimit === null) return true;
 
+    const totalAmount = amount;
+
+    if (totalAmount > availableLimit) {
+      return new Promise<boolean>((resolve) => {
+        Alert.alert(
+          '🚫 Limite Insuficiente',
+          `Você não tem limite disponível para esta compra.\n\n` +
+          `Valor da compra: ${new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL',
+          }).format(totalAmount)}\n\n` +
+          `Limite disponível: ${new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL',
+          }).format(availableLimit)}\n\n` +
+          `Pague suas faturas anteriores para liberar limite.`,
+          [
+            { 
+              text: 'OK',
+              style: 'cancel',
+              onPress: () => resolve(false)
+            }
+          ]
+        );
+      });
+    }
+
+    return true;
+  }, [amount, availableLimit]);
+
+  const handleSave = useCallback(async () => {
     if (!validateForm()) return;
+
+    const hasLimit = await validateLimit();
+    if (!hasLimit) return;
 
     try {
       setLoading(true);
-
-      console.log('💵 Valor a ser salvo:', amount);
-      console.log('💳 Parcelas:', numberOfInstallments);
 
       const user = await DatabaseService.getCurrentUser();
       if (!user) {
@@ -148,7 +198,7 @@ export default function CreditCardExpenseModal({
         return;
       }
 
-      // Validar limite mensal da fatura (NOVO)
+      // Validar limite mensal da fatura
       const selectedCard = creditCards.find(c => c.id === selectedCardId);
       if (selectedCard?.monthlyLimit) {
         const currentBill = await DatabaseService.getCurrentCreditCardBill(selectedCardId);
@@ -201,7 +251,6 @@ export default function CreditCardExpenseModal({
 
       // Decidir entre compra à vista ou parcelada
       if (numberOfInstallments > 1) {
-        console.log('🟢 Criando compra parcelada...');
         await DatabaseService.createInstallmentPurchase({
           userId: user.id,
           creditCardId: selectedCardId,
@@ -211,10 +260,8 @@ export default function CreditCardExpenseModal({
           numberOfInstallments: numberOfInstallments,
           firstInstallmentDate: transactionDate,
         });
-        console.log('✅ Compra parcelada criada!');
         ToastService.success(`Compra parcelada em ${numberOfInstallments}x!`);
       } else {
-        console.log('🟢 Criando compra à vista...');
         await DatabaseService.createCreditCardTransaction({
           userId: user.id,
           creditCardId: selectedCardId,
@@ -223,8 +270,33 @@ export default function CreditCardExpenseModal({
           description: description.trim(),
           transactionDate,
         });
-        console.log('✅ Gasto à vista lançado!');
         ToastService.success('Gasto lançado no cartão!');
+      }
+
+      // Verificar e alertar sobre uso do limite
+      try {
+        const newLimitInfo = await DatabaseService.getCreditCardAvailableLimit(selectedCardId);
+        const usedAmount = newLimitInfo.total - newLimitInfo.available;
+        const usagePercentage = (usedAmount / newLimitInfo.total) * 100;
+
+        if (usagePercentage >= 95) {
+          ToastService.warning(
+            `Você atingiu ${Math.round(usagePercentage)}% do limite!`,
+            '🔴 Limite Crítico'
+          );
+        } else if (usagePercentage >= 85) {
+          ToastService.warning(
+            `Você atingiu ${Math.round(usagePercentage)}% do limite!`,
+            '🟠 Alerta de Limite'
+          );
+        } else if (usagePercentage >= 70) {
+          ToastService.info(
+            `Você atingiu ${Math.round(usagePercentage)}% do limite`,
+            '🟡 Aviso'
+          );
+        }
+      } catch (error) {
+        console.error('❌ Erro ao verificar limite para alerta:', error);
       }
 
       onSave();
@@ -245,9 +317,11 @@ export default function CreditCardExpenseModal({
     transactionDate,
     numberOfInstallments,
     validateForm,
+    validateLimit,
     onSave,
     onClose,
     resetForm,
+    creditCards,
   ]);
 
   const handleCancel = useCallback(() => {
@@ -261,6 +335,26 @@ export default function CreditCardExpenseModal({
     setTransactionDate(newDate);
   }, []);
 
+  // ✅ CORRIGIDO: Garantir que valores sejam números válidos (Fase 11B - Correção)
+  const getLimitPercentage = useCallback(() => {
+    if (availableLimit === null || totalLimit === 0) return 0;
+    const used = totalLimit - availableLimit;
+    const percentage = (used / totalLimit) * 100;
+    return isNaN(percentage) ? 0 : percentage;
+  }, [availableLimit, totalLimit]);
+
+  const exceedsLimit = useCallback(() => {
+    if (availableLimit === null || amount === 0) return false;
+    return amount > availableLimit;
+  }, [amount, availableLimit]);
+
+  // ✅ CORRIGIDO: Calcular valor usado com segurança (Fase 11B - Correção)
+  const getUsedAmount = useCallback(() => {
+    if (availableLimit === null || totalLimit === 0) return 0;
+    const used = totalLimit - availableLimit;
+    return isNaN(used) ? 0 : used;
+  }, [availableLimit, totalLimit]);
+
   return (
     <BaseModal
       visible={visible}
@@ -268,6 +362,42 @@ export default function CreditCardExpenseModal({
       subtitle="Registre uma compra no cartão de crédito"
       onClose={onClose}
     >
+      {availableLimit !== null && totalLimit > 0 && (
+        <View style={styles.limitBox}>
+          <View style={styles.limitHeader}>
+            <Text style={styles.limitLabel}>💳 Limite Disponível</Text>
+            <Text style={[
+              styles.limitValue,
+              exceedsLimit() && styles.limitValueDanger
+            ]}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(availableLimit)}
+            </Text>
+          </View>
+          <View style={styles.limitProgressBar}>
+            <View 
+              style={[
+                styles.limitProgressFill,
+                { width: `${Math.min(getLimitPercentage(), 100)}%` },
+                getLimitPercentage() > 85 && styles.limitProgressDanger,
+                getLimitPercentage() > 70 && getLimitPercentage() <= 85 && styles.limitProgressWarning,
+              ]} 
+            />
+          </View>
+          <Text style={styles.limitSubtext}>
+            {new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(getUsedAmount())} usado de {new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(totalLimit)}
+          </Text>
+        </View>
+      )}
+
       <Text style={styles.label}>Cartão de Crédito *</Text>
       <ChipSelector
         items={creditCards.map(card => ({
@@ -305,7 +435,15 @@ export default function CreditCardExpenseModal({
         onChangeText={setAmount}
       />
 
-      {/* Sistema de Parcelas (NOVO) */}
+      {exceedsLimit() && (
+        <View style={styles.warningBox}>
+          <Text style={styles.warningEmoji}>⚠️</Text>
+          <Text style={styles.warningText}>
+            Valor acima do limite disponível! A compra será bloqueada.
+          </Text>
+        </View>
+      )}
+
       <Text style={styles.label}>Número de Parcelas</Text>
       <ScrollView
         horizontal
@@ -350,7 +488,6 @@ export default function CreditCardExpenseModal({
         </View>
       </ScrollView>
 
-      {/* Preview das parcelas */}
       {numberOfInstallments > 1 && amount > 0 && (
         <View style={styles.previewBox}>
           <Text style={styles.previewTitle}>
@@ -485,6 +622,76 @@ const styles = StyleSheet.create({
     color: Colors.darkGray,
     marginBottom: Spacing.sm,
   },
+  limitBox: {
+    backgroundColor: '#E8F5E9',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: '#81C784',
+  },
+  limitHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  limitLabel: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: '#2E7D32',
+  },
+  limitValue: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+    color: '#2E7D32',
+  },
+  limitValueDanger: {
+    color: '#C62828',
+  },
+  limitProgressBar: {
+    height: 8,
+    backgroundColor: '#C8E6C9',
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: Spacing.xs,
+  },
+  limitProgressFill: {
+    height: '100%',
+    backgroundColor: '#4CAF50',
+    borderRadius: 4,
+  },
+  limitProgressWarning: {
+    backgroundColor: '#FF9800',
+  },
+  limitProgressDanger: {
+    backgroundColor: '#F44336',
+  },
+  limitSubtext: {
+    fontSize: FontSizes.xs,
+    color: '#558B2F',
+    textAlign: 'center',
+  },
+  warningBox: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF3E0',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.md,
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: '#FFB74D',
+  },
+  warningEmoji: {
+    fontSize: 20,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: FontSizes.sm,
+    color: '#E65100',
+    fontWeight: FontWeights.semibold,
+  },
   dateButtons: {
     flexDirection: 'row',
     gap: Spacing.sm,
@@ -517,24 +724,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     textTransform: 'capitalize',
   },
-  infoBox: {
-    flexDirection: 'row',
-    backgroundColor: '#E3F2FD',
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    marginTop: Spacing.sm,
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  infoEmoji: {
-    fontSize: 20,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: FontSizes.sm,
-    color: '#1976D2',
-  },
-  // Estilos de parcelas (NOVO)
   installmentsScroll: {
     marginBottom: Spacing.md,
   },
@@ -572,7 +761,6 @@ const styles = StyleSheet.create({
   installmentValueActive: {
     color: '#7B1FA2',
   },
-  // Preview box
   previewBox: {
     backgroundColor: '#F3E5F5',
     padding: Spacing.md,
@@ -598,13 +786,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeights.bold,
     color: '#7B1FA2',
     marginBottom: Spacing.md,
-  },
-  previewDates: {
-    gap: Spacing.xs,
-  },
-  previewDateItem: {
-    fontSize: FontSizes.sm,
-    color: '#6A1B9A',
   },
   previewSubtitle: {
     fontSize: FontSizes.sm,
