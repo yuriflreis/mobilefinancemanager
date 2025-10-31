@@ -9,8 +9,8 @@ import {
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
-import type { CreditCard } from '../database/models/CreditCard';
-import type { Category } from '../database/models/Category';
+import type CreditCard from '../database/models/CreditCard';
+import type Category from '../database/models/Category';
 import { CategoryType } from '../constants/enums';
 import {
   Colors,
@@ -95,19 +95,27 @@ export default function CreditCardExpenseModal({
   // ✅ CORRIGIDO: Validação de valores para evitar NaN (Fase 11B - Correção)
   const loadAvailableLimit = async (cardId: string) => {
     try {
-      const limitInfo = await DatabaseService.getCreditCardAvailableLimit(cardId);
-      
+      const limitInfo = await DatabaseService.getCreditCardAvailableLimit(
+        cardId,
+      );
+
       // Validar e garantir que sejam números válidos
-      const available = typeof limitInfo.available === 'number' && !isNaN(limitInfo.available) 
-        ? limitInfo.available 
-        : 0;
-      const total = typeof limitInfo.total === 'number' && !isNaN(limitInfo.total) 
-        ? limitInfo.total 
-        : 0;
-      
+      const available =
+        typeof limitInfo.available === 'number' && !isNaN(limitInfo.available)
+          ? limitInfo.available
+          : 0;
+      const total =
+        typeof limitInfo.total === 'number' && !isNaN(limitInfo.total)
+          ? limitInfo.total
+          : 0;
+
       setAvailableLimit(available);
       setTotalLimit(total);
-      console.log(`💳 Limite carregado: R$ ${available.toFixed(2)} de R$ ${total.toFixed(2)}`);
+      console.log(
+        `💳 Limite carregado: R$ ${available.toFixed(2)} de R$ ${total.toFixed(
+          2,
+        )}`,
+      );
     } catch (error) {
       console.error('❌ Erro ao carregar limite:', error);
       setAvailableLimit(0);
@@ -156,26 +164,26 @@ export default function CreditCardExpenseModal({
     const totalAmount = amount;
 
     if (totalAmount > availableLimit) {
-      return new Promise<boolean>((resolve) => {
+      return new Promise<boolean>(resolve => {
         Alert.alert(
           '🚫 Limite Insuficiente',
           `Você não tem limite disponível para esta compra.\n\n` +
-          `Valor da compra: ${new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: 'BRL',
-          }).format(totalAmount)}\n\n` +
-          `Limite disponível: ${new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: 'BRL',
-          }).format(availableLimit)}\n\n` +
-          `Pague suas faturas anteriores para liberar limite.`,
+            `Valor da compra: ${new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(totalAmount)}\n\n` +
+            `Limite disponível: ${new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(availableLimit)}\n\n` +
+            `Pague suas faturas anteriores para liberar limite.`,
           [
-            { 
+            {
               text: 'OK',
               style: 'cancel',
-              onPress: () => resolve(false)
-            }
-          ]
+              onPress: () => resolve(false),
+            },
+          ],
         );
       });
     }
@@ -201,44 +209,62 @@ export default function CreditCardExpenseModal({
       // Validar limite mensal da fatura
       const selectedCard = creditCards.find(c => c.id === selectedCardId);
       if (selectedCard?.monthlyLimit) {
-        const currentBill = await DatabaseService.getCurrentCreditCardBill(selectedCardId);
-        const currentBillTotal = currentBill?.totalAmount || 0;
-        const totalAmount = numberOfInstallments > 1 ? amount / numberOfInstallments : amount;
-        const newTotal = currentBillTotal + totalAmount;
+        // ✅ NOVO: Usar método que calcula corretamente o total da fatura
+        const currentBillTotal = await DatabaseService.getCurrentBillTotal(
+          selectedCardId,
+        );
+
+        // Calcular quanto será adicionado à fatura ATUAL
+        // Se for parcelado, apenas a primeira parcela vai para a fatura atual
+        const valueToAdd =
+          numberOfInstallments > 1 ? amount / numberOfInstallments : amount;
+
+        const newTotal = currentBillTotal + valueToAdd;
+
+        console.log('💳 Validação de Limite Mensal:');
+        console.log(`  Fatura atual: R$ ${currentBillTotal.toFixed(2)}`);
+        console.log(`  Valor a adicionar: R$ ${valueToAdd.toFixed(2)}`);
+        console.log(`  Novo total: R$ ${newTotal.toFixed(2)}`);
+        console.log(
+          `  Limite mensal: R$ ${selectedCard.monthlyLimit.toFixed(2)}`,
+        );
 
         if (newTotal > selectedCard.monthlyLimit) {
-          const shouldContinue = await new Promise<boolean>((resolve) => {
+          const shouldContinue = await new Promise<boolean>(resolve => {
             Alert.alert(
               'Limite Mensal Atingido',
               `O valor desta compra ultrapassará o limite mensal da fatura.\n\n` +
-              `Valor atual da fatura: ${new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              }).format(currentBillTotal)}\n` +
-              `Nova compra: ${new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              }).format(totalAmount)}\n` +
-              `Total: ${new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              }).format(newTotal)}\n` +
-              `Limite mensal: ${new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              }).format(selectedCard.monthlyLimit)}\n\n` +
-              `Deseja lançar mesmo assim?`,
+                `Valor atual da fatura: ${new Intl.NumberFormat('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                }).format(currentBillTotal)}\n` +
+                `Nova compra (valor na fatura atual): ${new Intl.NumberFormat(
+                  'pt-BR',
+                  {
+                    style: 'currency',
+                    currency: 'BRL',
+                  },
+                ).format(valueToAdd)}\n` +
+                `Total: ${new Intl.NumberFormat('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                }).format(newTotal)}\n` +
+                `Limite mensal: ${new Intl.NumberFormat('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                }).format(selectedCard.monthlyLimit)}\n\n` +
+                `Deseja lançar mesmo assim?`,
               [
-                { 
-                  text: 'Cancelar', 
+                {
+                  text: 'Cancelar',
                   style: 'cancel',
-                  onPress: () => resolve(false)
+                  onPress: () => resolve(false),
                 },
-                { 
-                  text: 'Lançar Mesmo Assim', 
-                  onPress: () => resolve(true)
-                }
-              ]
+                {
+                  text: 'Lançar Mesmo Assim',
+                  onPress: () => resolve(true),
+                },
+              ],
             );
           });
 
@@ -275,24 +301,26 @@ export default function CreditCardExpenseModal({
 
       // Verificar e alertar sobre uso do limite
       try {
-        const newLimitInfo = await DatabaseService.getCreditCardAvailableLimit(selectedCardId);
+        const newLimitInfo = await DatabaseService.getCreditCardAvailableLimit(
+          selectedCardId,
+        );
         const usedAmount = newLimitInfo.total - newLimitInfo.available;
         const usagePercentage = (usedAmount / newLimitInfo.total) * 100;
 
         if (usagePercentage >= 95) {
           ToastService.warning(
             `Você atingiu ${Math.round(usagePercentage)}% do limite!`,
-            '🔴 Limite Crítico'
+            '🔴 Limite Crítico',
           );
         } else if (usagePercentage >= 85) {
           ToastService.warning(
             `Você atingiu ${Math.round(usagePercentage)}% do limite!`,
-            '🟠 Alerta de Limite'
+            '🟠 Alerta de Limite',
           );
         } else if (usagePercentage >= 70) {
           ToastService.info(
             `Você atingiu ${Math.round(usagePercentage)}% do limite`,
-            '🟡 Aviso'
+            '🟡 Aviso',
           );
         }
       } catch (error) {
@@ -366,10 +394,12 @@ export default function CreditCardExpenseModal({
         <View style={styles.limitBox}>
           <View style={styles.limitHeader}>
             <Text style={styles.limitLabel}>💳 Limite Disponível</Text>
-            <Text style={[
-              styles.limitValue,
-              exceedsLimit() && styles.limitValueDanger
-            ]}>
+            <Text
+              style={[
+                styles.limitValue,
+                exceedsLimit() && styles.limitValueDanger,
+              ]}
+            >
               {new Intl.NumberFormat('pt-BR', {
                 style: 'currency',
                 currency: 'BRL',
@@ -377,20 +407,24 @@ export default function CreditCardExpenseModal({
             </Text>
           </View>
           <View style={styles.limitProgressBar}>
-            <View 
+            <View
               style={[
                 styles.limitProgressFill,
                 { width: `${Math.min(getLimitPercentage(), 100)}%` },
                 getLimitPercentage() > 85 && styles.limitProgressDanger,
-                getLimitPercentage() > 70 && getLimitPercentage() <= 85 && styles.limitProgressWarning,
-              ]} 
+                getLimitPercentage() > 70 &&
+                  getLimitPercentage() <= 85 &&
+                  styles.limitProgressWarning,
+              ]}
             />
           </View>
           <Text style={styles.limitSubtext}>
             {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
-            }).format(getUsedAmount())} usado de {new Intl.NumberFormat('pt-BR', {
+            }).format(getUsedAmount())}{' '}
+            usado de{' '}
+            {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             }).format(totalLimit)}
@@ -451,7 +485,7 @@ export default function CreditCardExpenseModal({
         style={styles.installmentsScroll}
       >
         <View style={styles.installmentsContainer}>
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24].map((num) => (
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24].map(num => (
             <TouchableOpacity
               key={num}
               style={[
@@ -490,29 +524,31 @@ export default function CreditCardExpenseModal({
 
       {numberOfInstallments > 1 && amount > 0 && (
         <View style={styles.previewBox}>
-          <Text style={styles.previewTitle}>
-            📊 Preview das Parcelas
-          </Text>
+          <Text style={styles.previewTitle}>📊 Preview das Parcelas</Text>
           <Text style={styles.previewTotal}>
-            Valor total: {new Intl.NumberFormat('pt-BR', {
+            Valor total:{' '}
+            {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             }).format(amount)}
           </Text>
           <Text style={styles.previewInstallment}>
-            {numberOfInstallments}x de {new Intl.NumberFormat('pt-BR', {
+            {numberOfInstallments}x de{' '}
+            {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             }).format(amount / numberOfInstallments)}
           </Text>
           <Text style={styles.previewSubtitle}>
-            Primeira parcela: {new Date(transactionDate).toLocaleDateString('pt-BR', {
+            Primeira parcela:{' '}
+            {new Date(transactionDate).toLocaleDateString('pt-BR', {
               month: 'short',
               year: 'numeric',
             })}
           </Text>
           <Text style={styles.previewSubtitle}>
-            Última parcela: {(() => {
+            Última parcela:{' '}
+            {(() => {
               const lastDate = new Date(transactionDate);
               lastDate.setMonth(lastDate.getMonth() + numberOfInstallments - 1);
               return lastDate.toLocaleDateString('pt-BR', {

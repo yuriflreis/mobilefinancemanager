@@ -12,8 +12,8 @@ import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import CreditCardModal from '../components/CreditCardModal';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
-import type { CreditCard } from '../database/models/CreditCard';
-import type { User } from '../database/models/User';
+import type CreditCard from '../database/models/CreditCard';
+import type User from '../database/models/User';
 
 // Componente separado para o card
 interface CreditCardItemProps {
@@ -37,11 +37,13 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
     percentage: number;
   } | null>(null);
 
-  useEffect(() => {
-    loadCardLimit();
-  }, [card.id, refreshKey]);
+  const [monthlyLimitInfo, setMonthlyLimitInfo] = useState<{
+    used: number;
+    percentage: number;
+    formattedUsed: string;
+  } | null>(null);
 
-  const loadCardLimit = async () => {
+  const loadCardLimit = React.useCallback(async () => {
     try {
       const limit = await DatabaseService.getCreditCardAvailableLimit(card.id);
       setLimitInfo({
@@ -52,12 +54,48 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
     } catch (error) {
       console.error('❌ Erro ao carregar limite:', error);
     }
-  };
+  }, [card.id]);
+
+  const loadMonthlyLimitUsage = React.useCallback(async () => {
+    try {
+      // Calcular uso do limite mensal da fatura atual
+      const currentBillTotal = await DatabaseService.getCurrentBillTotal(
+        card.id,
+      );
+      const monthlyLimit = card.monthlyLimit || 0;
+      const percentage =
+        monthlyLimit > 0 ? (currentBillTotal / monthlyLimit) * 100 : 0;
+
+      setMonthlyLimitInfo({
+        used: currentBillTotal,
+        percentage: Math.min(percentage, 100), // Limitar a 100%
+        formattedUsed: new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(currentBillTotal),
+      });
+    } catch (error) {
+      console.error('❌ Erro ao carregar limite mensal:', error);
+    }
+  }, [card.id, card.monthlyLimit]);
+
+  useEffect(() => {
+    loadCardLimit();
+    if (card.monthlyLimit) {
+      loadMonthlyLimitUsage();
+    }
+  }, [card.id, refreshKey, card.monthlyLimit, loadCardLimit, loadMonthlyLimitUsage]);
 
   const getUsageColor = (percentage: number) => {
     if (percentage >= 95) return '#F44336'; // Vermelho - crítico
     if (percentage >= 80) return '#FF9800'; // Laranja - alerta
     return '#4CAF50'; // Verde - ok
+  };
+
+  const getMonthlyUsageColor = (percentage: number) => {
+    if (percentage >= 95) return '#F44336'; // Vermelho - crítico
+    if (percentage >= 80) return '#FF9800'; // Laranja - alerta
+    return '#2196F3'; // Azul - ok
   };
 
   const getAlertBadge = (percentage: number) => {
@@ -91,9 +129,20 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
           <Text style={styles.cardBrand}>{card.brandEmoji}</Text>
           <View style={styles.cardHeaderRight}>
             {limitInfo && getAlertBadge(limitInfo.percentage).show && (
-              <View style={[styles.alertBadge, { backgroundColor: getAlertBadge(limitInfo.percentage).color }]}>
-                <Text style={styles.alertBadgeIcon}>{getAlertBadge(limitInfo.percentage).icon}</Text>
-                <Text style={styles.alertBadgeText}>{getAlertBadge(limitInfo.percentage).text}</Text>
+              <View
+                style={[
+                  styles.alertBadge,
+                  {
+                    backgroundColor: getAlertBadge(limitInfo.percentage).color,
+                  },
+                ]}
+              >
+                <Text style={styles.alertBadgeIcon}>
+                  {getAlertBadge(limitInfo.percentage).icon}
+                </Text>
+                <Text style={styles.alertBadgeText}>
+                  {getAlertBadge(limitInfo.percentage).text}
+                </Text>
               </View>
             )}
             <Text style={styles.cardNumber}>
@@ -109,7 +158,8 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
           </Text>
           {card.monthlyLimit && (
             <Text style={styles.cardLimit}>
-              Limite Mensal: {new Intl.NumberFormat('pt-BR', {
+              Limite Mensal:{' '}
+              {new Intl.NumberFormat('pt-BR', {
                 style: 'currency',
                 currency: 'BRL',
               }).format(card.monthlyLimit)}
@@ -122,20 +172,51 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
                 <Text style={styles.limitLabel}>Disponível</Text>
                 <Text style={styles.limitValue}>{limitInfo.available}</Text>
               </View>
-              <View style={styles.limitProgressBar}>
-                <View 
-                  style={[
-                    styles.limitProgressFill,
-                    { 
-                      width: `${limitInfo.percentage}%`,
-                      backgroundColor: getUsageColor(limitInfo.percentage)
-                    }
-                  ]} 
-                />
+
+              {/* BARRA 1: LIMITE TOTAL (Verde) */}
+              <View style={styles.progressBarContainer}>
+                <Text style={styles.progressBarLabel}>Limite Total</Text>
+                <View style={styles.limitProgressBar}>
+                  <View
+                    style={[
+                      styles.limitProgressFill,
+                      {
+                        width: `${limitInfo.percentage}%`,
+                        backgroundColor: getUsageColor(limitInfo.percentage),
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.limitUsageText}>
+                  {limitInfo.percentage.toFixed(0)}% usado ({limitInfo.used})
+                </Text>
               </View>
-              <Text style={styles.limitUsageText}>
-                {limitInfo.percentage.toFixed(0)}% usado ({limitInfo.used})
-              </Text>
+
+              {/* BARRA 2: LIMITE MENSAL (Azul) - Apenas se configurado */}
+              {card.monthlyLimit && monthlyLimitInfo && (
+                <View style={styles.progressBarContainer}>
+                  <Text style={styles.progressBarLabel}>
+                    Limite Mensal (Fatura Atual)
+                  </Text>
+                  <View style={styles.limitProgressBar}>
+                    <View
+                      style={[
+                        styles.limitProgressFill,
+                        {
+                          width: `${monthlyLimitInfo.percentage}%`,
+                          backgroundColor: getMonthlyUsageColor(
+                            monthlyLimitInfo.percentage,
+                          ),
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.limitUsageText}>
+                    {monthlyLimitInfo.percentage.toFixed(0)}% usado (
+                    {monthlyLimitInfo.formattedUsed})
+                  </Text>
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -153,16 +234,10 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
       </View>
 
       <View style={styles.cardActions}>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={onOpenBills}
-        >
+        <TouchableOpacity style={styles.actionButton} onPress={onOpenBills}>
           <Text style={styles.actionButtonText}>📊 Fatura</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.actionButton}
-          onPress={onOpenExpense}
-        >
+        <TouchableOpacity style={styles.actionButton} onPress={onOpenExpense}>
           <Text style={styles.actionButtonText}>💳 Lançar Gasto</Text>
         </TouchableOpacity>
       </View>
@@ -194,7 +269,7 @@ export default function CreditCardsScreen({ navigation }: any) {
       setLoading(true);
 
       const currentUser = await DatabaseService.getCurrentUser();
-      
+
       if (!currentUser) {
         Alert.alert('Erro', 'Usuário não encontrado');
         return;
@@ -202,18 +277,22 @@ export default function CreditCardsScreen({ navigation }: any) {
 
       setUser(currentUser);
 
-      const userCreditCards = await DatabaseService.getUserCreditCards(currentUser.id);
+      const userCreditCards = await DatabaseService.getUserCreditCards(
+        currentUser.id,
+      );
       setCreditCards(userCreditCards);
 
       console.log(`💳 ${userCreditCards.length} cartões carregados`);
 
       // Processar faturas automaticamente
       try {
-        const processedBills = await DatabaseService.processCreditCardBills(currentUser.id);
+        const processedBills = await DatabaseService.processCreditCardBills(
+          currentUser.id,
+        );
         if (processedBills > 0) {
           ToastService.info(
             `${processedBills} fatura(s) fechada(s)/vencida(s)`,
-            '💳 Faturas Processadas'
+            '💳 Faturas Processadas',
           );
         }
       } catch (error) {
@@ -262,7 +341,9 @@ export default function CreditCardsScreen({ navigation }: any) {
       card={item}
       refreshKey={refreshKey}
       onPress={() => handleOpenModal(item)}
-      onOpenBills={() => navigation.navigate('CreditCardBills', { creditCardId: item.id })}
+      onOpenBills={() =>
+        navigation.navigate('CreditCardBills', { creditCardId: item.id })
+      }
       onOpenExpense={() => handleOpenExpenseModal(item)}
     />
   );
@@ -293,7 +374,7 @@ export default function CreditCardsScreen({ navigation }: any) {
                 style: 'currency',
                 currency: 'BRL',
               }).format(
-                creditCards.reduce((sum, card) => sum + card.limitAmount, 0)
+                creditCards.reduce((sum, card) => sum + card.limitAmount, 0),
               )}
             </Text>
             <Text style={styles.statLabel}>Limite Total</Text>
@@ -486,12 +567,21 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#FFF',
   },
+  progressBarContainer: {
+    marginBottom: 12,
+  },
+  progressBarLabel: {
+    fontSize: 11,
+    color: '#FFF',
+    opacity: 0.9,
+    marginBottom: 4,
+  },
   limitProgressBar: {
     height: 8,
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
     borderRadius: 4,
     overflow: 'hidden',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   limitProgressFill: {
     height: '100%',

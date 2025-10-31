@@ -1763,6 +1763,7 @@ export const DatabaseService = {
     userId: string;
     name: string;
     limitAmount: number;
+    monthlyLimit?: number; // 🆕 FASE 11B
     closingDay: number;
     dueDay: number;
     brand?: string;
@@ -1772,6 +1773,16 @@ export const DatabaseService = {
     // Validações
     if (!Validations.isPositiveAmount(cardData.limitAmount)) {
       throw new Error('Limite deve ser positivo');
+    }
+
+    // 🆕 FASE 11B - Validar limite mensal
+    if (cardData.monthlyLimit !== undefined) {
+      if (!Validations.isPositiveAmount(cardData.monthlyLimit)) {
+        throw new Error('Limite mensal deve ser positivo');
+      }
+      if (cardData.monthlyLimit > cardData.limitAmount) {
+        throw new Error('Limite mensal não pode ser maior que o limite total');
+      }
     }
 
     if (cardData.closingDay < 1 || cardData.closingDay > 31) {
@@ -1787,6 +1798,7 @@ export const DatabaseService = {
         card.userId = cardData.userId;
         card.name = cardData.name;
         card.limitAmount = cardData.limitAmount;
+        card.monthlyLimit = cardData.monthlyLimit; // 🆕 FASE 11B
         card.closingDay = cardData.closingDay;
         card.dueDay = cardData.dueDay;
         card.brand = cardData.brand || 'other';
@@ -1806,6 +1818,7 @@ export const DatabaseService = {
     updates: {
       name?: string;
       limitAmount?: number;
+      monthlyLimit?: number; // 🆕 FASE 11B
       closingDay?: number;
       dueDay?: number;
       brand?: string;
@@ -1818,6 +1831,22 @@ export const DatabaseService = {
       !Validations.isPositiveAmount(updates.limitAmount)
     ) {
       throw new Error('Limite deve ser positivo');
+    }
+
+    // 🆕 FASE 11B - Validar limite mensal
+    if (updates.monthlyLimit !== undefined) {
+      if (!Validations.isPositiveAmount(updates.monthlyLimit)) {
+        throw new Error('Limite mensal deve ser positivo');
+      }
+      // Se estiver atualizando limite total também, validar contra o novo valor
+      const card = await database.get<CreditCard>('credit_cards').find(cardId);
+      const finalTotalLimit =
+        updates.limitAmount !== undefined
+          ? updates.limitAmount
+          : card.limitAmount;
+      if (updates.monthlyLimit > finalTotalLimit) {
+        throw new Error('Limite mensal não pode ser maior que o limite total');
+      }
     }
 
     if (
@@ -1840,6 +1869,8 @@ export const DatabaseService = {
         if (updates.name !== undefined) card.name = updates.name;
         if (updates.limitAmount !== undefined)
           card.limitAmount = updates.limitAmount;
+        if (updates.monthlyLimit !== undefined)
+          card.monthlyLimit = updates.monthlyLimit; // 🆕 FASE 11B
         if (updates.closingDay !== undefined)
           card.closingDay = updates.closingDay;
         if (updates.dueDay !== undefined) card.dueDay = updates.dueDay;
@@ -2223,6 +2254,79 @@ export const DatabaseService = {
         formattedUsed: 'R$ 0,00',
         formattedAvailable: 'R$ 0,00',
       };
+    }
+  },
+
+  /**
+   * Calcula o total da fatura ATUAL de um cartão,
+   * somando todas as transações (incluindo parcelas) que cairão nesta fatura
+   */
+  async getCurrentBillTotal(creditCardId: string): Promise<number> {
+    try {
+      // Obter cartão para calcular o período correto
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(creditCardId);
+
+      // Calcular qual é a fatura atual baseado na data de hoje
+      const today = new Date();
+      const { referenceMonth } = this.calculateBillPeriod(today, card.closingDay);
+
+      console.log(`💳 Buscando fatura atual - referenceMonth: ${referenceMonth}`);
+
+      // Buscar a fatura do mês atual (ABERTA - status = 1)
+      const openBills = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .query(
+          Q.where('credit_card_id', creditCardId),
+          Q.where('status', 1),
+          Q.where('reference_month', referenceMonth),
+        )
+        .fetch();
+
+      if (openBills.length === 0) {
+        console.log('💳 Nenhuma fatura aberta encontrada para o mês atual');
+        return 0;
+      }
+
+      const currentBill = openBills[0];
+
+      // Buscar TODAS as transações do cartão
+      const allTransactions = await database
+        .get<Transaction>('transactions')
+        .query(Q.where('credit_card_id', creditCardId))
+        .fetch();
+
+      // Filtrar transações que pertencem a esta fatura baseado na data
+      // Período: do último fechamento até este fechamento
+      const closingDate = new Date(currentBill.closingDate);
+
+      // Calcular data de fechamento anterior
+      const previousClosingDate = new Date(closingDate);
+      previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
+
+      const periodStart = previousClosingDate.getTime();
+      const periodEnd = currentBill.closingDate;
+
+      const billTransactions = allTransactions.filter(
+        txn =>
+          txn.transactionDate > periodStart && txn.transactionDate <= periodEnd,
+      );
+
+      // Somar todos os valores
+      let total = 0;
+      billTransactions.forEach(transaction => {
+        total += transaction.amount;
+      });
+
+      console.log(`💳 Fatura atual: ${currentBill.monthYearLabel}`);
+      console.log(`📊 Transações na fatura: ${billTransactions.length}`);
+      console.log(`💰 Total da fatura: R$ ${total.toFixed(2)}`);
+
+      return total;
+    } catch (error) {
+      console.error('❌ Erro ao calcular total da fatura:', error);
+      return 0;
     }
   },
 
