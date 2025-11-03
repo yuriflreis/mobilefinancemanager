@@ -21,6 +21,7 @@ interface CreditCardItemProps {
   refreshKey: number;
   onPress: () => void;
   onOpenBills: () => void;
+  onOpenDashboard: () => void;
   onOpenExpense: () => void;
 }
 
@@ -29,6 +30,7 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
   refreshKey,
   onPress,
   onOpenBills,
+  onOpenDashboard,
   onOpenExpense,
 }) => {
   const [limitInfo, setLimitInfo] = useState<{
@@ -237,8 +239,11 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
         <TouchableOpacity style={styles.actionButton} onPress={onOpenBills}>
           <Text style={styles.actionButtonText}>📊 Fatura</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={onOpenDashboard}>
+          <Text style={styles.actionButtonText}>📈 Análise</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.actionButton} onPress={onOpenExpense}>
-          <Text style={styles.actionButtonText}>💳 Lançar Gasto</Text>
+          <Text style={styles.actionButtonText}>💳 Gasto</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -343,6 +348,9 @@ export default function CreditCardsScreen({ navigation }: any) {
       onPress={() => handleOpenModal(item)}
       onOpenBills={() =>
         navigation.navigate('CreditCardBills', { creditCardId: item.id })
+      }
+      onOpenDashboard={() =>
+        navigation.navigate('CreditCardDashboard', { creditCardId: item.id })
       }
       onOpenExpense={() => handleOpenExpenseModal(item)}
     />

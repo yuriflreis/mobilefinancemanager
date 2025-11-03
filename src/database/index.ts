@@ -2000,7 +2000,7 @@ export const DatabaseService = {
   },
 
   /**
-   * Lista faturas de um cartão
+   * Lista faturas de um cartão (ordenadas da mais antiga para a mais recente)
    */
   async getCreditCardBills(creditCardId: string): Promise<CreditCardBill[]> {
     try {
@@ -2008,7 +2008,7 @@ export const DatabaseService = {
         .get<CreditCardBill>('credit_card_bills')
         .query(
           Q.where('credit_card_id', creditCardId),
-          Q.sortBy('reference_month', Q.desc),
+          Q.sortBy('reference_month', Q.asc), // Crescente: mais antigas primeiro
         )
         .fetch();
     } catch (error) {

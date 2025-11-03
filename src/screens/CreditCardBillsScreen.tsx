@@ -492,10 +492,21 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         <View
           style={[styles.cardHeader, { backgroundColor: creditCard.color }]}
         >
-          <Text style={styles.cardName}>{creditCard.displayName}</Text>
-          <Text style={styles.cardLimit}>
-            Limite: {creditCard.formattedLimit}
-          </Text>
+          <View style={styles.cardHeaderTop}>
+            <View>
+              <Text style={styles.cardName}>{creditCard.displayName}</Text>
+              <Text style={styles.cardLimit}>
+                Limite: {creditCard.formattedLimit}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.dashboardButton}
+              onPress={() => navigation.navigate('CreditCardDashboard', { creditCardId })}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.dashboardButtonText}>📊</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -798,6 +809,11 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },
+  cardHeaderTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   cardName: {
     fontSize: 20,
     fontWeight: 'bold',
@@ -808,6 +824,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFF',
     opacity: 0.9,
+  },
+  dashboardButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  dashboardButtonText: {
+    fontSize: 24,
   },
   listContent: {
     padding: 16,
