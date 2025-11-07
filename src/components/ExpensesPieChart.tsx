@@ -37,7 +37,7 @@ function ExpensesPieChart({ data }: Props) {
       
       <PieChart
         data={chartData}
-        width={SCREEN_WIDTH - 32}
+        width={SCREEN_WIDTH - 64}
         height={220}
         chartConfig={{
           color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,

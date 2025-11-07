@@ -56,7 +56,7 @@ function BalanceLineChart({ data }: Props) {
       
       <LineChart
         data={chartData}
-        width={SCREEN_WIDTH - 32}
+        width={SCREEN_WIDTH - 64}
         height={220}
         yAxisLabel="R$ "
         yAxisSuffix=""

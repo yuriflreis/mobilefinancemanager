@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
+import NotificationService from '../services/NotificationService';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import InstallmentDetailsModal from '../components/InstallmentDetailsModal';
 import type CreditCardBill from '../database/models/CreditCardBill';
@@ -53,6 +54,49 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   // ✨ NOVO: Estado para controlar expansão do box de impacto (Correção UX)
   const [limitImpactExpanded, setLimitImpactExpanded] = useState(false);
 
+  // 🔔 FASE 12: Agendar notificações para faturas
+  const scheduleNotificationsForBills = (
+    billsList: CreditCardBill[],
+    card: CreditCard,
+  ) => {
+    try {
+      // Agendar apenas para faturas fechadas (2) ou vencidas (4) que não foram pagas
+      const unpaidBills = billsList.filter(
+        bill => bill.status === 2 || bill.status === 4,
+      );
+
+      unpaidBills.forEach(bill => {
+        const dueDate = new Date(bill.dueDate);
+        const now = new Date();
+
+        // Só agendar se a data de vencimento for futura
+        if (dueDate > now) {
+          console.log(
+            `🔔 Agendando notificações para fatura ${bill.monthYearLabel}`,
+          );
+
+          // Notificação 3 dias antes
+          NotificationService.scheduleBillDueSoon(
+            bill.id,
+            card.displayName,
+            dueDate,
+            bill.totalAmount,
+          );
+
+          // Notificação no dia do vencimento
+          NotificationService.scheduleBillDueToday(
+            bill.id,
+            card.displayName,
+            dueDate,
+            bill.totalAmount,
+          );
+        }
+      });
+    } catch (error) {
+      console.error('❌ Erro ao agendar notificações:', error);
+    }
+  };
+
   const loadData = React.useCallback(async () => {
     try {
       setLoading(true);
@@ -73,6 +117,9 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         const userAccounts = await DatabaseService.getUserAccounts(user.id);
         setAccounts(userAccounts);
       }
+
+      // 🔔 Agendar notificações para faturas não pagas
+      scheduleNotificationsForBills(cardBills, card);
 
       console.log(`📊 ${cardBills.length} faturas carregadas`);
     } catch (error) {
@@ -308,11 +355,33 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   };
 
   const handlePayBill = (bill: CreditCardBill) => {
-    if (bill.status === 1) {
+    // ✅ CORRIGIDO: Remover bloqueio para faturas abertas
+    // Agora só bloqueia se já estiver paga (status 3)
+    if (bill.status === 3) {
       Alert.alert(
-        'Fatura em Aberto',
-        'Não é possível pagar uma fatura que ainda está em aberto.\n\nAguarde o fechamento da fatura para efetuar o pagamento.',
+        'Fatura já Paga',
+        'Esta fatura já foi paga anteriormente.',
         [{ text: 'OK' }],
+      );
+      return;
+    }
+
+    // ⚠️ NOVO: Alerta especial para faturas vencidas
+    if (bill.status === 4) {
+      Alert.alert(
+        '⚠️ Fatura Vencida',
+        `Esta fatura está vencida desde ${bill.formattedDueDate}.\n\nDeseja prosseguir com o pagamento?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Pagar Mesmo Assim',
+            style: 'default',
+            onPress: () => {
+              setBillToPay(bill);
+              setPaymentModalVisible(true);
+            },
+          },
+        ],
       );
       return;
     }
@@ -341,6 +410,10 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       });
 
       await DatabaseService.payBill(billToPay.id, billToPay.totalAmount);
+
+      // 🔔 FASE 12: Cancelar notificações da fatura paga
+      NotificationService.cancelBillNotifications(billToPay.id);
+      console.log(`🔔 Notificações canceladas para fatura ${billToPay.id}`);
 
       const formattedAmount = new Intl.NumberFormat('pt-BR', {
         style: 'currency',
@@ -408,17 +481,23 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         )}
       </View>
 
-      {item.status === 2 && (
-        <TouchableOpacity
-          style={styles.payButton}
-          onPress={e => {
-            e.stopPropagation();
-            handlePayBill(item);
+      {/* ✅ CORRIGIDO: Permitir pagar faturas fechadas (2) ou vencidas (4) */}
+      {(item.status === 2 || item.status === 4) && (
+      <TouchableOpacity
+      style={[
+      styles.payButton,
+      item.status === 4 && styles.payButtonOverdue, // ✨ Estilo diferente para vencidas
+      ]}
+        onPress={e => {
+        e.stopPropagation();
+          handlePayBill(item);
           }}
-        >
-          <Text style={styles.payButtonText}>💳 Pagar Fatura</Text>
-        </TouchableOpacity>
-      )}
+      >
+        <Text style={styles.payButtonText}>
+          {item.status === 4 ? '⚠️ Pagar Fatura Vencida' : '💳 Pagar Fatura'}
+        </Text>
+      </TouchableOpacity>
+    )}
     </TouchableOpacity>
   );
 
@@ -701,16 +780,22 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </View>
             )}
 
-            {selectedBill && selectedBill.status === 2 && (
+            {selectedBill && (selectedBill.status === 2 || selectedBill.status === 4) && (
               <TouchableOpacity
-                style={styles.payModalButton}
+                style={[
+                  styles.payModalButton,
+                  selectedBill.status === 4 && styles.payModalButtonOverdue,
+                ]}
                 onPress={() => {
                   handleCloseDetails();
                   handlePayBill(selectedBill);
                 }}
               >
                 <Text style={styles.payModalButtonText}>
-                  💳 Pagar Fatura - {selectedBill.formattedTotal}
+                  {selectedBill.status === 4 
+                    ? `⚠️ Pagar Fatura Vencida - ${selectedBill.formattedTotal}`
+                    : `💳 Pagar Fatura - ${selectedBill.formattedTotal}`
+                  }
                 </Text>
               </TouchableOpacity>
             )}
@@ -910,6 +995,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
+  },
+  payButtonOverdue: {
+    backgroundColor: '#FF9800', // Laranja para vencidas
   },
   payButtonText: {
     color: '#FFF',
@@ -1192,6 +1280,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 12,
+  },
+  payModalButtonOverdue: {
+    backgroundColor: '#FF9800', // Laranja para vencidas
   },
   payModalButtonText: {
     color: '#FFF',

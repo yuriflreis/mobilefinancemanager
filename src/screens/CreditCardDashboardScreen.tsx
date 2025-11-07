@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import { PieChart, BarChart } from 'react-native-chart-kit';
 import { Q } from '@nozbe/watermelondb';
 import { DatabaseService } from '../database';
 import type CreditCard from '../database/models/CreditCard';
@@ -22,6 +23,23 @@ import {
 } from '../constants/theme';
 
 const { width } = Dimensions.get('window');
+
+interface CategoryPieData {
+  name: string;
+  amount: number;
+  color: string;
+  legendFontColor: string;
+  legendFontSize: number;
+}
+
+interface MonthlyBarData {
+  labels: string[];
+  datasets: [
+    {
+      data: number[];
+    }
+  ];
+}
 
 interface DashboardStats {
   monthlyAverage: number;
@@ -43,6 +61,8 @@ interface DashboardStats {
   };
   totalSpentYear: number;
   averageTransactionValue: number;
+  categoryPieData: CategoryPieData[];
+  monthlyBarData: MonthlyBarData;
 }
 
 export default function CreditCardDashboardScreen({ route, navigation }: any) {
@@ -52,6 +72,7 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [bills, setBills] = useState<CreditCardBill[]>([]);
+  const [currentMonthTransactions, setCurrentMonthTransactions] = useState<Transaction[]>([]);
 
   useEffect(() => {
     loadData();
@@ -85,12 +106,23 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
       setTransactions(recentTransactions);
 
+      // Filtrar transações do mês atual
+      const now = new Date();
+      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      
+      const currentMonthTxs = recentTransactions.filter(t => {
+        const txDate = new Date(t.transactionDate);
+        return txDate >= currentMonthStart && txDate <= currentMonthEnd;
+      });
+      setCurrentMonthTransactions(currentMonthTxs);
+
       // Carregar faturas
       const cardBills = await DatabaseService.getCreditCardBills(creditCardId);
       setBills(cardBills);
 
       // Calcular estatísticas
-      const dashboardStats = await calculateStats(recentTransactions, cardBills);
+      const dashboardStats = await calculateStats(recentTransactions, cardBills, currentMonthTxs);
       setStats(dashboardStats);
 
       console.log('📊 Dashboard carregado:', {
@@ -107,6 +139,7 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
   const calculateStats = async (
     txs: Transaction[],
     cardBills: CreditCardBill[],
+    currentMonthTxs: Transaction[],
   ): Promise<DashboardStats> => {
     // Média mensal (últimos 6 meses)
     const sixMonthsAgo = new Date();
@@ -205,6 +238,12 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
     const averageTransactionValue =
       txs.length > 0 ? txs.reduce((sum, t) => sum + t.amount, 0) / txs.length : 0;
 
+    // Dados do gráfico de pizza (categorias do mês atual)
+    const categoryPieData = await calculateCategoryPieData(currentMonthTxs);
+
+    // Dados do gráfico de barras (evolução mensal últimos 6 meses)
+    const monthlyBarData = calculateMonthlyBarData(txs);
+
     return {
       monthlyAverage,
       highestExpense,
@@ -217,6 +256,138 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
       },
       totalSpentYear,
       averageTransactionValue,
+      categoryPieData,
+      monthlyBarData,
+    };
+  };
+
+  const calculateCategoryPieData = async (
+    txs: Transaction[],
+  ): Promise<CategoryPieData[]> => {
+    // Paleta de cores para o gráfico
+    const colors = [
+      '#FF6384', // Rosa
+      '#36A2EB', // Azul
+      '#FFCE56', // Amarelo
+      '#4BC0C0', // Verde-água
+      '#9966FF', // Roxo
+      '#FF9F40', // Laranja
+      '#FF6384', // Rosa (repetir se necessário)
+      '#C9CBCF', // Cinza
+    ];
+
+    // Agrupar por categoria
+    const categoryTotals = new Map<string, { name: string; icon: string; amount: number }>();
+    
+    for (const t of txs) {
+      if (t.categoryId) {
+        try {
+          const category = await DatabaseService.database
+            .get('categories')
+            .find(t.categoryId);
+          
+          const key = t.categoryId;
+          const existing = categoryTotals.get(key);
+          
+          if (existing) {
+            existing.amount += t.amount;
+          } else {
+            categoryTotals.set(key, {
+              name: category.name,
+              icon: category.icon,
+              amount: t.amount,
+            });
+          }
+        } catch (error) {
+          // Categoria não encontrada
+        }
+      } else {
+        // Transações sem categoria
+        const key = 'sem_categoria';
+        const existing = categoryTotals.get(key);
+        
+        if (existing) {
+          existing.amount += t.amount;
+        } else {
+          categoryTotals.set(key, {
+            name: 'Sem Categoria',
+            icon: '❓',
+            amount: t.amount,
+          });
+        }
+      }
+    }
+
+    // Converter para array e ordenar por valor (maior primeiro)
+    const sortedCategories = Array.from(categoryTotals.values())
+      .sort((a, b) => b.amount - a.amount);
+
+    // Limitar a 8 categorias (agrupar o resto em "Outros")
+    let pieData: CategoryPieData[] = [];
+    let othersAmount = 0;
+
+    sortedCategories.forEach((cat, index) => {
+      if (index < 7) {
+        pieData.push({
+          name: `${cat.icon} ${cat.name}`,
+          amount: cat.amount,
+          color: colors[index % colors.length],
+          legendFontColor: '#333',
+          legendFontSize: 13,
+        });
+      } else {
+        othersAmount += cat.amount;
+      }
+    });
+
+    // Adicionar "Outros" se necessário
+    if (othersAmount > 0) {
+      pieData.push({
+        name: '📦 Outros',
+        amount: othersAmount,
+        color: '#C9CBCF',
+        legendFontColor: '#333',
+        legendFontSize: 13,
+      });
+    }
+
+    return pieData;
+  };
+
+  const calculateMonthlyBarData = (txs: Transaction[]): MonthlyBarData => {
+    const now = new Date();
+    const monthlyTotals: { [key: string]: number } = {};
+    const labels: string[] = [];
+    const data: number[] = [];
+
+    // Gerar últimos 6 meses
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const monthLabel = date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+      
+      labels.push(monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1));
+      monthlyTotals[monthKey] = 0;
+    }
+
+    // Somar transações por mês
+    txs.forEach(t => {
+      const txDate = new Date(t.transactionDate);
+      const monthKey = `${txDate.getFullYear()}-${String(txDate.getMonth() + 1).padStart(2, '0')}`;
+      
+      if (monthlyTotals.hasOwnProperty(monthKey)) {
+        monthlyTotals[monthKey] += t.amount;
+      }
+    });
+
+    // Converter para array de dados
+    Object.keys(monthlyTotals).forEach(key => {
+      data.push(monthlyTotals[key]);
+    });
+
+    return {
+      labels,
+      datasets: [{ data: data.length > 0 ? data : [0] }],
     };
   };
 
@@ -247,6 +418,77 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
           <Text style={styles.cardLimit}>
             Limite: {creditCard.formattedLimit}
           </Text>
+        </View>
+      )}
+
+      {/* Gráfico de Pizza - Gastos por Categoria */}
+      {stats && stats.categoryPieData.length > 0 && (
+        <View style={styles.chartCard}>
+          <Text style={styles.chartTitle}>🍕 Gastos por Categoria - Mês Atual</Text>
+          <Text style={styles.chartSubtitle}>
+            {currentMonthTransactions.length} {currentMonthTransactions.length === 1 ? 'transação' : 'transações'} • Total: {formatMoney(currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0))}
+          </Text>
+          <PieChart
+            data={stats.categoryPieData}
+            width={width - 40}
+            height={220}
+            chartConfig={{
+              color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+              labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+            }}
+            accessor="amount"
+            backgroundColor="transparent"
+            paddingLeft="15"
+            absolute
+          />
+        </View>
+      )}
+
+      {/* Mensagem quando não há dados */}
+      {stats && stats.categoryPieData.length === 0 && (
+        <View style={styles.emptyChartCard}>
+          <Text style={styles.emptyChartEmoji}>📊</Text>
+          <Text style={styles.emptyChartText}>Nenhuma transação no mês atual</Text>
+          <Text style={styles.emptyChartSubtext}>Comece a lançar gastos para ver o gráfico</Text>
+        </View>
+      )}
+
+      {/* Gráfico de Barras - Evolução Mensal */}
+      {stats && stats.monthlyBarData.datasets[0].data.some(v => v > 0) && (
+        <View style={styles.chartCard}>
+          <Text style={styles.chartTitle}>📊 Evolução Mensal - Últimos 6 Meses</Text>
+          <Text style={styles.chartSubtitle}>
+            Acompanhe a evolução dos seus gastos
+          </Text>
+          <BarChart
+            data={stats.monthlyBarData}
+            width={width - 64}
+            height={220}
+            chartConfig={{
+              backgroundColor: '#FFF',
+              backgroundGradientFrom: '#FFF',
+              backgroundGradientTo: '#FFF',
+              decimalPlaces: 0,
+              color: (opacity = 1) => `rgba(156, 39, 176, ${opacity})`,
+              labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+              style: {
+                borderRadius: 16,
+              },
+              propsForBackgroundLines: {
+                strokeDasharray: '',
+                stroke: '#E0E0E0',
+                strokeWidth: 1,
+              },
+            }}
+            style={{
+              marginVertical: 8,
+              borderRadius: 16,
+            }}
+            showValuesOnTopOfBars
+            fromZero
+            yAxisLabel="R$ "
+            yAxisSuffix=""
+          />
         </View>
       )}
 
@@ -609,5 +851,58 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
     color: '#9C27B0',
+  },
+  chartCard: {
+    backgroundColor: '#FFF',
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  chartTitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.xs,
+    textAlign: 'center',
+  },
+  chartSubtitle: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    marginBottom: Spacing.lg,
+    textAlign: 'center',
+  },
+  emptyChartCard: {
+    backgroundColor: '#FFF',
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+    padding: Spacing.xxl,
+    borderRadius: BorderRadius.lg,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  emptyChartEmoji: {
+    fontSize: 48,
+    marginBottom: Spacing.md,
+  },
+  emptyChartText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.bold,
+    color: Colors.darkGray,
+    marginBottom: Spacing.xs,
+  },
+  emptyChartSubtext: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    textAlign: 'center',
   },
 });

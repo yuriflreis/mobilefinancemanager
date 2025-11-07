@@ -838,42 +838,59 @@ export const DatabaseService = {
       );
       const categoryMap = new Map(categories.map(c => [c.id, c]));
 
-      // Agrupar por categoria
-      const grouped: { [key: string]: number } = {};
-      let withoutCategory = 0;
+      // Agrupar por categoria (INCLUINDO cartões de crédito)
+      const grouped: { [key: string]: { total: number; fromAccount: number; fromCard: number } } = {};
+      let withoutCategory = { total: 0, fromAccount: 0, fromCard: 0 };
 
       expenses.forEach(txn => {
-        // Ignora transações de cartão de crédito
-        if (txn.creditCardId) return;
+        const amount = txn.amount;
+        const isCard = !!txn.creditCardId;
 
         if (txn.categoryId) {
-          grouped[txn.categoryId] = (grouped[txn.categoryId] || 0) + txn.amount;
+          if (!grouped[txn.categoryId]) {
+            grouped[txn.categoryId] = { total: 0, fromAccount: 0, fromCard: 0 };
+          }
+          grouped[txn.categoryId].total += amount;
+          if (isCard) {
+            grouped[txn.categoryId].fromCard += amount;
+          } else {
+            grouped[txn.categoryId].fromAccount += amount;
+          }
         } else {
-          withoutCategory += txn.amount;
+          withoutCategory.total += amount;
+          if (isCard) {
+            withoutCategory.fromCard += amount;
+          } else {
+            withoutCategory.fromAccount += amount;
+          }
         }
       });
 
       // Converter para array com informações da categoria
-      const result = Object.entries(grouped).map(([categoryId, amount]) => {
+      const result = Object.entries(grouped).map(([categoryId, amounts]) => {
         const category = categoryMap.get(categoryId);
         return {
           categoryId,
           categoryName: category?.name || 'Desconhecida',
           categoryIcon: category?.icon || '📌',
           categoryColor: category?.color || '#9E9E9E',
-          amount,
+          amount: amounts.total,
+          fromAccount: amounts.fromAccount,
+          fromCard: amounts.fromCard,
           percentage: 0, // Será calculado depois
         };
       });
 
       // Adicionar "Sem categoria" se houver
-      if (withoutCategory > 0) {
+      if (withoutCategory.total > 0) {
         result.push({
           categoryId: 'none',
           categoryName: 'Sem Categoria',
           categoryIcon: '📦',
           categoryColor: '#9E9E9E',
-          amount: withoutCategory,
+          amount: withoutCategory.total,
+          fromAccount: withoutCategory.fromAccount,
+          fromCard: withoutCategory.fromCard,
           percentage: 0,
         });
       }
@@ -891,6 +908,50 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Error getting expenses by category:', error);
       return [];
+    }
+  },
+
+  /**
+   * Retorna resumo de despesas separado por tipo de pagamento (conta vs cartão)
+   */
+  async getExpensesByPaymentType(userId: string, year: number, month: number): Promise<{
+    fromAccount: number;
+    fromCard: number;
+    total: number;
+  }> {
+    try {
+      const firstDay = new Date(year, month - 1, 1).getTime();
+      const lastDay = new Date(year, month, 0, 23, 59, 59).getTime();
+
+      const expenses = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('type', TransactionType.EXPENSE),
+          Q.where('transaction_date', Q.gte(firstDay)),
+          Q.where('transaction_date', Q.lte(lastDay)),
+        )
+        .fetch();
+
+      let fromAccount = 0;
+      let fromCard = 0;
+
+      expenses.forEach(txn => {
+        if (txn.creditCardId) {
+          fromCard += txn.amount;
+        } else {
+          fromAccount += txn.amount;
+        }
+      });
+
+      return {
+        fromAccount,
+        fromCard,
+        total: fromAccount + fromCard,
+      };
+    } catch (error) {
+      console.error('❌ Error getting expenses by payment type:', error);
+      return { fromAccount: 0, fromCard: 0, total: 0 };
     }
   },
 
@@ -1547,7 +1608,11 @@ export const DatabaseService = {
    */
   async processCreditCardBills(userId: string): Promise<number> {
     try {
-      const now = Date.now();
+      // Normalizar data atual para meia-noite (00:00:00)
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayTimestamp = today.getTime();
+      
       console.log('💳 Processando faturas de cartão...');
 
       // Buscar todas as faturas abertas ou fechadas (não pagas e não vencidas)
@@ -1572,10 +1637,20 @@ export const DatabaseService = {
         let needsUpdate = false;
         let newStatus = bill.status;
 
+        // Normalizar dueDate para meia-noite também
+        const dueDate = new Date(bill.dueDate);
+        dueDate.setHours(0, 0, 0, 0);
+        const dueDateTimestamp = dueDate.getTime();
+
+        // Normalizar closingDate para meia-noite
+        const closingDate = new Date(bill.closingDate);
+        closingDate.setHours(0, 0, 0, 0);
+        const closingDateTimestamp = closingDate.getTime();
+
         await database.write(async () => {
           await bill.update(() => {
-            // Se passou do vencimento -> VENCIDA
-            if (now > bill.dueDate && bill.status !== 4) {
+            // ✅ CORRIGIDO: Só vence APÓS a data (dia seguinte)
+            if (todayTimestamp > dueDateTimestamp && bill.status !== 4) {
               newStatus = 4; // Vencida
               needsUpdate = true;
               console.log(
@@ -1583,7 +1658,7 @@ export const DatabaseService = {
               );
             }
             // Se passou do fechamento mas não do vencimento -> FECHADA
-            else if (now > bill.closingDate && bill.status === 1) {
+            else if (todayTimestamp > closingDateTimestamp && bill.status === 1) {
               newStatus = 2; // Fechada
               needsUpdate = true;
               console.log(

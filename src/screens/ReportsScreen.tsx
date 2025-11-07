@@ -25,6 +25,7 @@ export default function ReportsScreen({ navigation }: any) {
 
   const [monthlyReport, setMonthlyReport] = useState<any>(null);
   const [expensesByCategory, setExpensesByCategory] = useState<any[]>([]);
+  const [expensesByPaymentType, setExpensesByPaymentType] = useState<any>(null);
   const [topExpenses, setTopExpenses] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [lastMonthsData, setLastMonthsData] = useState<any[]>([]);
@@ -71,6 +72,14 @@ export default function ReportsScreen({ navigation }: any) {
         selectedMonth
       );
       setExpensesByCategory(byCategory);
+
+      // Carregar despesas por tipo de pagamento
+      const byPaymentType = await DatabaseService.getExpensesByPaymentType(
+        currentUser.id,
+        selectedYear,
+        selectedMonth
+      );
+      setExpensesByPaymentType(byPaymentType);
 
       // Carregar top 5 despesas
       const top = await DatabaseService.getTopExpenses(currentUser.id, 5);
@@ -246,6 +255,38 @@ export default function ReportsScreen({ navigation }: any) {
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>🍕 Despesas por Categoria</Text>
               
+              {/* Resumo por Tipo de Pagamento */}
+              {expensesByPaymentType && expensesByPaymentType.total > 0 && (
+                <View style={styles.paymentTypeCard}>
+                  <Text style={styles.paymentTypeTitle}>💳 Resumo por Tipo de Pagamento</Text>
+                  <View style={styles.paymentTypeRow}>
+                    <View style={styles.paymentTypeItem}>
+                      <Text style={styles.paymentTypeLabel}>💵 Conta/Carteira</Text>
+                      <Text style={[styles.paymentTypeValue, { color: '#2196F3' }]}>
+                        {formatCurrency(expensesByPaymentType.fromAccount)}
+                      </Text>
+                      <Text style={styles.paymentTypePercent}>
+                        {expensesByPaymentType.total > 0 
+                          ? ((expensesByPaymentType.fromAccount / expensesByPaymentType.total) * 100).toFixed(0)
+                          : 0}%
+                      </Text>
+                    </View>
+                    <View style={styles.paymentTypeDivider} />
+                    <View style={styles.paymentTypeItem}>
+                      <Text style={styles.paymentTypeLabel}>💳 Cartão de Crédito</Text>
+                      <Text style={[styles.paymentTypeValue, { color: '#9C27B0' }]}>
+                        {formatCurrency(expensesByPaymentType.fromCard)}
+                      </Text>
+                      <Text style={styles.paymentTypePercent}>
+                        {expensesByPaymentType.total > 0
+                          ? ((expensesByPaymentType.fromCard / expensesByPaymentType.total) * 100).toFixed(0)
+                          : 0}%
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+              
               {/* Gráfico de Pizza */}
               <ExpensesPieChart data={expensesByCategory} />
               
@@ -261,6 +302,14 @@ export default function ReportsScreen({ navigation }: any) {
                         <Text style={styles.categoryPercentage}>
                           {item.percentage.toFixed(1)}%
                         </Text>
+                        {/* Mostrar breakdown por tipo de pagamento */}
+                        {(item.fromAccount > 0 || item.fromCard > 0) && (
+                          <Text style={styles.categoryBreakdown}>
+                            {item.fromAccount > 0 && `💵 ${formatCurrency(item.fromAccount)}`}
+                            {item.fromAccount > 0 && item.fromCard > 0 && ' • '}
+                            {item.fromCard > 0 && `💳 ${formatCurrency(item.fromCard)}`}
+                          </Text>
+                        )}
                       </View>
                       <Text style={styles.categoryAmount}>{formatCurrency(item.amount)}</Text>
                     </View>
@@ -579,5 +628,55 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#757575',
     textAlign: 'center',
+  },
+  paymentTypeCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  paymentTypeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#424242',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  paymentTypeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  paymentTypeItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  paymentTypeDivider: {
+    width: 1,
+    backgroundColor: '#E0E0E0',
+    marginHorizontal: 16,
+  },
+  paymentTypeLabel: {
+    fontSize: 13,
+    color: '#757575',
+    marginBottom: 8,
+  },
+  paymentTypeValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  paymentTypePercent: {
+    fontSize: 14,
+    color: '#757575',
+  },
+  categoryBreakdown: {
+    fontSize: 11,
+    color: '#9E9E9E',
+    marginTop: 2,
   },
 });

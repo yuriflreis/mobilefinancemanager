@@ -8,10 +8,13 @@ import {
   Alert,
   ActivityIndicator,
   FlatList,
+  Switch,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
 import { ToastService } from '../services/ToastService';
+import PreferencesService from '../services/PreferencesService';
+import type { NotificationPreferences } from '../services/PreferencesService';
 import RNFS from 'react-native-fs';
 import type User from '../database/models/User';
 
@@ -21,6 +24,12 @@ export default function SettingsScreen({ navigation }: any) {
   const [stats, setStats] = useState<any>(null);
   const [backupFiles, setBackupFiles] = useState<string[]>([]);
   const [showBackupList, setShowBackupList] = useState(false);
+  const [notificationPrefs, setNotificationPrefs] =
+    useState<NotificationPreferences>({
+      billNotifications: true,
+      recurringNotifications: true,
+      goalNotifications: true,
+    });
 
   useEffect(() => {
     loadData();
@@ -39,6 +48,9 @@ export default function SettingsScreen({ navigation }: any) {
 
       const dbStats = await DatabaseService.getDatabaseStats();
       setStats(dbStats);
+
+      const prefs = await PreferencesService.getNotificationPreferences();
+      setNotificationPrefs(prefs);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
     }
@@ -373,6 +385,102 @@ export default function SettingsScreen({ navigation }: any) {
         <Text style={styles.menuArrow}>›</Text>
       </TouchableOpacity>
 
+      {/* Notificações */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🔔 Notificações</Text>
+        <View style={styles.card}>
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationContent}>
+              <Text style={styles.notificationTitle}>💳 Faturas de Cartão</Text>
+              <Text style={styles.notificationSubtitle}>
+                Lembrete 3 dias antes e no dia do vencimento
+              </Text>
+            </View>
+            <Switch
+              value={notificationPrefs.billNotifications}
+              onValueChange={async value => {
+                try {
+                  await PreferencesService.setBillNotifications(value);
+                  setNotificationPrefs(prev => ({
+                    ...prev,
+                    billNotifications: value,
+                  }));
+                  ToastService.success(
+                    value
+                      ? 'Notificações de faturas ativadas'
+                      : 'Notificações de faturas desativadas',
+                  );
+                } catch (error) {
+                  ToastService.error('Erro ao salvar preferência');
+                }
+              }}
+              trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+              thumbColor={notificationPrefs.billNotifications ? '#2E7D32' : '#BDBDBD'}
+            />
+          </View>
+
+          <View style={[styles.notificationItem, styles.notificationItemBorder]}>
+            <View style={styles.notificationContent}>
+              <Text style={styles.notificationTitle}>🔄 Recorrências</Text>
+              <Text style={styles.notificationSubtitle}>
+                Lembrete de transações recorrentes do dia
+              </Text>
+            </View>
+            <Switch
+              value={notificationPrefs.recurringNotifications}
+              onValueChange={async value => {
+                try {
+                  await PreferencesService.setRecurringNotifications(value);
+                  setNotificationPrefs(prev => ({
+                    ...prev,
+                    recurringNotifications: value,
+                  }));
+                  ToastService.success(
+                    value
+                      ? 'Notificações de recorrências ativadas'
+                      : 'Notificações de recorrências desativadas',
+                  );
+                } catch (error) {
+                  ToastService.error('Erro ao salvar preferência');
+                }
+              }}
+              trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+              thumbColor={notificationPrefs.recurringNotifications ? '#2E7D32' : '#BDBDBD'}
+            />
+          </View>
+
+          <View style={[styles.notificationItem, styles.notificationItemBorder]}>
+            <View style={styles.notificationContent}>
+              <Text style={styles.notificationTitle}>🎯 Metas</Text>
+              <Text style={styles.notificationSubtitle}>
+                Alerta 7 dias antes do prazo expirar
+              </Text>
+            </View>
+            <Switch
+              value={notificationPrefs.goalNotifications}
+              onValueChange={async value => {
+                try {
+                  await PreferencesService.setGoalNotifications(value);
+                  setNotificationPrefs(prev => ({
+                    ...prev,
+                    goalNotifications: value,
+                  }));
+                  ToastService.success(
+                    value
+                      ? 'Notificações de metas ativadas'
+                      : 'Notificações de metas desativadas',
+                  );
+                } catch (error) {
+                  ToastService.error('Erro ao salvar preferência');
+                }
+              }}
+              trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+              thumbColor={notificationPrefs.goalNotifications ? '#2E7D32' : '#BDBDBD'}
+            />
+          </View>
+        </View>
+      </View>
+
       {/* Sobre */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>ℹ️ Sobre</Text>
@@ -585,5 +693,29 @@ const styles = StyleSheet.create({
   menuArrow: {
     fontSize: 24,
     color: '#999',
+  },
+  notificationItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  notificationItemBorder: {
+    borderTopWidth: 1,
+    borderTopColor: '#F5F5F5',
+  },
+  notificationContent: {
+    flex: 1,
+    marginRight: 12,
+  },
+  notificationTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#212121',
+    marginBottom: 4,
+  },
+  notificationSubtitle: {
+    fontSize: 13,
+    color: '#757575',
   },
 });

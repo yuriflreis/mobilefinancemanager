@@ -48,7 +48,7 @@ function MonthlyBarChart({ data }: Props) {
       
       <BarChart
         data={chartData}
-        width={SCREEN_WIDTH - 32}
+        width={SCREEN_WIDTH - 64}
         height={220}
         yAxisLabel="R$ "
         yAxisSuffix=""

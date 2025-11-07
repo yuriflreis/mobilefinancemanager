@@ -14,7 +14,6 @@ import ChipSelector from './common/ChipSelector';
 import MoneyInput from './common/MoneyInput';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
-import { parseMoneyToNumber } from '../utils/currency';
 
 interface TransferModalProps {
   visible: boolean;
@@ -33,7 +32,7 @@ export default function TransferModal({
 }: TransferModalProps) {
   const [fromAccountId, setFromAccountId] = useState('');
   const [toAccountId, setToAccountId] = useState('');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState<number>(0); // ✅ CORRIGIDO: number em vez de string
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -47,7 +46,7 @@ export default function TransferModal({
   }, [visible, accounts]);
 
   const resetForm = useCallback(() => {
-    setAmount('');
+    setAmount(0); // ✅ CORRIGIDO: 0 em vez de ''
     setDescription('');
   }, []);
 
@@ -62,14 +61,14 @@ export default function TransferModal({
       return false;
     }
 
-    const amountValue = parseMoneyToNumber(amount);
-    if (!amountValue || amountValue <= 0) {
+    // ✅ CORRIGIDO: amount já é number, validar diretamente
+    if (!amount || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
     }
 
     const fromAccount = accounts.find(a => a.id === fromAccountId);
-    if (fromAccount && fromAccount.currentBalance < amountValue) {
+    if (fromAccount && fromAccount.currentBalance < amount) {
       Alert.alert(
         'Saldo Insuficiente',
         `A conta ${fromAccount.name} não possui saldo suficiente para esta transferência.\n\nSaldo disponível: ${fromAccount.formattedBalance}`
@@ -83,8 +82,7 @@ export default function TransferModal({
   const handleTransfer = useCallback(async () => {
     if (!validateForm()) return;
 
-    const amountValue = parseMoneyToNumber(amount);
-
+    // ✅ CORRIGIDO: amount já é number, usar diretamente
     try {
       setLoading(true);
 
@@ -92,7 +90,7 @@ export default function TransferModal({
         userId,
         fromAccountId,
         toAccountId,
-        amount: amountValue,
+        amount: amount, // ✅ Já é number
         description: description.trim() || 'Transferência entre contas',
       });
 
