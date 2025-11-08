@@ -12,8 +12,10 @@ import { DatabaseService } from '../database';
 import AccountModal from '../components/AccountModal';
 import type { Account } from '../database/models/Account';
 import type { User } from '../database/models/User';
+import { useTheme } from '../hooks/useTheme';
 
 export default function AccountsScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -104,7 +106,7 @@ export default function AccountsScreen({ navigation }: any) {
 
   const renderAccount = ({ item }: { item: Account }) => (
     <TouchableOpacity
-      style={styles.accountCard}
+      style={[styles.accountCard, { backgroundColor: theme.colors.card }]}
       onPress={() => handleOpenModal(item)}
       activeOpacity={0.7}
     >
@@ -115,17 +117,17 @@ export default function AccountsScreen({ navigation }: any) {
           </Text>
         </View>
         <View style={styles.accountInfo}>
-          <Text style={styles.accountName}>{item.name}</Text>
-          <Text style={styles.accountType}>{item.typeLabel}</Text>
+          <Text style={[styles.accountName, { color: theme.colors.text }]}>{item.name}</Text>
+          <Text style={[styles.accountType, { color: theme.colors.textSecondary }]}>{item.typeLabel}</Text>
           {item.bankName && (
-            <Text style={styles.accountBank}>{item.bankName}</Text>
+            <Text style={[styles.accountBank, { color: theme.colors.textTertiary }]}>{item.bankName}</Text>
           )}
         </View>
         <Text style={styles.editHint}>✏️</Text>
       </View>
-      <View style={styles.accountBalance}>
-        <Text style={styles.balanceLabel}>Saldo Atual</Text>
-        <Text style={styles.balanceValue}>{item.formattedBalance}</Text>
+      <View style={[styles.accountBalance, { borderTopColor: theme.colors.divider }]}>
+        <Text style={[styles.balanceLabel, { color: theme.colors.textSecondary }]}>Saldo Atual</Text>
+        <Text style={[styles.balanceValue, { color: theme.colors.text }]}>{item.formattedBalance}</Text>
         {item.balanceVariation !== 0 && (
           <Text
             style={[
@@ -142,15 +144,15 @@ export default function AccountsScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#1976D2" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com total */}
       {user && accounts.length > 0 && (
         <View style={styles.totalHeader}>
@@ -170,23 +172,23 @@ export default function AccountsScreen({ navigation }: any) {
           renderItem={renderAccount}
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
-            <Text style={styles.listHint}>
-              💡 Toque em uma conta para editar
+            <Text style={[styles.listHint, { color: theme.colors.textSecondary }]}>
+            💡 Toque em uma conta para editar
             </Text>
           }
         />
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>💼</Text>
-          <Text style={styles.emptyText}>Nenhuma conta cadastrada</Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>Nenhuma conta cadastrada</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             Crie suas contas para começar a gerenciar suas finanças
           </Text>
         </View>
       )}
 
       {/* Botões de ação */}
-      <View style={styles.buttonContainer}>
+      <View style={[styles.buttonContainer, { backgroundColor: theme.colors.card, borderTopColor: theme.colors.border }]}>
         {accounts.length === 0 && (
           <TouchableOpacity
             style={styles.secondaryButton}

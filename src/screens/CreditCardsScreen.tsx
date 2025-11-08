@@ -14,6 +14,7 @@ import CreditCardModal from '../components/CreditCardModal';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import type CreditCard from '../database/models/CreditCard';
 import type User from '../database/models/User';
+import { useTheme } from '../hooks/useTheme';
 
 // Componente separado para o card
 interface CreditCardItemProps {
@@ -251,6 +252,7 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
 };
 
 export default function CreditCardsScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -358,15 +360,15 @@ export default function CreditCardsScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#9C27B0" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com estatísticas */}
       {creditCards.length > 0 && (
         <View style={styles.statsHeader}>
@@ -402,8 +404,8 @@ export default function CreditCardsScreen({ navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>💳</Text>
-          <Text style={styles.emptyText}>Nenhum cartão cadastrado</Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>Nenhum cartão cadastrado</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             Adicione seus cartões de crédito para gerenciar gastos e faturas
           </Text>
         </View>

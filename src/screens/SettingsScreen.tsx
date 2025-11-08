@@ -17,8 +17,10 @@ import PreferencesService from '../services/PreferencesService';
 import type { NotificationPreferences } from '../services/PreferencesService';
 import RNFS from 'react-native-fs';
 import type User from '../database/models/User';
+import { useTheme } from '../hooks/useTheme';
 
 export default function SettingsScreen({ navigation }: any) {
+  const { theme, isDark, toggleTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [stats, setStats] = useState<any>(null);
@@ -269,15 +271,15 @@ export default function SettingsScreen({ navigation }: any) {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={styles.scrollContent}
     >
       {/* Informações do Usuário */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>👤 Usuário</Text>
-        <View style={styles.card}>
-          <Text style={styles.userName}>{user?.name || 'Usuário'}</Text>
-          <Text style={styles.userEmail}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>👤 Usuário</Text>
+        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+          <Text style={[styles.userName, { color: theme.colors.text }]}>{user?.name || 'Usuário'}</Text>
+          <Text style={[styles.userEmail, { color: theme.colors.textSecondary }]}>
             {user?.email || 'email@exemplo.com'}
           </Text>
         </View>
@@ -286,48 +288,74 @@ export default function SettingsScreen({ navigation }: any) {
       {/* Estatísticas */}
       {stats && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>📊 Estatísticas</Text>
-          <View style={styles.card}>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Contas:</Text>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>📊 Estatísticas</Text>
+          <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.statRow, { borderBottomColor: theme.colors.divider }]}>
+              <Text style={[styles.statLabel, { color: theme.colors.text }]}>Contas:</Text>
               <Text style={styles.statValue}>{stats.accounts}</Text>
             </View>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Categorias:</Text>
+            <View style={[styles.statRow, { borderBottomColor: theme.colors.divider }]}>
+              <Text style={[styles.statLabel, { color: theme.colors.text }]}>Categorias:</Text>
               <Text style={styles.statValue}>{stats.categories}</Text>
             </View>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Transações:</Text>
+            <View style={[styles.statRow, { borderBottomColor: theme.colors.divider }]}>
+              <Text style={[styles.statLabel, { color: theme.colors.text }]}>Transações:</Text>
               <Text style={styles.statValue}>{stats.transactions}</Text>
             </View>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Metas:</Text>
+            <View style={[styles.statRow, { borderBottomColor: theme.colors.divider }]}>
+              <Text style={[styles.statLabel, { color: theme.colors.text }]}>Metas:</Text>
               <Text style={styles.statValue}>{stats.goals}</Text>
             </View>
           </View>
         </View>
       )}
 
+      {/* Aparência */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>🌙 Aparência</Text>
+        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationContent}>
+              <Text style={[styles.notificationTitle, { color: theme.colors.text }]}>🌙 Modo Escuro</Text>
+              <Text style={[styles.notificationSubtitle, { color: theme.colors.textSecondary }]}>
+                Ativar tema escuro para melhor visualização noturna
+              </Text>
+            </View>
+            <Switch
+              value={isDark}
+              onValueChange={async () => {
+                await toggleTheme();
+                ToastService.success(
+                  isDark ? 'Modo claro ativado' : 'Modo escuro ativado'
+                );
+              }}
+              trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+              thumbColor={isDark ? '#2E7D32' : '#BDBDBD'}
+            />
+          </View>
+        </View>
+      </View>
+
       {/* Backup e Restauração */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>💾 Backup</Text>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>💾 Backup</Text>
 
-        <TouchableOpacity style={styles.button} onPress={handleCreateBackup}>
+        <TouchableOpacity style={[styles.button, { backgroundColor: theme.colors.card }]} onPress={handleCreateBackup}>
           <Text style={styles.buttonIcon}>📦</Text>
           <View style={styles.buttonContent}>
-            <Text style={styles.buttonTitle}>Criar Backup</Text>
-            <Text style={styles.buttonSubtitle}>Exportar todos os dados</Text>
+            <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>Criar Backup</Text>
+            <Text style={[styles.buttonSubtitle, { color: theme.colors.textSecondary }]}>Exportar todos os dados</Text>
           </View>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, styles.buttonDanger]}
+          style={[styles.button, styles.buttonDanger, { backgroundColor: theme.colors.card }]}
           onPress={handleRestoreBackup}
         >
           <Text style={styles.buttonIcon}>📥</Text>
           <View style={styles.buttonContent}>
-            <Text style={styles.buttonTitle}>Restaurar Backup</Text>
-            <Text style={styles.buttonSubtitle}>
+            <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>Restaurar Backup</Text>
+            <Text style={[styles.buttonSubtitle, { color: theme.colors.textSecondary }]}>
               Importar dados da pasta Downloads
             </Text>
           </View>
@@ -335,11 +363,11 @@ export default function SettingsScreen({ navigation }: any) {
 
         {/* Lista de Backups */}
         {showBackupList && (
-          <View style={styles.backupListContainer}>
-            <View style={styles.backupListHeader}>
-              <Text style={styles.backupListTitle}>📋 Backups Disponíveis</Text>
+          <View style={[styles.backupListContainer, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.backupListHeader, { borderBottomColor: theme.colors.border }]}>
+              <Text style={[styles.backupListTitle, { color: theme.colors.text }]}>📋 Backups Disponíveis</Text>
               <TouchableOpacity onPress={() => setShowBackupList(false)}>
-                <Text style={styles.backupListClose}>✖</Text>
+                <Text style={[styles.backupListClose, { color: theme.colors.textSecondary }]}>✖</Text>
               </TouchableOpacity>
             </View>
 
@@ -349,11 +377,11 @@ export default function SettingsScreen({ navigation }: any) {
                 keyExtractor={item => item}
                 renderItem={({ item }) => (
                   <TouchableOpacity
-                    style={styles.backupItem}
+                    style={[styles.backupItem, { backgroundColor: theme.colors.inputBackground }]}
                     onPress={() => handleSelectBackup(item)}
                   >
                     <Text style={styles.backupItemIcon}>📄</Text>
-                    <Text style={styles.backupItemName} numberOfLines={2}>
+                    <Text style={[styles.backupItemName, { color: theme.colors.text }]} numberOfLines={2}>
                       {item}
                     </Text>
                   </TouchableOpacity>
@@ -362,7 +390,7 @@ export default function SettingsScreen({ navigation }: any) {
               />
             ) : (
               <View style={styles.emptyBackups}>
-                <Text style={styles.emptyBackupsText}>
+                <Text style={[styles.emptyBackupsText, { color: theme.colors.textSecondary }]}>
                   Nenhum backup encontrado na pasta Downloads
                 </Text>
               </View>
@@ -372,27 +400,27 @@ export default function SettingsScreen({ navigation }: any) {
       </View>
 
       <TouchableOpacity
-        style={styles.menuItem}
+        style={[styles.menuItem, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}
         onPress={handleRecalculateBalances}
       >
         <Text style={styles.menuIcon}>🔄</Text>
         <View style={styles.menuContent}>
-          <Text style={styles.menuTitle}>Recalcular Saldos</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Recalcular Saldos</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             Corrige inconsistências nos saldos das contas
           </Text>
         </View>
-        <Text style={styles.menuArrow}>›</Text>
+        <Text style={[styles.menuArrow, { color: theme.colors.textSecondary }]}>›</Text>
       </TouchableOpacity>
 
       {/* Notificações */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>🔔 Notificações</Text>
-        <View style={styles.card}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>🔔 Notificações</Text>
+        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
           <View style={styles.notificationItem}>
             <View style={styles.notificationContent}>
-              <Text style={styles.notificationTitle}>💳 Faturas de Cartão</Text>
-              <Text style={styles.notificationSubtitle}>
+              <Text style={[styles.notificationTitle, { color: theme.colors.text }]}>💳 Faturas de Cartão</Text>
+              <Text style={[styles.notificationSubtitle, { color: theme.colors.textSecondary }]}>
                 Lembrete 3 dias antes e no dia do vencimento
               </Text>
             </View>
@@ -419,10 +447,10 @@ export default function SettingsScreen({ navigation }: any) {
             />
           </View>
 
-          <View style={[styles.notificationItem, styles.notificationItemBorder]}>
+          <View style={[styles.notificationItem, styles.notificationItemBorder, { borderTopColor: theme.colors.divider }]}>
             <View style={styles.notificationContent}>
-              <Text style={styles.notificationTitle}>🔄 Recorrências</Text>
-              <Text style={styles.notificationSubtitle}>
+              <Text style={[styles.notificationTitle, { color: theme.colors.text }]}>🔄 Recorrências</Text>
+              <Text style={[styles.notificationSubtitle, { color: theme.colors.textSecondary }]}>
                 Lembrete de transações recorrentes do dia
               </Text>
             </View>
@@ -449,10 +477,10 @@ export default function SettingsScreen({ navigation }: any) {
             />
           </View>
 
-          <View style={[styles.notificationItem, styles.notificationItemBorder]}>
+          <View style={[styles.notificationItem, styles.notificationItemBorder, { borderTopColor: theme.colors.divider }]}>
             <View style={styles.notificationContent}>
-              <Text style={styles.notificationTitle}>🎯 Metas</Text>
-              <Text style={styles.notificationSubtitle}>
+              <Text style={[styles.notificationTitle, { color: theme.colors.text }]}>🎯 Metas</Text>
+              <Text style={[styles.notificationSubtitle, { color: theme.colors.textSecondary }]}>
                 Alerta 7 dias antes do prazo expirar
               </Text>
             </View>
@@ -483,11 +511,11 @@ export default function SettingsScreen({ navigation }: any) {
 
       {/* Sobre */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>ℹ️ Sobre</Text>
-        <View style={styles.card}>
-          <Text style={styles.aboutTitle}>Ta no bolso</Text>
-          <Text style={styles.aboutVersion}>Versão 1.1 - Backup Completo</Text>
-          <Text style={styles.aboutDescription}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>ℹ️ Sobre</Text>
+        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+          <Text style={[styles.aboutTitle, { color: theme.colors.text }]}>Ta no bolso</Text>
+          <Text style={[styles.aboutVersion, { color: theme.colors.textSecondary }]}>Versão 1.6 - Dark Mode</Text>
+          <Text style={[styles.aboutDescription, { color: theme.colors.text }]}>
             Aplicativo de controle financeiro pessoal
           </Text>
         </View>

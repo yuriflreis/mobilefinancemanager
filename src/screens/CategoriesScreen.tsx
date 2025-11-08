@@ -14,8 +14,10 @@ import type { Category } from '../database/models/Category';
 import type { User } from '../database/models/User';
 import { CategoryType } from '../constants/enums';
 import CategoryModal from '../components/CategoryModal';
+import { useTheme } from '../hooks/useTheme';
 
 export default function CategoriesScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -109,7 +111,7 @@ export default function CategoriesScreen({ navigation }: any) {
 
   const renderCategory = ({ item }: { item: Category }) => (
     <TouchableOpacity
-      style={styles.categoryCard}
+      style={[styles.categoryCard, { backgroundColor: theme.colors.card }]}
       onPress={() => handleOpenModal(item)}
       activeOpacity={0.7}
     >
@@ -117,7 +119,7 @@ export default function CategoriesScreen({ navigation }: any) {
         <Text style={styles.iconEmoji}>{item.icon || '📌'}</Text>
       </View>
       <View style={styles.categoryInfo}>
-        <Text style={styles.categoryName}>{item.name}</Text>
+        <Text style={[styles.categoryName, { color: theme.colors.text }]}>{item.name}</Text>
         <View style={styles.categoryMeta}>
           <Text style={[styles.categoryType, { color: item.isIncome ? '#4CAF50' : '#F44336' }]}>
             {item.isIncome ? '↑ Receita' : '↓ Despesa'}
@@ -133,9 +135,9 @@ export default function CategoriesScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#9C27B0" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
@@ -143,13 +145,13 @@ export default function CategoriesScreen({ navigation }: any) {
   const counts = getCategoryCounts();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com estatísticas */}
       {categories.length > 0 && (
-        <View style={styles.statsHeader}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{categories.length}</Text>
-            <Text style={styles.statLabel}>Total</Text>
+        <View style={[styles.statsHeader, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
+          <View style={[styles.statCard, { backgroundColor: theme.colors.inputBackground }]}>
+            <Text style={[styles.statNumber, { color: theme.colors.text }]}>{categories.length}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total</Text>
           </View>
           <View style={[styles.statCard, styles.statCardIncome]}>
             <Text style={styles.statNumber}>{counts.income}</Text>
@@ -164,7 +166,7 @@ export default function CategoriesScreen({ navigation }: any) {
 
       {/* Filtros */}
       {categories.length > 0 && (
-        <View style={styles.filterContainer}>
+        <View style={[styles.filterContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
           <TouchableOpacity
             style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
             onPress={() => setFilter('all')}
@@ -203,15 +205,15 @@ export default function CategoriesScreen({ navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>📂</Text>
-          <Text style={styles.emptyText}>Nenhuma categoria</Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>Nenhuma categoria</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             Crie categorias para organizar suas transações
           </Text>
         </View>
       )}
 
       {/* Botões de ação */}
-      <View style={styles.buttonContainer}>
+      <View style={[styles.buttonContainer, { backgroundColor: theme.colors.card, borderTopColor: theme.colors.border }]}>
         {categories.length === 0 && (
           <TouchableOpacity
             style={styles.secondaryButton}

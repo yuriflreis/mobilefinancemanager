@@ -24,8 +24,10 @@ import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import type { User } from '../database/models/User';
 import { TransactionType, CategoryType } from '../constants/enums';
+import { useTheme } from '../hooks/useTheme';
 
 export default function TransactionsScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -470,9 +472,9 @@ export default function TransactionsScreen({ navigation }: any) {
 
   if (loading && transactions.length === 0) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#F57C00" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
@@ -482,7 +484,7 @@ export default function TransactionsScreen({ navigation }: any) {
   const activeFiltersCount = getActiveFiltersCount();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* 📅 Seletor de Período */}
       <TouchableOpacity
         style={styles.periodSelector}

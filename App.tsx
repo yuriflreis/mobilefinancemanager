@@ -4,6 +4,7 @@ import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
 import NotificationService from './src/services/NotificationService';
+import { ThemeProvider } from './src/contexts/ThemeContext';
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +78,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <ThemeProvider>
       <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
       <SafeAreaView style={styles.container}>
         <AppNavigator />
@@ -85,7 +86,7 @@ export default function App() {
       
       {/* Toast Messages */}
       <Toast />
-    </>
+    </ThemeProvider>
   );
 }
 

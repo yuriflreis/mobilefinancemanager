@@ -16,8 +16,10 @@ import type { Category } from '../database/models/Category';
 import ExpensesPieChart from '../components/ExpensesPieChart';
 import MonthlyBarChart from '../components/MonthlyBarChart';
 import BalanceLineChart from '../components/BalanceLineChart';
+import { useTheme } from '../hooks/useTheme';
 
 export default function ReportsScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
@@ -166,9 +168,9 @@ export default function ReportsScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#00897B" />
-        <Text style={styles.loadingText}>Gerando relatórios...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Gerando relatórios...</Text>
       </View>
     );
   }
@@ -176,7 +178,7 @@ export default function ReportsScreen({ navigation }: any) {
   const hasData = monthlyReport && (monthlyReport.totalIncome > 0 || monthlyReport.totalExpense > 0);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} contentContainerStyle={styles.scrollContent}>
       {/* Seletor de Mês */}
       <View style={styles.monthSelector}>
         <TouchableOpacity style={styles.monthButton} onPress={() => changeMonth(-1)}>
@@ -222,8 +224,8 @@ export default function ReportsScreen({ navigation }: any) {
         <>
           {/* Resumo Mensal */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>📊 Resumo do Mês</Text>
-            <View style={styles.summaryCard}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>📊 Resumo do Mês</Text>
+            <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Receitas</Text>
                 <Text style={[styles.summaryValue, styles.incomeValue]}>
@@ -362,8 +364,8 @@ export default function ReportsScreen({ navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>📊</Text>
-          <Text style={styles.emptyText}>Sem dados para este mês</Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>Sem dados para este mês</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             Adicione transações para visualizar relatórios
           </Text>
         </View>

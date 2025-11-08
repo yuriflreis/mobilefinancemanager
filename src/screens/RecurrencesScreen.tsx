@@ -21,8 +21,10 @@ import type { User } from '../database/models/User';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType } from '../constants/enums';
+import { useTheme } from '../hooks/useTheme';
 
 export default function RecurrencesScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -308,7 +310,7 @@ export default function RecurrencesScreen({ navigation }: any) {
 
     return (
       <TouchableOpacity
-        style={[styles.ruleCard, !item.isActive && styles.ruleCardInactive]}
+        style={[styles.ruleCard, !item.isActive && styles.ruleCardInactive, { backgroundColor: theme.colors.card }]}
         onPress={() => item.isActive && handleEditRule(item)}
         onLongPress={() => item.isActive && handleDeleteRule(item.id, item.name)}
         activeOpacity={0.7}
@@ -316,7 +318,7 @@ export default function RecurrencesScreen({ navigation }: any) {
         {/* Header */}
         <View style={styles.ruleHeader}>
           <View style={styles.ruleInfo}>
-            <Text style={styles.ruleName}>{item.name}</Text>
+            <Text style={[styles.ruleName, { color: theme.colors.text }]}>{item.name}</Text>
             <View style={styles.ruleMetaRow}>
               <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
                 <Text style={styles.typeBadgeText}>{getTypeLabel(item.type)}</Text>
@@ -385,9 +387,9 @@ export default function RecurrencesScreen({ navigation }: any) {
 
   if (loading && rules.length === 0) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#9C27B0" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
@@ -398,7 +400,7 @@ export default function RecurrencesScreen({ navigation }: any) {
   const pendingCount = rules.filter(r => r.isActive && r.nextOccurrenceDate <= Date.now()).length;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com estatísticas */}
       <View style={styles.statsContainer}>
         <View style={styles.statCard}>
@@ -495,14 +497,14 @@ export default function RecurrencesScreen({ navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>🔄</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>
             {filter === 'all'
               ? 'Nenhuma recorrência criada'
               : filter === 'active'
               ? 'Nenhuma recorrência ativa'
               : 'Nenhuma recorrência inativa'}
           </Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             {filter === 'all'
               ? 'Crie recorrências para transações que se repetem'
               : filter === 'active'

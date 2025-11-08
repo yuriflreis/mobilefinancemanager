@@ -17,8 +17,10 @@ import type { Goal } from '../database/models/Goal';
 import type { User } from '../database/models/User';
 import type { Category } from '../database/models/Category';
 import { GoalType } from '../constants/enums';
+import { useTheme } from '../hooks/useTheme';
 
 export default function GoalsScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -162,7 +164,7 @@ export default function GoalsScreen({ navigation }: any) {
 
     return (
       <TouchableOpacity
-        style={styles.goalCard}
+        style={[styles.goalCard, { backgroundColor: theme.colors.card }]}
         onLongPress={() => handleDeleteGoal(item.id, item.name)}
         activeOpacity={0.7}
       >
@@ -171,8 +173,8 @@ export default function GoalsScreen({ navigation }: any) {
             <Text style={styles.goalIconText}>{item.icon}</Text>
           </View>
           <View style={styles.goalInfo}>
-            <Text style={styles.goalName}>{item.name}</Text>
-            <Text style={styles.goalType}>{item.typeLabel}</Text>
+            <Text style={[styles.goalName, { color: theme.colors.text }]}>{item.name}</Text>
+            <Text style={[styles.goalType, { color: theme.colors.textSecondary }]}>{item.typeLabel}</Text>
           </View>
           {item.isCompleted && (
             <View style={styles.completedBadge}>
@@ -196,7 +198,7 @@ export default function GoalsScreen({ navigation }: any) {
 
         <View style={styles.goalProgress}>
           <View style={styles.progressHeader}>
-            <Text style={styles.progressText}>
+            <Text style={[styles.progressText, { color: theme.colors.text }]}>
               {item.formattedCurrent} de {item.formattedTarget}
             </Text>
             <Text style={[styles.progressPercentage, { color: progressColor }]}>
@@ -237,9 +239,9 @@ export default function GoalsScreen({ navigation }: any) {
 
   if (loading && goals.length === 0) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#F57C00" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
@@ -249,7 +251,7 @@ export default function GoalsScreen({ navigation }: any) {
   const completedCount = goals.filter(g => g.isCompleted).length;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com estatísticas */}
       <View style={styles.statsContainer}>
         <View style={styles.statCard}>
@@ -305,14 +307,14 @@ export default function GoalsScreen({ navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>🎯</Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>
             {filter === 'all'
               ? 'Nenhuma meta criada'
               : filter === 'active'
               ? 'Nenhuma meta ativa'
               : 'Nenhuma meta finalizada'}
           </Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             {filter === 'all'
               ? 'Crie sua primeira meta financeira'
               : filter === 'active'

@@ -10,8 +10,10 @@ import {
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import type { Account } from '../database/models/Account';
+import { useTheme } from '../hooks/useTheme';
 
 export default function HomeScreen({ navigation }: any) {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [totalBalance, setTotalBalance] = useState(0);
   const [accountsCount, setAccountsCount] = useState(0);
@@ -106,7 +108,7 @@ export default function HomeScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} contentContainerStyle={styles.scrollContent}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.emoji}>🏠</Text>
@@ -115,15 +117,15 @@ export default function HomeScreen({ navigation }: any) {
       </View>
 
       {/* Resumo Financeiro */}
-      <View style={styles.summaryCard}>
+      <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
         {loading ? (
-          <ActivityIndicator size="large" color="#2E7D32" />
+          <ActivityIndicator size="large" color={theme.colors.primary} />
         ) : (
           <>
-            <Text style={styles.summaryLabel}>Saldo Total</Text>
-            <Text style={styles.summaryValue}>{formatCurrency(totalBalance)}</Text>
+            <Text style={[styles.summaryLabel, { color: theme.colors.textSecondary }]}>Saldo Total</Text>
+            <Text style={[styles.summaryValue, { color: theme.colors.primary }]}>{formatCurrency(totalBalance)}</Text>
             <View style={styles.summaryDetails}>
-              <Text style={styles.summaryDetailText}>
+              <Text style={[styles.summaryDetailText, { color: theme.colors.text }]}>
                 💼 {accountsCount} {accountsCount === 1 ? 'conta' : 'contas'}
               </Text>
             </View>
@@ -134,89 +136,89 @@ export default function HomeScreen({ navigation }: any) {
       {/* Menu de Navegação */}
       <View style={styles.menuContainer}>
         <TouchableOpacity
-          style={[styles.menuCard, styles.accountsCard]}
+          style={[styles.menuCard, styles.accountsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Accounts')}
         >
           <Text style={styles.menuIcon}>💼</Text>
-          <Text style={styles.menuTitle}>Minhas Contas</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Minhas Contas</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             {accountsCount} {accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.transactionsCard]}
+          style={[styles.menuCard, styles.transactionsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Transactions')}
         >
           <Text style={styles.menuIcon}>💰</Text>
-          <Text style={styles.menuTitle}>Transações</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Transações</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             Histórico de movimentações
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.categoriesCard]}
+          style={[styles.menuCard, styles.categoriesCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Categories')}
         >
           <Text style={styles.menuIcon}>📂</Text>
-          <Text style={styles.menuTitle}>Categorias</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Categorias</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.creditCardsCard]}
+          style={[styles.menuCard, styles.creditCardsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('CreditCards')}
         >
           <Text style={styles.menuIcon}>💳</Text>
-          <Text style={styles.menuTitle}>Cartões de Crédito</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Cartões de Crédito</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             {creditCardsCount} {creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.reportsCard]}
+          style={[styles.menuCard, styles.reportsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Reports')}
         >
           <Text style={styles.menuIcon}>📊</Text>
-          <Text style={styles.menuTitle}>Relatórios</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Relatórios</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             Análises e gráficos
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.goalsCard]}
+          style={[styles.menuCard, styles.goalsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Goals')}
         >
           <Text style={styles.menuIcon}>🎯</Text>
-          <Text style={styles.menuTitle}>Metas</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Metas</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.recurrencesCard]}
+          style={[styles.menuCard, styles.recurrencesCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Recurrences')}
         >
           <Text style={styles.menuIcon}>🔄</Text>
-          <Text style={styles.menuTitle}>Recorrências</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Recorrências</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             {recurrencesCount} {recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.menuCard, styles.settingsCard]}
+          style={[styles.menuCard, styles.settingsCard, { backgroundColor: theme.colors.card }]}
           onPress={() => navigation.navigate('Settings')}
         >
           <Text style={styles.menuIcon}>⚙️</Text>
-          <Text style={styles.menuTitle}>Configurações</Text>
-          <Text style={styles.menuSubtitle}>
+          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Configurações</Text>
+          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
             Backup e preferências
           </Text>
         </TouchableOpacity>
@@ -224,8 +226,8 @@ export default function HomeScreen({ navigation }: any) {
 
       {/* Rodapé */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Mobile Finance Manager v1.0
+        <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
+          Mobile Finance Manager v1.6
         </Text>
       </View>
     </ScrollView>
