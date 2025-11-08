@@ -13,6 +13,7 @@ import {
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import NotificationService from '../services/NotificationService';
+import PreferencesService from '../services/PreferencesService';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import InstallmentDetailsModal from '../components/InstallmentDetailsModal';
 import type CreditCardBill from '../database/models/CreditCardBill';
@@ -55,11 +56,19 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   const [limitImpactExpanded, setLimitImpactExpanded] = useState(false);
 
   // 🔔 FASE 12: Agendar notificações para faturas
-  const scheduleNotificationsForBills = (
+  const scheduleNotificationsForBills = async (
     billsList: CreditCardBill[],
     card: CreditCard,
   ) => {
     try {
+      // ✅ NOVO: Verificar preferências antes de agendar
+      const prefs = await PreferencesService.getNotificationPreferences();
+      
+      if (!prefs.billNotifications) {
+        console.log('🔕 Notificações de faturas desativadas pelo usuário');
+        return;
+      }
+
       // Agendar apenas para faturas fechadas (2) ou vencidas (4) que não foram pagas
       const unpaidBills = billsList.filter(
         bill => bill.status === 2 || bill.status === 4,
@@ -118,8 +127,8 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         setAccounts(userAccounts);
       }
 
-      // 🔔 Agendar notificações para faturas não pagas
-      scheduleNotificationsForBills(cardBills, card);
+      // 🔔 Agendar notificações para faturas não pagas (verifica preferências)
+      await scheduleNotificationsForBills(cardBills, card);
 
       console.log(`📊 ${cardBills.length} faturas carregadas`);
     } catch (error) {

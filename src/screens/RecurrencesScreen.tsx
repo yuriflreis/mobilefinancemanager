@@ -12,6 +12,8 @@ import {
   TextInput,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import NotificationService from '../services/NotificationService';
+import PreferencesService from '../services/PreferencesService';
 import RecurringRuleModal from '../components/RecurringRuleModal';
 import { parseMoneyToNumber, formatNumberToCurrency, formatNumberToMoney } from '../utils/currency';
 import type RecurringRule from '../database/models/RecurringRule';
@@ -44,6 +46,46 @@ export default function RecurrencesScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
+  // 🔔 FASE 12: Agendar notificações para recorrências
+  const scheduleNotificationsForRecurrences = async (activeRules: RecurringRule[]) => {
+    try {
+      // ✅ Verificar preferências antes de agendar
+      const prefs = await PreferencesService.getNotificationPreferences();
+      
+      if (!prefs.recurringNotifications) {
+        console.log('🔕 Notificações de recorrências desativadas pelo usuário');
+        return;
+      }
+
+      // Agendar para regras ativas que têm próxima ocorrência futura
+      const now = Date.now();
+      const rulesToNotify = activeRules.filter(
+        rule => rule.nextOccurrenceDate > now,
+      );
+
+      rulesToNotify.forEach(rule => {
+        const nextDate = new Date(rule.nextOccurrenceDate);
+        
+        console.log(
+          `🔔 Agendando notificação para recorrência "${rule.name}" em ${nextDate.toLocaleDateString()}`,
+        );
+
+        NotificationService.scheduleRecurringReminder(
+          rule.id,
+          rule.name,
+          nextDate,
+          rule.amount,
+        );
+      });
+
+      if (rulesToNotify.length > 0) {
+        console.log(`✅ ${rulesToNotify.length} notificações de recorrência agendadas`);
+      }
+    } catch (error) {
+      console.error('❌ Erro ao agendar notificações de recorrência:', error);
+    }
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -73,6 +115,10 @@ export default function RecurrencesScreen({ navigation }: any) {
       const pending = await DatabaseService.getPendingConfirmationRules(currentUser.id);
       setPendingRules(pending);
 
+      // 🔔 Agendar notificações para recorrências ativas (verifica preferências)
+      const activeRules = userRules.filter(r => r.isActive);
+      await scheduleNotificationsForRecurrences(activeRules);
+
       console.log(`🔄 ${userRules.length} regras de recorrência carregadas`);
       console.log(`⏳ ${pending.length} regras aguardando confirmação`);
     } catch (error) {
@@ -95,6 +141,11 @@ export default function RecurrencesScreen({ navigation }: any) {
           onPress: async () => {
             try {
               await DatabaseService.deleteRecurringRule(ruleId);
+              
+              // 🔔 Cancelar notificação ao desativar regra
+              NotificationService.cancelRecurringNotification(ruleId);
+              console.log(`🔔 Notificação cancelada para recorrência ${ruleId}`);
+              
               await loadData();
               Alert.alert('✅ Sucesso', 'Recorrência desativada!');
             } catch (error) {
@@ -142,6 +193,11 @@ export default function RecurrencesScreen({ navigation }: any) {
     try {
       setLoading(true);
       await DatabaseService.confirmAndProcessRule(ruleToConfirm.id, amount);
+      
+      // 🔔 Cancelar notificação após processar
+      NotificationService.cancelRecurringNotification(ruleToConfirm.id);
+      console.log(`🔔 Notificação cancelada para recorrência ${ruleToConfirm.id}`);
+      
       Alert.alert('✅ Sucesso', 'Transação criada!');
       setConfirmModalVisible(false);
       setRuleToConfirm(null);
@@ -168,6 +224,16 @@ export default function RecurrencesScreen({ navigation }: any) {
             try {
               setLoading(true);
               const transactions = await DatabaseService.processAllRecurringRules(user.id);
+              
+              // 🔔 Cancelar notificações das regras processadas
+              if (transactions.length > 0) {
+                transactions.forEach(txn => {
+                  if (txn.recurrenceRuleId) {
+                    NotificationService.cancelRecurringNotification(txn.recurrenceRuleId);
+                  }
+                });
+                console.log(`🔔 ${transactions.length} notificações de recorrência canceladas`);
+              }
               
               if (transactions.length > 0) {
                 Alert.alert(

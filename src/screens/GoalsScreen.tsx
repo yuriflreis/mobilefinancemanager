@@ -10,6 +10,8 @@ import {
   Alert,
 } from 'react-native';
 import { DatabaseService } from '../database';
+import NotificationService from '../services/NotificationService';
+import PreferencesService from '../services/PreferencesService';
 import GoalModal from '../components/GoalModal';
 import type { Goal } from '../database/models/Goal';
 import type { User } from '../database/models/User';
@@ -34,6 +36,44 @@ export default function GoalsScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
+  // 🔔 FASE 12: Agendar notificações para metas
+  const scheduleNotificationsForGoals = async (activeGoals: Goal[]) => {
+    try {
+      // ✅ Verificar preferências antes de agendar
+      const prefs = await PreferencesService.getNotificationPreferences();
+      
+      if (!prefs.goalNotifications) {
+        console.log('🔕 Notificações de metas desativadas pelo usuário');
+        return;
+      }
+
+      // Agendar para metas ativas (não expiradas e não concluídas)
+      const goalsToNotify = activeGoals.filter(
+        goal => !goal.isCompleted && !goal.isExpired,
+      );
+
+      goalsToNotify.forEach(goal => {
+        const deadline = new Date(goal.endDate);
+        
+        console.log(
+          `🔔 Agendando notificação para meta "${goal.name}" que expira em ${deadline.toLocaleDateString()}`,
+        );
+
+        NotificationService.scheduleGoalDeadline(
+          goal.id,
+          goal.name,
+          deadline,
+        );
+      });
+
+      if (goalsToNotify.length > 0) {
+        console.log(`✅ ${goalsToNotify.length} notificações de metas agendadas`);
+      }
+    } catch (error) {
+      console.error('❌ Erro ao agendar notificações de metas:', error);
+    }
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -54,6 +94,9 @@ export default function GoalsScreen({ navigation }: any) {
 
       const userGoals = await DatabaseService.getUserGoals(currentUser.id, true);
       setGoals(userGoals);
+
+      // 🔔 Agendar notificações para metas ativas (verifica preferências)
+      await scheduleNotificationsForGoals(userGoals);
 
       console.log(`🎯 ${userGoals.length} metas carregadas`);
     } catch (error) {
@@ -76,6 +119,11 @@ export default function GoalsScreen({ navigation }: any) {
           onPress: async () => {
             try {
               await DatabaseService.deleteGoal(goalId);
+              
+              // 🔔 Cancelar notificação ao excluir meta
+              NotificationService.cancelGoalNotification(goalId);
+              console.log(`🔔 Notificação cancelada para meta ${goalId}`);
+              
               await loadData();
               Alert.alert('✅ Sucesso', 'Meta excluída!');
             } catch (error) {
