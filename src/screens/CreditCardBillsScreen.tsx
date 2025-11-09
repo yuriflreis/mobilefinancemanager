@@ -40,6 +40,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   const [installmentModalVisible, setInstallmentModalVisible] = useState(false);
   const [selectedInstallmentTransaction, setSelectedInstallmentTransaction] =
     useState<Transaction | null>(null);
+  const [billFilter, setBillFilter] = useState<'all' | 'open' | 'paid'>('open'); // Padrão: abertas
 
   const [limitImpact, setLimitImpact] = useState<{
     current: number;
@@ -447,6 +448,18 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     }
   };
 
+  // Filtrar faturas baseado no filtro selecionado
+  const filteredBills = React.useMemo(() => {
+    if (billFilter === 'open') {
+      // Abertas: status 1 (aberta), 2 (fechada), 4 (vencida) - tudo exceto 3 (paga)
+      return bills.filter(bill => bill.status !== 3);
+    } else if (billFilter === 'paid') {
+      // Pagas: apenas status 3
+      return bills.filter(bill => bill.status === 3);
+    }
+    return bills; // all
+  }, [bills, billFilter]);
+
   const renderBill = ({ item }: { item: CreditCardBill }) => (
     <TouchableOpacity
       style={[styles.billCard, { backgroundColor: theme.colors.card }]}
@@ -600,6 +613,54 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       )}
 
+      {/* Chips de Filtro */}
+      <View style={styles.filterContainer}>
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            billFilter === 'all' && styles.filterChipActive,
+            { backgroundColor: billFilter === 'all' ? theme.colors.primary : theme.colors.background }
+          ]}
+          onPress={() => setBillFilter('all')}
+          activeOpacity={0.7}
+        >
+          <Text style={[
+            styles.filterChipText,
+            { color: billFilter === 'all' ? '#FFF' : theme.colors.text }
+          ]}>Todas ({bills.length})</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            billFilter === 'open' && styles.filterChipActive,
+            { backgroundColor: billFilter === 'open' ? theme.colors.primary : theme.colors.background }
+          ]}
+          onPress={() => setBillFilter('open')}
+          activeOpacity={0.7}
+        >
+          <Text style={[
+            styles.filterChipText,
+            { color: billFilter === 'open' ? '#FFF' : theme.colors.text }
+          ]}>Abertas ({bills.filter(b => b.status !== 3).length})</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            billFilter === 'paid' && styles.filterChipActive,
+            { backgroundColor: billFilter === 'paid' ? theme.colors.primary : theme.colors.background }
+          ]}
+          onPress={() => setBillFilter('paid')}
+          activeOpacity={0.7}
+        >
+          <Text style={[
+            styles.filterChipText,
+            { color: billFilter === 'paid' ? '#FFF' : theme.colors.text }
+          ]}>Pagas ({bills.filter(b => b.status === 3).length})</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* 🆕 FASE 11B - Banner de Alerta de Limite */}
       {getLimitAlertInfo()?.show && (
         <View
@@ -635,9 +696,9 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       )}
 
-      {bills.length > 0 ? (
+      {filteredBills.length > 0 ? (
         <FlatList
-          data={bills}
+          data={filteredBills}
           keyExtractor={item => item.id}
           renderItem={renderBill}
           contentContainerStyle={styles.listContent}
@@ -1406,5 +1467,26 @@ const styles = StyleSheet.create({
   alertBannerMessage: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  // Estilos dos chips de filtro
+  filterContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  filterChipActive: {
+    borderColor: 'transparent',
+  },
+  filterChipText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

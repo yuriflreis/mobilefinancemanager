@@ -368,6 +368,8 @@ export const ExportService = {
             monthlyLimit: cc.monthlyLimit,
             closingDay: cc.closingDay,
             dueDay: cc.dueDay,
+            closingType: cc.closingType,
+            daysBeforeEnd: cc.daysBeforeEnd,
             brand: cc.brand,
             lastFourDigits: cc.lastFourDigits,
             color: cc.color,

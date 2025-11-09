@@ -46,6 +46,17 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
     formattedUsed: string;
   } | null>(null);
 
+  // Função para formatar o fechamento baseado no tipo
+  const getClosingDayLabel = () => {
+    if (card.closingType === 'relative_end_month') {
+      if (card.daysBeforeEnd === 0) {
+        return 'Último dia';
+      }
+      return `${card.daysBeforeEnd}d antes`;
+    }
+    return `Dia ${card.closingDay}`;
+  };
+
   const loadCardLimit = React.useCallback(async () => {
     try {
       const limit = await DatabaseService.getCreditCardAvailableLimit(card.id);
@@ -227,7 +238,7 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
         <View style={styles.cardFooter}>
           <View style={styles.cardInfo}>
             <Text style={styles.cardInfoLabel}>Fechamento</Text>
-            <Text style={styles.cardInfoValue}>Dia {card.closingDay}</Text>
+            <Text style={styles.cardInfoValue}>{getClosingDayLabel()}</Text>
           </View>
           <View style={styles.cardInfo}>
             <Text style={styles.cardInfoLabel}>Vencimento</Text>

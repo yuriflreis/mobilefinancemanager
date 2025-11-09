@@ -1864,7 +1864,7 @@ export const DatabaseService = {
         // Calcular período da fatura para esta parcela
         const { referenceMonth } = this.calculateBillPeriod(
           installmentDate,
-          card.closingDay,
+          card,
         );
 
         // Obter ou criar fatura
@@ -1952,6 +1952,8 @@ export const DatabaseService = {
     monthlyLimit?: number; // 🆕 FASE 11B
     closingDay: number;
     dueDay: number;
+    closingType?: string; // 'fixed' | 'relative_end_month'
+    daysBeforeEnd?: number; // Dias antes do fim do mês
     brand?: string;
     lastFourDigits?: string;
     color?: string;
@@ -1987,6 +1989,8 @@ export const DatabaseService = {
         card.monthlyLimit = cardData.monthlyLimit; // 🆕 FASE 11B
         card.closingDay = cardData.closingDay;
         card.dueDay = cardData.dueDay;
+        card.closingType = cardData.closingType || 'fixed';
+        card.daysBeforeEnd = cardData.daysBeforeEnd;
         card.brand = cardData.brand || 'other';
         card.lastFourDigits = cardData.lastFourDigits;
         card.color = cardData.color || '#9C27B0';
@@ -2007,6 +2011,8 @@ export const DatabaseService = {
       monthlyLimit?: number; // 🆕 FASE 11B
       closingDay?: number;
       dueDay?: number;
+      closingType?: string; // 'fixed' | 'relative_end_month'
+      daysBeforeEnd?: number; // Dias antes do fim do mês
       brand?: string;
       lastFourDigits?: string;
       color?: string;
@@ -2060,6 +2066,10 @@ export const DatabaseService = {
         if (updates.closingDay !== undefined)
           card.closingDay = updates.closingDay;
         if (updates.dueDay !== undefined) card.dueDay = updates.dueDay;
+        if (updates.closingType !== undefined)
+          card.closingType = updates.closingType;
+        if (updates.daysBeforeEnd !== undefined)
+          card.daysBeforeEnd = updates.daysBeforeEnd;
         if (updates.brand !== undefined) card.brand = updates.brand;
         if (updates.lastFourDigits !== undefined)
           card.lastFourDigits = updates.lastFourDigits;
@@ -2086,11 +2096,12 @@ export const DatabaseService = {
   // ============= FATURAS DE CARTÃO =============
 
   /**
-   * Calcula o período da fatura baseado na data e dia de fechamento
+   * Calcula o período da fatura baseado na data e configuração de fechamento do cartão
+   * ✅ CORRIGIDO: Considera fechamento relativo ao fim do mês
    */
   calculateBillPeriod(
     transactionDate: Date,
-    closingDay: number,
+    card: CreditCard,
   ): {
     referenceMonth: number;
     closingDate: Date;
@@ -2103,18 +2114,35 @@ export const DatabaseService = {
 
     let billMonth = month;
     let billYear = year;
+    
+    // ✅ NOVO: Calcular o dia de fechamento real baseado no tipo
+    let actualClosingDay = card.closingDay;
+    
+    if (card.closingType === 'relative_end_month' && card.daysBeforeEnd !== undefined) {
+      // Calcular último dia do mês
+      const lastDayOfMonth = new Date(billYear, billMonth + 1, 0).getDate();
+      actualClosingDay = lastDayOfMonth - card.daysBeforeEnd;
+      
+      console.log(`📅 Fechamento relativo: ${card.daysBeforeEnd} dias antes do fim. Mês tem ${lastDayOfMonth} dias, fecha no dia ${actualClosingDay}`);
+    }
 
     // Se a transação foi depois do fechamento, vai para próxima fatura
-    if (day > closingDay) {
+    if (day > actualClosingDay) {
       billMonth++;
       if (billMonth > 11) {
         billMonth = 0;
         billYear++;
       }
+      
+      // ✅ IMPORTANTE: Recalcular dia de fechamento para o novo mês
+      if (card.closingType === 'relative_end_month' && card.daysBeforeEnd !== undefined) {
+        const lastDayOfBillMonth = new Date(billYear, billMonth + 1, 0).getDate();
+        actualClosingDay = lastDayOfBillMonth - card.daysBeforeEnd;
+      }
     }
 
     // Calcular data de fechamento
-    const closingDate = new Date(billYear, billMonth, closingDay);
+    const closingDate = new Date(billYear, billMonth, actualClosingDay);
 
     // Data de vencimento (geralmente 7-10 dias após o fechamento)
     // Vamos usar o dueDay do cartão
@@ -2159,9 +2187,19 @@ export const DatabaseService = {
       const year = Math.floor(referenceMonth / 100);
       const month = referenceMonth % 100;
 
-      const closingDate = new Date(year, month - 1, card.closingDay);
+      // ✅ CORRIGIDO: Calcular dia de fechamento correto baseado no tipo
+      let actualClosingDay = card.closingDay;
+      
+      if (card.closingType === 'relative_end_month' && card.daysBeforeEnd !== undefined) {
+        // Calcular último dia do mês de referência
+        const lastDayOfMonth = new Date(year, month, 0).getDate();
+        actualClosingDay = lastDayOfMonth - card.daysBeforeEnd;
+        console.log(`📅 Fatura ${referenceMonth}: Mês tem ${lastDayOfMonth} dias, fechamento em ${actualClosingDay} (${card.daysBeforeEnd} dias antes)`);
+      }
+
+      const closingDate = new Date(year, month - 1, actualClosingDay);
       // Se dueDay > closingDay, mantém month - 1, senão usa month
-      const dueMonth = card.dueDay > card.closingDay ? month - 1 : month;
+      const dueMonth = card.dueDay > actualClosingDay ? month - 1 : month;
       const dueDate = new Date(year, dueMonth, card.dueDay);
 
       return await database.write(async () => {
@@ -2233,6 +2271,7 @@ export const DatabaseService = {
 
   /**
    * Atualiza total da fatura baseado nas transações
+   * CORRIGIDO: Calcula período correto da fatura
    */
   async updateBillTotal(billId: string): Promise<void> {
     try {
@@ -2242,18 +2281,29 @@ export const DatabaseService = {
         .get<CreditCardBill>('credit_card_bills')
         .find(billId);
 
-      // Buscar todas as transações do cartão no período
-      const transactions = await database
+      // ✅ CORRIGIDO: Calcular período correto da fatura
+      // Período: do fechamento ANTERIOR até o fechamento ATUAL
+      const closingDate = new Date(bill.closingDate);
+      
+      // Calcular data de fechamento anterior (1 mês antes)
+      const previousClosingDate = new Date(closingDate);
+      previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
+
+      const periodStart = previousClosingDate.getTime();
+      const periodEnd = bill.closingDate;
+
+      console.log(`📅 Período da fatura: ${previousClosingDate.toLocaleDateString('pt-BR')} até ${closingDate.toLocaleDateString('pt-BR')}`);
+
+      // Buscar transações do cartão no período correto
+      const allTransactions = await database
         .get<Transaction>('transactions')
-        .query(
-          Q.where('credit_card_id', bill.creditCardId),
-          Q.where(
-            'transaction_date',
-            Q.gte(bill.closingDate - 30 * 24 * 60 * 60 * 1000),
-          ),
-          Q.where('transaction_date', Q.lte(bill.closingDate)),
-        )
+        .query(Q.where('credit_card_id', bill.creditCardId))
         .fetch();
+
+      // Filtrar manualmente pelo período
+      const transactions = allTransactions.filter(
+        txn => txn.transactionDate > periodStart && txn.transactionDate <= periodEnd,
+      );
 
       console.log(
         `📊 Encontradas ${transactions.length} transações para a fatura`,
@@ -2327,7 +2377,7 @@ export const DatabaseService = {
     // Calcular período da fatura
     const { referenceMonth } = this.calculateBillPeriod(
       txDate,
-      card.closingDay,
+      card,
     );
     console.log('📆 Período da fatura (referenceMonth):', referenceMonth);
 
@@ -2673,12 +2723,14 @@ export const DatabaseService = {
    * @param description - Descrição base da compra
    * @param creditCardId - ID do cartão
    * @param fromInstallment - A partir de qual parcela cancelar (opcional, default: próxima)
+   * @param allowFirstIfOpen - Se true, permite cancelar primeira parcela se fatura estiver aberta
    * @returns Número de parcelas canceladas
    */
   async cancelFutureInstallments(
     description: string,
     creditCardId: string,
     fromInstallment?: number,
+    allowFirstIfOpen: boolean = false,
   ): Promise<number> {
     try {
       const installments = await this.getInstallmentGroup(
@@ -2706,16 +2758,43 @@ export const DatabaseService = {
       );
 
       for (const installment of installments) {
-        // Só cancela parcelas futuras
-        if (
-          installment.transactionDate > now &&
-          (installment.installmentNumber || 0) >= startFrom
-        ) {
-          // Buscar fatura e subtrair o valor
+        // Verificar se é a primeira parcela e se deve permitir cancelamento
+        const isFirstInstallment = installment.installmentNumber === 1;
+        
+        // Se for a primeira parcela, verificar status da fatura
+        let canCancelFirst = false;
+        if (isFirstInstallment && allowFirstIfOpen) {
+          // Buscar fatura da primeira parcela
+          const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
           const { referenceMonth } = this.calculateBillPeriod(
             new Date(installment.transactionDate),
-            (await database.get<CreditCard>('credit_cards').find(creditCardId))
-              .closingDay,
+            card,
+          );
+          
+          const bills = await database
+            .get<CreditCardBill>('credit_card_bills')
+            .query(
+              Q.where('credit_card_id', creditCardId),
+              Q.where('reference_month', referenceMonth),
+            )
+            .fetch();
+          
+          // Permite cancelar se fatura estiver aberta (status 1)
+          if (bills.length > 0 && bills[0].status === 1) {
+            canCancelFirst = true;
+          }
+        }
+        
+        // Só cancela parcelas futuras OU primeira parcela se permitido e fatura aberta
+        const shouldCancel = (installment.transactionDate > now || (isFirstInstallment && canCancelFirst)) &&
+          (installment.installmentNumber || 0) >= startFrom;
+          
+        if (shouldCancel) {
+          // Buscar fatura e subtrair o valor
+          const card = await database.get<CreditCard>('credit_cards').find(creditCardId);
+          const { referenceMonth } = this.calculateBillPeriod(
+            new Date(installment.transactionDate),
+            card,
           );
 
           const bills = await database
@@ -2728,24 +2807,24 @@ export const DatabaseService = {
 
           if (bills.length > 0) {
             const bill = bills[0];
+            // Deletar a transação primeiro
             await database.write(async () => {
-              await bill.update(() => {
-                bill.totalAmount = Math.max(
-                  0,
-                  bill.totalAmount - installment.amount,
-                );
-                bill.syncStatus = 1;
-              });
+              await installment.markAsDeleted();
             });
+            
+            // Depois recalcular o total da fatura
+            await this.updateBillTotal(bill.id);
+            
+            canceledCount++;
+            console.log(`✅ Parcela ${installment.installmentNumber} cancelada`);
+          } else {
+            // Se não encontrou fatura, apenas deletar a transação
+            await database.write(async () => {
+              await installment.markAsDeleted();
+            });
+            canceledCount++;
+            console.log(`✅ Parcela ${installment.installmentNumber} cancelada (sem fatura)`);
           }
-
-          // Deletar a transação
-          await database.write(async () => {
-            await installment.markAsDeleted();
-          });
-
-          canceledCount++;
-          console.log(`✅ Parcela ${installment.installmentNumber} cancelada`);
         }
       }
 
@@ -3135,6 +3214,8 @@ export const DatabaseService = {
               card.monthlyLimit = cardData.monthlyLimit;
               card.closingDay = cardData.closingDay;
               card.dueDay = cardData.dueDay;
+              card.closingType = cardData.closingType;
+              card.daysBeforeEnd = cardData.daysBeforeEnd;
               card.brand = cardData.brand || 'other';
               card.lastFourDigits = cardData.lastFourDigits;
               card.color = cardData.color || '#9C27B0';

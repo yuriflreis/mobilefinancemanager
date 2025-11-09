@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 10, // Incrementada para suporte a recorrências em cartões de crédito
+  version: 11, // Incrementada para fechamento relativo e filtro de faturas
   tables: [
     // Users table
     tableSchema({
@@ -64,6 +64,8 @@ export const schemas = appSchema({
         { name: 'monthly_limit', type: 'number', isOptional: true },
         { name: 'closing_day', type: 'number' }, // Dia do fechamento (1-31)
         { name: 'due_day', type: 'number' }, // Dia do vencimento (1-31)
+        { name: 'closing_type', type: 'string', isOptional: true }, // 'fixed' ou 'relative_end_month'
+        { name: 'days_before_end', type: 'number', isOptional: true }, // Dias antes do fim do mês
         { name: 'brand', type: 'string', isOptional: true }, // Visa, Mastercard, etc
         { name: 'last_four_digits', type: 'string', isOptional: true },
         { name: 'color', type: 'string' },

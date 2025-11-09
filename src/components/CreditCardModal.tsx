@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Modal,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { CreditCard } from '../database/models/CreditCard';
@@ -48,23 +49,29 @@ export default function CreditCardModal({
   onSave,
 }: CreditCardModalProps) {
   const [name, setName] = useState('');
-  const [limitAmount, setLimitAmount] = useState<number>(0); // CORRIGIDO: number
+  const [limitAmount, setLimitAmount] = useState<number>(0);
   const [hasMonthlyLimit, setHasMonthlyLimit] = useState(false);
   const [monthlyLimit, setMonthlyLimit] = useState<number>(0);
   const [closingDay, setClosingDay] = useState(10);
+  const [closingType, setClosingType] = useState<'fixed' | 'relative_end_month'>('fixed');
+  const [daysBeforeEnd, setDaysBeforeEnd] = useState(5);
   const [dueDay, setDueDay] = useState(20);
   const [brand, setBrand] = useState('visa');
   const [lastFourDigits, setLastFourDigits] = useState('');
   const [color, setColor] = useState('#9C27B0');
   const [loading, setLoading] = useState(false);
+  const [showClosingDayPicker, setShowClosingDayPicker] = useState(false);
+  const [showDueDayPicker, setShowDueDayPicker] = useState(false);
 
   React.useEffect(() => {
     if (creditCard) {
       setName(creditCard.name);
-      setLimitAmount(creditCard.limitAmount); // CORRIGIDO: usar direto
+      setLimitAmount(creditCard.limitAmount);
       setHasMonthlyLimit(!!creditCard.monthlyLimit);
       setMonthlyLimit(creditCard.monthlyLimit || 0);
       setClosingDay(creditCard.closingDay);
+      setClosingType(creditCard.closingType as any || 'fixed');
+      setDaysBeforeEnd(creditCard.daysBeforeEnd || 5);
       setDueDay(creditCard.dueDay);
       setBrand(creditCard.brand || 'visa');
       setLastFourDigits(creditCard.lastFourDigits || '');
@@ -76,15 +83,28 @@ export default function CreditCardModal({
 
   const resetForm = useCallback(() => {
     setName('');
-    setLimitAmount(0); // CORRIGIDO: 0 em vez de ''
+    setLimitAmount(0);
     setHasMonthlyLimit(false);
     setMonthlyLimit(0);
     setClosingDay(10);
+    setClosingType('fixed');
+    setDaysBeforeEnd(5);
     setDueDay(20);
     setBrand('visa');
     setLastFourDigits('');
     setColor('#9C27B0');
   }, []);
+
+  const getClosingDayLabel = () => {
+    if (closingType === 'fixed') {
+      return `Dia ${closingDay}`;
+    } else {
+      if (daysBeforeEnd === 0) {
+        return 'Último dia do mês';
+      }
+      return `${daysBeforeEnd} ${daysBeforeEnd === 1 ? 'dia' : 'dias'} antes do fim`;
+    }
+  };
 
   const validateForm = useCallback(() => {
     if (!name.trim()) {
@@ -92,24 +112,25 @@ export default function CreditCardModal({
       return false;
     }
 
-    // CORRIGIDO: validar direto como number
     if (isNaN(limitAmount) || limitAmount <= 0) {
       Alert.alert('Erro', 'Informe um limite válido');
       return false;
     }
 
-    if (closingDay < 1 || closingDay > 31) {
-      Alert.alert('Erro', 'Dia de fechamento inválido');
-      return false;
+    if (closingType === 'fixed') {
+      if (closingDay < 1 || closingDay > 31) {
+        Alert.alert('Erro', 'Dia de fechamento inválido');
+        return false;
+      }
+    } else {
+      if (daysBeforeEnd < 0 || daysBeforeEnd > 30) {
+        Alert.alert('Erro', 'Dias antes do fim deve estar entre 0 e 30');
+        return false;
+      }
     }
 
     if (dueDay < 1 || dueDay > 31) {
       Alert.alert('Erro', 'Dia de vencimento inválido');
-      return false;
-    }
-
-    if (closingDay === dueDay) {
-      Alert.alert('Erro', 'Os dias de fechamento e vencimento devem ser diferentes');
       return false;
     }
 
@@ -129,12 +150,10 @@ export default function CreditCardModal({
     }
 
     return true;
-  }, [name, limitAmount, closingDay, dueDay, lastFourDigits, hasMonthlyLimit, monthlyLimit]);
+  }, [name, limitAmount, closingType, closingDay, daysBeforeEnd, dueDay, lastFourDigits, hasMonthlyLimit, monthlyLimit]);
 
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
-
-    // CORRIGIDO: limitAmount já é number
 
     try {
       setLoading(true);
@@ -143,9 +162,11 @@ export default function CreditCardModal({
         // Editar cartão existente
         await DatabaseService.updateCreditCard(creditCard.id, {
           name: name.trim(),
-          limitAmount: limitAmount, // CORRIGIDO: usar direto
+          limitAmount: limitAmount,
           monthlyLimit: hasMonthlyLimit ? monthlyLimit : undefined,
           closingDay,
+          closingType,
+          daysBeforeEnd: closingType === 'relative_end_month' ? daysBeforeEnd : undefined,
           dueDay,
           brand,
           lastFourDigits: lastFourDigits.trim() || undefined,
@@ -164,9 +185,11 @@ export default function CreditCardModal({
         await DatabaseService.createCreditCard({
           userId: user.id,
           name: name.trim(),
-          limitAmount: limitAmount, // CORRIGIDO: usar direto
+          limitAmount: limitAmount,
           monthlyLimit: hasMonthlyLimit ? monthlyLimit : undefined,
           closingDay,
+          closingType,
+          daysBeforeEnd: closingType === 'relative_end_month' ? daysBeforeEnd : undefined,
           dueDay,
           brand,
           lastFourDigits: lastFourDigits.trim() || undefined,
@@ -192,6 +215,8 @@ export default function CreditCardModal({
     hasMonthlyLimit,
     monthlyLimit,
     closingDay,
+    closingType,
+    daysBeforeEnd,
     dueDay,
     brand,
     lastFourDigits,
@@ -254,7 +279,7 @@ export default function CreditCardModal({
         onChangeText={setLimitAmount}
       />
 
-      {/* Limite Mensal (NOVO) */}
+      {/* Limite Mensal */}
       <View style={styles.monthlyLimitSection}>
         <View style={styles.monthlyLimitHeader}>
           <View style={styles.monthlyLimitHeaderText}>
@@ -331,56 +356,79 @@ export default function CreditCardModal({
         maxLength={4}
       />
 
-      <View style={styles.daysContainer}>
-        <View style={styles.dayColumn}>
-          <Text style={styles.label}>Dia do Fechamento *</Text>
-          <ScrollView style={styles.dayScroll} nestedScrollEnabled>
-            {DAYS.map(day => (
-              <TouchableOpacity
-                key={`closing-${day}`}
-                style={[
-                  styles.dayChip,
-                  closingDay === day && styles.dayChipActive,
-                ]}
-                onPress={() => setClosingDay(day)}
-              >
-                <Text
-                  style={[
-                    styles.dayChipText,
-                    closingDay === day && styles.dayChipTextActive,
-                  ]}
-                >
-                  Dia {day}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+      {/* Data de Fechamento - NOVO COMPONENTE COMPACTO */}
+      <View style={styles.dateSection}>
+        <Text style={styles.label}>Data de Fechamento *</Text>
+        
+        {/* Toggle Tipo de Fechamento */}
+        <View style={styles.closingTypeContainer}>
+          <TouchableOpacity
+            style={[
+              styles.closingTypeChip,
+              closingType === 'fixed' && styles.closingTypeChipActive,
+            ]}
+            onPress={() => setClosingType('fixed')}
+          >
+            <Text style={[
+              styles.closingTypeChipText,
+              closingType === 'fixed' && styles.closingTypeChipTextActive,
+            ]}>📅 Data Fixa</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.closingTypeChip,
+              closingType === 'relative_end_month' && styles.closingTypeChipActive,
+            ]}
+            onPress={() => setClosingType('relative_end_month')}
+          >
+            <Text style={[
+              styles.closingTypeChipText,
+              closingType === 'relative_end_month' && styles.closingTypeChipTextActive,
+            ]}>📆 Relativo ao Fim</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.dayColumn}>
-          <Text style={styles.label}>Dia do Vencimento *</Text>
-          <ScrollView style={styles.dayScroll} nestedScrollEnabled>
-            {DAYS.map(day => (
-              <TouchableOpacity
-                key={`due-${day}`}
-                style={[
-                  styles.dayChip,
-                  dueDay === day && styles.dayChipActive,
-                ]}
-                onPress={() => setDueDay(day)}
-              >
-                <Text
-                  style={[
-                    styles.dayChipText,
-                    dueDay === day && styles.dayChipTextActive,
-                  ]}
-                >
-                  Dia {day}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+        {/* Seletor Compacto */}
+        <TouchableOpacity
+          style={styles.daySelector}
+          onPress={() => setShowClosingDayPicker(true)}
+        >
+          <Text style={styles.daySelectorLabel}>
+            {closingType === 'fixed' ? 'Dia do Fechamento' : 'Dias antes do fim do mês'}
+          </Text>
+          <View style={styles.daySelectorValue}>
+            <Text style={styles.daySelectorValueText}>{getClosingDayLabel()}</Text>
+            <Text style={styles.daySelectorArrow}>▼</Text>
+          </View>
+        </TouchableOpacity>
+
+        {closingType === 'relative_end_month' && (
+          <View style={styles.infoBox}>
+            <Text style={styles.infoEmoji}>💡</Text>
+            <Text style={styles.infoText}>
+              {daysBeforeEnd === 0 
+                ? 'Fecha sempre no último dia do mês'
+                : `Fecha ${daysBeforeEnd} ${daysBeforeEnd === 1 ? 'dia' : 'dias'} antes do fim do mês. Ex: dia ${new Date(2025, 0, 31 - daysBeforeEnd).getDate()} em jan (31 dias) ou dia ${new Date(2025, 3, 30 - daysBeforeEnd).getDate()} em abr (30 dias)`
+              }
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Data de Vencimento - NOVO COMPONENTE COMPACTO */}
+      <View style={styles.dateSection}>
+        <Text style={styles.label}>Data de Vencimento *</Text>
+        <TouchableOpacity
+          style={styles.daySelector}
+          onPress={() => setShowDueDayPicker(true)}
+        >
+          <Text style={styles.daySelectorLabel}>Dia do Vencimento</Text>
+          <View style={styles.daySelectorValue}>
+            <Text style={styles.daySelectorValueText}>Dia {dueDay}</Text>
+            <Text style={styles.daySelectorArrow}>▼</Text>
+          </View>
+        </TouchableOpacity>
       </View>
 
       <Text style={styles.label}>Cor do Cartão</Text>
@@ -429,6 +477,109 @@ export default function CreditCardModal({
         deleteLabel="Desativar"
         loading={loading}
       />
+
+      {/* Modal de Seleção de Dia de Fechamento */}
+      <Modal
+        visible={showClosingDayPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowClosingDayPicker(false)}
+      >
+        <View style={styles.pickerOverlay}>
+          <View style={styles.pickerContainer}>
+            <View style={styles.pickerHeader}>
+              <Text style={styles.pickerTitle}>
+                {closingType === 'fixed' ? 'Dia do Fechamento' : 'Dias antes do fim do mês'}
+              </Text>
+              <TouchableOpacity onPress={() => setShowClosingDayPicker(false)}>
+                <Text style={styles.pickerClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.pickerScroll}>
+              {closingType === 'fixed' ? (
+                DAYS.map(day => (
+                  <TouchableOpacity
+                    key={day}
+                    style={[
+                      styles.pickerItem,
+                      closingDay === day && styles.pickerItemActive,
+                    ]}
+                    onPress={() => {
+                      setClosingDay(day);
+                      setShowClosingDayPicker(false);
+                    }}
+                  >
+                    <Text style={[
+                      styles.pickerItemText,
+                      closingDay === day && styles.pickerItemTextActive,
+                    ]}>Dia {day}</Text>
+                  </TouchableOpacity>
+                ))
+              ) : (
+                Array.from({ length: 31 }, (_, i) => i).map(days => (
+                  <TouchableOpacity
+                    key={days}
+                    style={[
+                      styles.pickerItem,
+                      daysBeforeEnd === days && styles.pickerItemActive,
+                    ]}
+                    onPress={() => {
+                      setDaysBeforeEnd(days);
+                      setShowClosingDayPicker(false);
+                    }}
+                  >
+                    <Text style={[
+                      styles.pickerItemText,
+                      daysBeforeEnd === days && styles.pickerItemTextActive,
+                    ]}>
+                      {days === 0 ? 'Último dia do mês' : `${days} ${days === 1 ? 'dia' : 'dias'} antes`}
+                    </Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal de Seleção de Dia de Vencimento */}
+      <Modal
+        visible={showDueDayPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowDueDayPicker(false)}
+      >
+        <View style={styles.pickerOverlay}>
+          <View style={styles.pickerContainer}>
+            <View style={styles.pickerHeader}>
+              <Text style={styles.pickerTitle}>Dia do Vencimento</Text>
+              <TouchableOpacity onPress={() => setShowDueDayPicker(false)}>
+                <Text style={styles.pickerClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.pickerScroll}>
+              {DAYS.map(day => (
+                <TouchableOpacity
+                  key={day}
+                  style={[
+                    styles.pickerItem,
+                    dueDay === day && styles.pickerItemActive,
+                  ]}
+                  onPress={() => {
+                    setDueDay(day);
+                    setShowDueDayPicker(false);
+                  }}
+                >
+                  <Text style={[
+                    styles.pickerItemText,
+                    dueDay === day && styles.pickerItemTextActive,
+                  ]}>Dia {day}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </BaseModal>
   );
 }
@@ -474,39 +625,6 @@ const styles = StyleSheet.create({
   },
   brandChipTextActive: {
     color: Colors.accent,
-  },
-  daysContainer: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginTop: Spacing.lg,
-  },
-  dayColumn: {
-    flex: 1,
-  },
-  dayScroll: {
-    maxHeight: 150,
-  },
-  dayChip: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    borderColor: Colors.veryLightGray,
-    backgroundColor: Colors.background,
-    marginBottom: Spacing.xs,
-  },
-  dayChipActive: {
-    borderColor: '#9C27B0',
-    backgroundColor: '#F3E5F5',
-  },
-  dayChipText: {
-    fontSize: FontSizes.sm,
-    color: Colors.gray,
-    fontWeight: FontWeights.semibold,
-    textAlign: 'center',
-  },
-  dayChipTextActive: {
-    color: '#9C27B0',
   },
   colorContainer: {
     flexDirection: 'row',
@@ -562,7 +680,6 @@ const styles = StyleSheet.create({
     color: '#FFF',
     opacity: 0.9,
   },
-  // Estilos do Limite Mensal (NOVO)
   monthlyLimitSection: {
     marginTop: Spacing.lg,
     padding: Spacing.md,
@@ -624,5 +741,111 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.xs,
     color: '#1976D2',
     lineHeight: 18,
+  },
+  // Novos estilos para seleção de data compacta
+  dateSection: {
+    marginTop: Spacing.lg,
+  },
+  closingTypeContainer: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  closingTypeChip: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 2,
+    borderColor: Colors.veryLightGray,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+  },
+  closingTypeChipActive: {
+    borderColor: '#9C27B0',
+    backgroundColor: '#F3E5F5',
+  },
+  closingTypeChipText: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
+    fontWeight: FontWeights.semibold,
+  },
+  closingTypeChipTextActive: {
+    color: '#9C27B0',
+  },
+  daySelector: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.veryLightGray,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  daySelectorLabel: {
+    fontSize: FontSizes.xs,
+    color: Colors.gray,
+    marginBottom: 4,
+  },
+  daySelectorValue: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  daySelectorValueText: {
+    fontSize: FontSizes.md,
+    color: Colors.darkGray,
+    fontWeight: FontWeights.semibold,
+  },
+  daySelectorArrow: {
+    fontSize: 12,
+    color: Colors.gray,
+  },
+  // Estilos do Modal Picker
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  pickerContainer: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '60%',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.veryLightGray,
+  },
+  pickerTitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+    color: Colors.darkGray,
+  },
+  pickerClose: {
+    fontSize: 24,
+    color: Colors.gray,
+  },
+  pickerScroll: {
+    maxHeight: 400,
+  },
+  pickerItem: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.veryLightGray,
+  },
+  pickerItemActive: {
+    backgroundColor: '#F3E5F5',
+  },
+  pickerItemText: {
+    fontSize: FontSizes.md,
+    color: Colors.darkGray,
+  },
+  pickerItemTextActive: {
+    color: '#9C27B0',
+    fontWeight: FontWeights.bold,
   },
 });

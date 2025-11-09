@@ -11,6 +11,8 @@ export default class CreditCard extends Model {
   @field('monthly_limit') monthlyLimit?: number;
   @field('closing_day') closingDay!: number;
   @field('due_day') dueDay!: number;
+  @field('closing_type') closingType?: string; // 'fixed' | 'relative_end_month'
+  @field('days_before_end') daysBeforeEnd?: number; // Para closing_type = 'relative_end_month'
   @field('brand') brand?: string;
   @field('last_four_digits') lastFourDigits?: string;
   @field('color') color!: string;

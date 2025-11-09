@@ -101,9 +101,12 @@ export default function InstallmentDetailsModal({
                 .replace(/\s*\(\d+\/\d+\)\s*$/, '')
                 .trim();
 
+              // NOVO: Passar true para permitir cancelar primeira parcela se fatura estiver aberta
               const canceled = await DatabaseService.cancelFutureInstallments(
                 baseDescription,
                 transaction.creditCardId!,
+                undefined,
+                true, // allowFirstIfOpen
               );
 
               if (canceled > 0) {
