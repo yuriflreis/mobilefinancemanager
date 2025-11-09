@@ -15,6 +15,7 @@ import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType, RecurrenceFrequency } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
 import { ToastService } from '../services/ToastService';
+import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import FormInput from './common/FormInput';
@@ -47,6 +48,7 @@ export default function RecurringRuleModal({
   onClose,
   onSave,
 }: RecurringRuleModalProps) {
+  const { theme } = useTheme();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedAccount, setSelectedAccount] = useState('');
@@ -322,10 +324,11 @@ export default function RecurringRuleModal({
         {!rule && (
           <>
             <Text style={styles.label}>Tipo *</Text>
-            <View style={styles.typeContainer}>
+            <View style={[styles.typeContainer, { gap: Spacing.md }]}>
               <TouchableOpacity
                 style={[
                   styles.typeButton,
+                  { borderColor: theme.colors.border },
                   transactionType === TransactionType.INCOME && styles.typeButtonIncome,
                 ]}
                 onPress={() => handleTypeChange(TransactionType.INCOME)}
@@ -342,6 +345,7 @@ export default function RecurringRuleModal({
               <TouchableOpacity
                 style={[
                   styles.typeButton,
+                  { borderColor: theme.colors.border },
                   transactionType === TransactionType.EXPENSE && styles.typeButtonExpense,
                 ]}
                 onPress={() => handleTypeChange(TransactionType.EXPENSE)}
@@ -397,13 +401,14 @@ export default function RecurringRuleModal({
         {/* Frequência apenas na criação */}
         {!rule && (
           <>
-            <Text style={styles.label}>Frequência *</Text>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Frequência *</Text>
             <View style={styles.frequencyContainer}>
               {FREQUENCY_OPTIONS.map(option => (
                 <TouchableOpacity
                   key={option.id}
                   style={[
                     styles.frequencyButton,
+                    { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
                     frequency === option.id && styles.frequencyButtonActive,
                   ]}
                   onPress={() => setFrequency(option.id)}
@@ -412,6 +417,7 @@ export default function RecurringRuleModal({
                   <Text
                     style={[
                       styles.frequencyLabel,
+                      { color: theme.colors.textSecondary },
                       frequency === option.id && styles.frequencyLabelActive,
                     ]}
                   >
@@ -429,11 +435,11 @@ export default function RecurringRuleModal({
               keyboardType="numeric"
               maxLength={2}
             />
-            <Text style={styles.hint}>{getIntervalHint()}</Text>
+            <Text style={[styles.hint, { color: theme.colors.textSecondary }]}>{getIntervalHint()}</Text>
 
             {/* Seletor de data de início */}
-            <Text style={styles.label}>Primeira Ocorrência *</Text>
-            <View style={styles.dateSelector}>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Primeira Ocorrência *</Text>
+            <View style={[styles.dateSelector, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
               <TouchableOpacity
                 style={styles.dateSelectorButton}
                 onPress={() => adjustStartDate(-1)}
@@ -442,8 +448,8 @@ export default function RecurringRuleModal({
               </TouchableOpacity>
               
               <View style={styles.dateSelectorCenter}>
-                <Text style={styles.dateSelectorDate}>{formatStartDate()}</Text>
-                <Text style={styles.dateSelectorWeekday}>{getWeekDay()}</Text>
+                <Text style={[styles.dateSelectorDate, { color: theme.colors.text }]}>{formatStartDate()}</Text>
+                <Text style={[styles.dateSelectorWeekday, { color: theme.colors.textSecondary }]}>{getWeekDay()}</Text>
               </View>
               
               <TouchableOpacity
@@ -482,29 +488,29 @@ export default function RecurringRuleModal({
           style={styles.checkboxRow}
           onPress={() => setRequireConfirmation(!requireConfirmation)}
         >
-          <View style={[styles.checkbox, requireConfirmation && styles.checkboxActive]}>
+          <View style={[styles.checkbox, { borderColor: theme.colors.border }, requireConfirmation && styles.checkboxActive]}>
             {requireConfirmation && <Text style={styles.checkMark}>✓</Text>}
           </View>
           <View style={styles.checkboxLabelContainer}>
-            <Text style={styles.checkboxLabel}>Solicitar confirmação do valor</Text>
-            <Text style={styles.checkboxHint}>
+            <Text style={[styles.checkboxLabel, { color: theme.colors.text }]}>Solicitar confirmação do valor</Text>
+            <Text style={[styles.checkboxHint, { color: theme.colors.textSecondary }]}>
               📝 Útil para valores que variam (ex: salário com horas extras)
             </Text>
           </View>
         </TouchableOpacity>
 
         {/* Opções avançadas */}
-        <View style={styles.advancedSection}>
-          <Text style={styles.sectionTitle}>Opções Avançadas</Text>
+        <View style={[styles.advancedSection, { backgroundColor: theme.colors.background }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Opções Avançadas</Text>
 
           <TouchableOpacity
             style={styles.checkboxRow}
             onPress={() => setHasMaxOccurrences(!hasMaxOccurrences)}
           >
-            <View style={[styles.checkbox, hasMaxOccurrences && styles.checkboxActive]}>
+            <View style={[styles.checkbox, { borderColor: theme.colors.border }, hasMaxOccurrences && styles.checkboxActive]}>
               {hasMaxOccurrences && <Text style={styles.checkMark}>✓</Text>}
             </View>
-            <Text style={styles.checkboxLabel}>Limitar número de ocorrências</Text>
+            <Text style={[styles.checkboxLabel, { color: theme.colors.text }]}>Limitar número de ocorrências</Text>
           </TouchableOpacity>
 
           {hasMaxOccurrences && (
@@ -520,7 +526,7 @@ export default function RecurringRuleModal({
         </View>
 
         {rule && (
-          <View style={styles.infoBox}>
+          <View style={[styles.infoBox, { backgroundColor: theme.colors.primaryLight }]}>
             <Text style={styles.infoText}>
               📅 Início: {new Date(rule.startDate).toLocaleDateString('pt-BR')}
             </Text>

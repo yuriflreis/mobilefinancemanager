@@ -25,6 +25,7 @@ import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
 import ChipSelector from './common/ChipSelector';
 import { ToastService } from '../services/ToastService';
+import { useTheme } from '../hooks/useTheme';
 
 interface CreditCardExpenseModalProps {
   visible: boolean;
@@ -39,6 +40,7 @@ export default function CreditCardExpenseModal({
   onSave,
   preSelectedCardId,
 }: CreditCardExpenseModalProps) {
+  const { theme } = useTheme();
   const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCardId, setSelectedCardId] = useState('');
@@ -391,12 +393,13 @@ export default function CreditCardExpenseModal({
       onClose={onClose}
     >
       {availableLimit !== null && totalLimit > 0 && (
-        <View style={styles.limitBox}>
+        <View style={[styles.limitBox, { backgroundColor: theme.colors.successLight, borderColor: theme.colors.success }]}>
           <View style={styles.limitHeader}>
-            <Text style={styles.limitLabel}>💳 Limite Disponível</Text>
+            <Text style={[styles.limitLabel, { color: theme.colors.success }]}>💳 Limite Disponível</Text>
             <Text
               style={[
                 styles.limitValue,
+                { color: theme.colors.success },
                 exceedsLimit() && styles.limitValueDanger,
               ]}
             >
@@ -406,7 +409,7 @@ export default function CreditCardExpenseModal({
               }).format(availableLimit)}
             </Text>
           </View>
-          <View style={styles.limitProgressBar}>
+          <View style={[styles.limitProgressBar, { backgroundColor: theme.colors.successLight }]}>
             <View
               style={[
                 styles.limitProgressFill,
@@ -418,7 +421,7 @@ export default function CreditCardExpenseModal({
               ]}
             />
           </View>
-          <Text style={styles.limitSubtext}>
+          <Text style={[styles.limitSubtext, { color: theme.colors.success }]}>
             {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
@@ -432,7 +435,7 @@ export default function CreditCardExpenseModal({
         </View>
       )}
 
-      <Text style={styles.label}>Cartão de Crédito *</Text>
+      <Text style={[styles.label, { color: theme.colors.text }]}>Cartão de Crédito *</Text>
       <ChipSelector
         items={creditCards.map(card => ({
           id: card.id,
@@ -445,7 +448,7 @@ export default function CreditCardExpenseModal({
 
       {categories.length > 0 && (
         <>
-          <Text style={styles.label}>Categoria (opcional)</Text>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Categoria (opcional)</Text>
           <ChipSelector
             items={[
               { id: '', label: 'Sem categoria', color: '#9E9E9E' },
@@ -470,7 +473,7 @@ export default function CreditCardExpenseModal({
       />
 
       {exceedsLimit() && (
-        <View style={styles.warningBox}>
+        <View style={[styles.warningBox, { backgroundColor: theme.colors.warningLight, borderColor: theme.colors.warning }]}>
           <Text style={styles.warningEmoji}>⚠️</Text>
           <Text style={styles.warningText}>
             Valor acima do limite disponível! A compra será bloqueada.
@@ -478,7 +481,7 @@ export default function CreditCardExpenseModal({
         </View>
       )}
 
-      <Text style={styles.label}>Número de Parcelas</Text>
+      <Text style={[styles.label, { color: theme.colors.text }]}>Número de Parcelas</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -490,15 +493,22 @@ export default function CreditCardExpenseModal({
               key={num}
               style={[
                 styles.installmentButton,
-                numberOfInstallments === num && styles.installmentButtonActive,
+                { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                numberOfInstallments === num && [
+                  styles.installmentButtonActive,
+                  { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
+                ],
               ]}
               onPress={() => setNumberOfInstallments(num)}
             >
               <Text
                 style={[
                   styles.installmentButtonText,
-                  numberOfInstallments === num &&
+                  { color: theme.colors.textSecondary },
+                  numberOfInstallments === num && [
                     styles.installmentButtonTextActive,
+                    { color: theme.colors.primary }
+                  ],
                 ]}
               >
                 {num === 1 ? 'À vista' : `${num}x`}
@@ -507,8 +517,11 @@ export default function CreditCardExpenseModal({
                 <Text
                   style={[
                     styles.installmentValue,
-                    numberOfInstallments === num &&
+                    { color: theme.colors.textSecondary },
+                    numberOfInstallments === num && [
                       styles.installmentValueActive,
+                      { color: theme.colors.primary }
+                    ],
                   ]}
                 >
                   {new Intl.NumberFormat('pt-BR', {
@@ -523,30 +536,30 @@ export default function CreditCardExpenseModal({
       </ScrollView>
 
       {numberOfInstallments > 1 && amount > 0 && (
-        <View style={styles.previewBox}>
-          <Text style={styles.previewTitle}>📊 Preview das Parcelas</Text>
-          <Text style={styles.previewTotal}>
+        <View style={[styles.previewBox, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}>
+          <Text style={[styles.previewTitle, { color: theme.colors.primary }]}>📊 Preview das Parcelas</Text>
+          <Text style={[styles.previewTotal, { color: theme.colors.text }]}>
             Valor total:{' '}
             {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             }).format(amount)}
           </Text>
-          <Text style={styles.previewInstallment}>
+          <Text style={[styles.previewInstallment, { color: theme.colors.primary }]}>
             {numberOfInstallments}x de{' '}
             {new Intl.NumberFormat('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             }).format(amount / numberOfInstallments)}
           </Text>
-          <Text style={styles.previewSubtitle}>
+          <Text style={[styles.previewSubtitle, { color: theme.colors.text }]}>
             Primeira parcela:{' '}
             {new Date(transactionDate).toLocaleDateString('pt-BR', {
               month: 'short',
               year: 'numeric',
             })}
           </Text>
-          <Text style={styles.previewSubtitle}>
+          <Text style={[styles.previewSubtitle, { color: theme.colors.text }]}>
             Última parcela:{' '}
             {(() => {
               const lastDate = new Date(transactionDate);
@@ -568,21 +581,27 @@ export default function CreditCardExpenseModal({
         maxLength={100}
       />
 
-      <Text style={styles.label}>Data da Compra</Text>
+      <Text style={[styles.label, { color: theme.colors.text }]}>Data da Compra</Text>
       <View style={styles.dateButtons}>
         <TouchableOpacity
           style={[
             styles.dateButton,
-            transactionDate.toDateString() === new Date().toDateString() &&
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+            transactionDate.toDateString() === new Date().toDateString() && [
               styles.dateButtonActive,
+              { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
+            ],
           ]}
           onPress={() => handleDateChange(0)}
         >
           <Text
             style={[
               styles.dateButtonText,
-              transactionDate.toDateString() === new Date().toDateString() &&
+              { color: theme.colors.textSecondary },
+              transactionDate.toDateString() === new Date().toDateString() && [
                 styles.dateButtonTextActive,
+                { color: theme.colors.primary }
+              ],
             ]}
           >
             Hoje
@@ -592,18 +611,24 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
             transactionDate.toDateString() ===
-              new Date(Date.now() - 86400000).toDateString() &&
-              styles.dateButtonActive,
+              new Date(Date.now() - 86400000).toDateString() && [
+                styles.dateButtonActive,
+                { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
+              ],
           ]}
           onPress={() => handleDateChange(-1)}
         >
           <Text
             style={[
               styles.dateButtonText,
+              { color: theme.colors.textSecondary },
               transactionDate.toDateString() ===
-                new Date(Date.now() - 86400000).toDateString() &&
-                styles.dateButtonTextActive,
+                new Date(Date.now() - 86400000).toDateString() && [
+                  styles.dateButtonTextActive,
+                  { color: theme.colors.primary }
+                ],
             ]}
           >
             Ontem
@@ -613,18 +638,24 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
             transactionDate.toDateString() ===
-              new Date(Date.now() - 172800000).toDateString() &&
-              styles.dateButtonActive,
+              new Date(Date.now() - 172800000).toDateString() && [
+                styles.dateButtonActive,
+                { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
+              ],
           ]}
           onPress={() => handleDateChange(-2)}
         >
           <Text
             style={[
               styles.dateButtonText,
+              { color: theme.colors.textSecondary },
               transactionDate.toDateString() ===
-                new Date(Date.now() - 172800000).toDateString() &&
-                styles.dateButtonTextActive,
+                new Date(Date.now() - 172800000).toDateString() && [
+                  styles.dateButtonTextActive,
+                  { color: theme.colors.primary }
+                ],
             ]}
           >
             Anteontem
@@ -632,7 +663,7 @@ export default function CreditCardExpenseModal({
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.dateSelected}>
+      <Text style={[styles.dateSelected, { color: theme.colors.textSecondary }]}>
         📅{' '}
         {transactionDate.toLocaleDateString('pt-BR', {
           weekday: 'long',

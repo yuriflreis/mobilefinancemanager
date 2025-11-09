@@ -21,9 +21,11 @@ import type CreditCard from '../database/models/CreditCard';
 import type Transaction from '../database/models/Transaction';
 import type Category from '../database/models/Category';
 import type Account from '../database/models/Account';
+import { useTheme } from '../hooks/useTheme';
 
 export default function CreditCardBillsScreen({ route, navigation }: any) {
   const { creditCardId } = route.params;
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [bills, setBills] = useState<CreditCardBill[]>([]);
   const [creditCard, setCreditCard] = useState<CreditCard | null>(null);
@@ -447,14 +449,14 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
   const renderBill = ({ item }: { item: CreditCardBill }) => (
     <TouchableOpacity
-      style={styles.billCard}
+      style={[styles.billCard, { backgroundColor: theme.colors.card }]}
       activeOpacity={0.7}
       onPress={() => handleOpenDetails(item)}
     >
       <View style={styles.billHeader}>
         <View>
-          <Text style={styles.billMonth}>{item.monthYearLabel}</Text>
-          <Text style={styles.billDates}>
+          <Text style={[styles.billMonth, { color: theme.colors.text }]}>{item.monthYearLabel}</Text>
+          <Text style={[styles.billDates, { color: theme.colors.textSecondary }]}>
             Fecha: {item.formattedClosingDate} • Vence: {item.formattedDueDate}
           </Text>
         </View>
@@ -467,13 +469,13 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
       <View style={styles.billBody}>
         <View style={styles.billAmount}>
-          <Text style={styles.billAmountLabel}>Total</Text>
-          <Text style={styles.billAmountValue}>{item.formattedTotal}</Text>
+          <Text style={[styles.billAmountLabel, { color: theme.colors.textSecondary }]}>Total</Text>
+          <Text style={[styles.billAmountValue, { color: theme.colors.text }]}>{item.formattedTotal}</Text>
         </View>
 
         {item.paidAmount > 0 && (
           <View style={styles.billAmount}>
-            <Text style={styles.billAmountLabel}>Pago</Text>
+            <Text style={[styles.billAmountLabel, { color: theme.colors.textSecondary }]}>Pago</Text>
             <Text style={[styles.billAmountValue, styles.paidAmount]}>
               {item.formattedPaid}
             </Text>
@@ -482,7 +484,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
         {item.remainingAmount > 0 && item.status !== 1 && (
           <View style={styles.billAmount}>
-            <Text style={styles.billAmountLabel}>Restante</Text>
+            <Text style={[styles.billAmountLabel, { color: theme.colors.textSecondary }]}>Restante</Text>
             <Text style={[styles.billAmountValue, styles.remainingAmount]}>
               {item.formattedRemaining}
             </Text>
@@ -515,7 +517,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
     return (
       <TouchableOpacity
-        style={styles.transactionItem}
+        style={[styles.transactionItem, { borderBottomColor: theme.colors.border }]}
         onPress={() => {
           if (item.isInstallment) {
             handleOpenInstallmentDetails(item);
@@ -525,7 +527,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       >
         <View style={styles.transactionInfo}>
           <View style={styles.transactionDescRow}>
-            <Text style={styles.transactionDesc}>{item.description}</Text>
+            <Text style={[styles.transactionDesc, { color: theme.colors.text }]}>{item.description}</Text>
             {item.isInstallment && (
               <View style={styles.installmentBadge}>
                 <Text style={styles.installmentBadgeText}>
@@ -547,7 +549,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
                 </Text>
               </View>
             )}
-            <Text style={styles.transactionDate}>{item.formattedDate}</Text>
+            <Text style={[styles.transactionDate, { color: theme.colors.textSecondary }]}>{item.formattedDate}</Text>
           </View>
         </View>
 
@@ -567,15 +569,15 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#9C27B0" />
-        <Text style={styles.loadingText}>Carregando...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {creditCard && (
         <View
           style={[styles.cardHeader, { backgroundColor: creditCard.color }]}
@@ -643,8 +645,8 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>📊</Text>
-          <Text style={styles.emptyText}>Nenhuma fatura gerada</Text>
-          <Text style={styles.emptySubtext}>
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>Nenhuma fatura gerada</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
             As faturas serão criadas automaticamente quando você lançar gastos
             no cartão
           </Text>
@@ -652,7 +654,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       )}
 
       {creditCard && (
-        <TouchableOpacity style={styles.fab} onPress={handleOpenExpenseModal}>
+        <TouchableOpacity style={[styles.fab, { backgroundColor: theme.colors.success }]} onPress={handleOpenExpenseModal}>
           <Text style={styles.fabText}>💳</Text>
         </TouchableOpacity>
       )}
@@ -664,31 +666,31 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         onRequestClose={handleCloseDetails}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
                 Detalhes da Fatura {selectedBill?.monthYearLabel}
               </Text>
               <TouchableOpacity
-                style={styles.closeButtonContainer}
+                style={[styles.closeButtonContainer, { backgroundColor: theme.colors.background }]}
                 onPress={handleCloseDetails}
                 activeOpacity={0.7}
               >
-                <Text style={styles.closeButton}>✕</Text>
+                <Text style={[styles.closeButton, { color: theme.colors.textSecondary }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
             {selectedBill && (
-              <View style={styles.billSummary}>
+              <View style={[styles.billSummary, { backgroundColor: theme.colors.primaryLight }]}>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Total</Text>
-                  <Text style={styles.summaryValue}>
+                  <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>Total</Text>
+                  <Text style={[styles.summaryValue, { color: theme.colors.primary }]}>
                     {selectedBill.formattedTotal}
                   </Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Gastos</Text>
-                  <Text style={styles.summaryLabel}>
+                  <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>Gastos</Text>
+                  <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
                     {billTransactions.length}
                   </Text>
                 </View>
@@ -770,7 +772,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </TouchableOpacity>
             )}
 
-            <Text style={styles.sectionTitle}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
               Transações ({billTransactions.length})
             </Text>
 
@@ -782,8 +784,8 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
                 style={styles.transactionsList}
               />
             ) : (
-              <View style={styles.emptyTransactions}>
-                <Text style={styles.emptyTransactionsText}>
+              <View style={[styles.emptyTransactions, { backgroundColor: theme.colors.background }]}>
+                <Text style={[styles.emptyTransactionsText, { color: theme.colors.textSecondary }]}>
                   Nenhum gasto nesta fatura
                 </Text>
               </View>
@@ -840,31 +842,31 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         onRequestClose={() => setPaymentModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.paymentModalContent}>
-            <Text style={styles.paymentModalTitle}>
+          <View style={[styles.paymentModalContent, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.paymentModalTitle, { color: theme.colors.text }]}>
               Pagar Fatura {billToPay?.monthYearLabel}
             </Text>
-            <Text style={styles.paymentModalAmount}>
+            <Text style={[styles.paymentModalAmount, { color: theme.colors.primary }]}>
               {billToPay?.formattedTotal}
             </Text>
 
-            <Text style={styles.paymentModalLabel}>Escolha a conta:</Text>
+            <Text style={[styles.paymentModalLabel, { color: theme.colors.textSecondary }]}>Escolha a conta:</Text>
 
             <ScrollView style={styles.accountsList}>
               {accounts.map(account => (
                 <TouchableOpacity
                   key={account.id}
-                  style={styles.accountItem}
+                  style={[styles.accountItem, { backgroundColor: theme.colors.background }]}
                   onPress={() => handleConfirmPayment(account.id)}
                   activeOpacity={0.7}
                 >
                   <View style={styles.accountInfo}>
-                    <Text style={styles.accountName}>{account.name}</Text>
-                    <Text style={styles.accountBalance}>
+                    <Text style={[styles.accountName, { color: theme.colors.text }]}>{account.name}</Text>
+                    <Text style={[styles.accountBalance, { color: theme.colors.textSecondary }]}>
                       {account.formattedCurrentBalance}
                     </Text>
                   </View>
-                  <Text style={styles.accountArrow}>›</Text>
+                  <Text style={[styles.accountArrow, { color: theme.colors.primary }]}>›</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>

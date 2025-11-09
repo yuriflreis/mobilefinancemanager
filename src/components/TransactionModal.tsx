@@ -14,6 +14,7 @@ import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
 import { ToastService } from '../services/ToastService';
+import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import FormInput from './common/FormInput';
@@ -37,6 +38,7 @@ export default function TransactionModal({
   onClose,
   onSave,
 }: TransactionModalProps) {
+  const { theme } = useTheme();
   const [selectedAccount, setSelectedAccount] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
@@ -167,7 +169,7 @@ export default function TransactionModal({
       title="Editar Transação"
       onClose={onClose}
     >
-      <Text style={styles.label}>Tipo</Text>
+      <Text style={[styles.label, { color: theme.colors.text }]}>Tipo</Text>
       <View style={styles.typeContainer}>
         <TouchableOpacity
           style={[
@@ -247,7 +249,7 @@ export default function TransactionModal({
         numberOfLines={3}
       />
 
-      <Text style={styles.info}>
+      <Text style={[styles.info, { color: theme.colors.textSecondary, backgroundColor: theme.colors.background }]}>
         📅 Data: {transaction.formattedDate}
       </Text>
 
@@ -267,7 +269,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.semibold,
-    color: Colors.darkGray,
     marginBottom: Spacing.sm,
     marginTop: Spacing.lg,
   },
@@ -302,10 +303,8 @@ const styles = StyleSheet.create({
   },
   info: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     marginTop: Spacing.lg,
     padding: Spacing.md,
-    backgroundColor: Colors.background,
     borderRadius: BorderRadius.sm,
   },
 });

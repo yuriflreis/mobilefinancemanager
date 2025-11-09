@@ -14,8 +14,10 @@ import {
 import { DatabaseService } from '../database';
 import NotificationService from '../services/NotificationService';
 import PreferencesService from '../services/PreferencesService';
+import { ToastService } from '../services/ToastService';
 import RecurringRuleModal from '../components/RecurringRuleModal';
 import { parseMoneyToNumber, formatNumberToCurrency, formatNumberToMoney } from '../utils/currency';
+import MoneyInput from '../components/common/MoneyInput';
 import type RecurringRule from '../database/models/RecurringRule';
 import type { User } from '../database/models/User';
 import type { Account } from '../database/models/Account';
@@ -33,10 +35,14 @@ export default function RecurrencesScreen({ navigation }: any) {
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedRule, setSelectedRule] = useState<RecurringRule | null>(null);
-  const [pendingRules, setPendingRules] = useState<RecurringRule[]>([]); // NOVO
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false); // NOVO
-  const [ruleToConfirm, setRuleToConfirm] = useState<RecurringRule | null>(null); // NOVO
-  const [confirmedAmount, setConfirmedAmount] = useState(''); // NOVO
+  const [pendingRules, setPendingRules] = useState<RecurringRule[]>([]);
+  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [ruleToConfirm, setRuleToConfirm] = useState<RecurringRule | null>(null);
+  const [confirmedAmount, setConfirmedAmount] = useState('');
+  const [earlyProcessModalVisible, setEarlyProcessModalVisible] = useState(false);
+  const [ruleToProcessEarly, setRuleToProcessEarly] = useState<RecurringRule | null>(null);
+  const [earlyProcessDate, setEarlyProcessDate] = useState('');
+  const [earlyProcessAmount, setEarlyProcessAmount] = useState(0);
 
   useEffect(() => {
     loadData();
@@ -48,10 +54,8 @@ export default function RecurrencesScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
-  // 🔔 FASE 12: Agendar notificações para recorrências
   const scheduleNotificationsForRecurrences = async (activeRules: RecurringRule[]) => {
     try {
-      // ✅ Verificar preferências antes de agendar
       const prefs = await PreferencesService.getNotificationPreferences();
       
       if (!prefs.recurringNotifications) {
@@ -59,7 +63,6 @@ export default function RecurrencesScreen({ navigation }: any) {
         return;
       }
 
-      // Agendar para regras ativas que têm próxima ocorrência futura
       const now = Date.now();
       const rulesToNotify = activeRules.filter(
         rule => rule.nextOccurrenceDate > now,
@@ -100,7 +103,6 @@ export default function RecurrencesScreen({ navigation }: any) {
 
       setUser(currentUser);
 
-      // Carregar contas e categorias
       const [userAccounts, userCategories] = await Promise.all([
         DatabaseService.getUserAccounts(currentUser.id, false),
         DatabaseService.getUserCategories(currentUser.id),
@@ -109,15 +111,12 @@ export default function RecurrencesScreen({ navigation }: any) {
       setAccounts(userAccounts);
       setCategories(userCategories);
 
-      // Carregar regras de recorrência
       const userRules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
       setRules(userRules);
 
-      // Carregar regras pendentes de confirmação (NOVO)
       const pending = await DatabaseService.getPendingConfirmationRules(currentUser.id);
       setPendingRules(pending);
 
-      // 🔔 Agendar notificações para recorrências ativas (verifica preferências)
       const activeRules = userRules.filter(r => r.isActive);
       await scheduleNotificationsForRecurrences(activeRules);
 
@@ -144,7 +143,6 @@ export default function RecurrencesScreen({ navigation }: any) {
             try {
               await DatabaseService.deleteRecurringRule(ruleId);
               
-              // 🔔 Cancelar notificação ao desativar regra
               NotificationService.cancelRecurringNotification(ruleId);
               console.log(`🔔 Notificação cancelada para recorrência ${ruleId}`);
               
@@ -175,14 +173,12 @@ export default function RecurrencesScreen({ navigation }: any) {
     setSelectedRule(null);
   };
 
-  // NOVO: Abrir modal de confirmação
   const handleConfirmRule = (rule: RecurringRule) => {
     setRuleToConfirm(rule);
     setConfirmedAmount(formatNumberToMoney(rule.amount));
     setConfirmModalVisible(true);
   };
 
-  // NOVO: Confirmar e processar
   const handleConfirmAndProcess = async () => {
     if (!ruleToConfirm) return;
 
@@ -196,7 +192,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       setLoading(true);
       await DatabaseService.confirmAndProcessRule(ruleToConfirm.id, amount);
       
-      // 🔔 Cancelar notificação após processar
       NotificationService.cancelRecurringNotification(ruleToConfirm.id);
       console.log(`🔔 Notificação cancelada para recorrência ${ruleToConfirm.id}`);
       
@@ -207,6 +202,86 @@ export default function RecurrencesScreen({ navigation }: any) {
     } catch (error) {
       console.error('❌ Erro ao confirmar recorrência:', error);
       Alert.alert('Erro', 'Não foi possível criar a transação');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEarlyProcess = (rule: RecurringRule) => {
+    const today = new Date();
+    const todayStr = today.toLocaleDateString('pt-BR').split('/').join('/');
+    
+    setRuleToProcessEarly(rule);
+    setEarlyProcessDate(todayStr);
+    setEarlyProcessAmount(rule.amount);
+    setEarlyProcessModalVisible(true);
+  };
+
+  const formatDateInput = (text: string): string => {
+    const numbers = text.replace(/\D/g, '');
+    
+    if (numbers.length <= 2) {
+      return numbers;
+    } else if (numbers.length <= 4) {
+      return `${numbers.slice(0, 2)}/${numbers.slice(2)}`;
+    } else {
+      return `${numbers.slice(0, 2)}/${numbers.slice(2, 4)}/${numbers.slice(4, 8)}`;
+    }
+  };
+
+  const parseDateDDMMYYYY = (dateStr: string): Date | null => {
+    const parts = dateStr.split('/');
+    if (parts.length !== 3) return null;
+    
+    const day = parseInt(parts[0]);
+    const month = parseInt(parts[1]) - 1;
+    const year = parseInt(parts[2]);
+    
+    if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+    if (day < 1 || day > 31 || month < 0 || month > 11 || year < 2000) return null;
+    
+    return new Date(year, month, day, 12, 0, 0);
+  };
+
+  const handleConfirmEarlyProcess = async () => {
+    if (!ruleToProcessEarly) return;
+
+    if (!earlyProcessAmount || earlyProcessAmount <= 0) {
+      Alert.alert('Erro', 'Informe um valor válido maior que zero');
+      return;
+    }
+
+    const selectedDate = parseDateDDMMYYYY(earlyProcessDate);
+    if (!selectedDate) {
+      Alert.alert('Erro', 'Data inválida. Use o formato DD/MM/AAAA');
+      return;
+    }
+
+    const nextOccurrence = new Date(ruleToProcessEarly.nextOccurrenceDate);
+    
+    if (selectedDate > nextOccurrence) {
+      Alert.alert('Erro', 'A data antecipada deve ser anterior ou igual à próxima ocorrência');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      await DatabaseService.processRecurrenceEarly(
+        ruleToProcessEarly.id,
+        selectedDate.getTime(),
+        earlyProcessAmount
+      );
+      
+      NotificationService.cancelRecurringNotification(ruleToProcessEarly.id);
+      
+      ToastService.success('Pagamento antecipado realizado!');
+      setEarlyProcessModalVisible(false);
+      setRuleToProcessEarly(null);
+      await loadData();
+    } catch (error) {
+      console.error('❌ Erro ao processar antecipadamente:', error);
+      Alert.alert('Erro', 'Não foi possível processar o pagamento antecipado');
     } finally {
       setLoading(false);
     }
@@ -227,7 +302,6 @@ export default function RecurrencesScreen({ navigation }: any) {
               setLoading(true);
               const transactions = await DatabaseService.processAllRecurringRules(user.id);
               
-              // 🔔 Cancelar notificações das regras processadas
               if (transactions.length > 0) {
                 transactions.forEach(txn => {
                   if (txn.recurrenceRuleId) {
@@ -285,7 +359,6 @@ export default function RecurrencesScreen({ navigation }: any) {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    // Zerar as horas para comparação
     today.setHours(0, 0, 0, 0);
     tomorrow.setHours(0, 0, 0, 0);
     date.setHours(0, 0, 0, 0);
@@ -315,7 +388,6 @@ export default function RecurrencesScreen({ navigation }: any) {
         onLongPress={() => item.isActive && handleDeleteRule(item.id, item.name)}
         activeOpacity={0.7}
       >
-        {/* Header */}
         <View style={styles.ruleHeader}>
           <View style={styles.ruleInfo}>
             <Text style={[styles.ruleName, { color: theme.colors.text }]}>{item.name}</Text>
@@ -337,14 +409,12 @@ export default function RecurrencesScreen({ navigation }: any) {
           </View>
         </View>
 
-        {/* Descrição */}
         {item.description && (
           <Text style={styles.description} numberOfLines={2}>
             {item.description}
           </Text>
         )}
 
-        {/* Conta e Categoria */}
         <View style={styles.detailsRow}>
           {account && (
             <View style={styles.detailItem}>
@@ -364,18 +434,25 @@ export default function RecurrencesScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Próxima Ocorrência */}
         {item.isActive && (
-          <View style={styles.nextOccurrence}>
-            <Text style={styles.nextLabel}>Próxima:</Text>
-            <Text style={[styles.nextDate, isOverdue && styles.nextDateOverdue]}>
-              {isOverdue && '⚠️ '}
-              {nextDate}
-            </Text>
+          <View style={styles.nextOccurrenceContainer}>
+            <View style={styles.nextOccurrence}>
+              <Text style={styles.nextLabel}>Próxima:</Text>
+              <Text style={[styles.nextDate, isOverdue && styles.nextDateOverdue]}>
+                {isOverdue && '⚠️ '}
+                {nextDate}
+              </Text>
+            </View>
+            
+            <TouchableOpacity
+              style={styles.earlyProcessButton}
+              onPress={() => handleEarlyProcess(item)}
+            >
+              <Text style={styles.earlyProcessButtonText}>📅 Antecipar</Text>
+            </TouchableOpacity>
           </View>
         )}
 
-        {/* Status Inativo */}
         {!item.isActive && (
           <View style={styles.inactiveBadge}>
             <Text style={styles.inactiveBadgeText}>❌ Desativada</Text>
@@ -401,25 +478,23 @@ export default function RecurrencesScreen({ navigation }: any) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Header com estatísticas */}
-      <View style={styles.statsContainer}>
-        <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{rules.length}</Text>
-          <Text style={styles.statLabel}>Total</Text>
+      <View style={[styles.statsContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
+        <View style={[styles.statCard, { backgroundColor: theme.colors.background }]}>
+          <Text style={[styles.statNumber, { color: theme.colors.text }]}>{rules.length}</Text>
+          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total</Text>
         </View>
-        <View style={[styles.statCard, styles.statCardActive]}>
-          <Text style={styles.statNumber}>{activeCount}</Text>
-          <Text style={styles.statLabel}>Ativas</Text>
+        <View style={[styles.statCard, styles.statCardActive, { backgroundColor: theme.colors.successLight }]}>
+          <Text style={[styles.statNumber, { color: theme.colors.text }]}>{activeCount}</Text>
+          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Ativas</Text>
         </View>
-        <View style={[styles.statCard, styles.statCardPending]}>
-          <Text style={styles.statNumber}>{pendingCount + pendingRules.length}</Text>
-          <Text style={styles.statLabel}>Pendentes</Text>
+        <View style={[styles.statCard, styles.statCardPending, { backgroundColor: theme.colors.warningLight }]}>
+          <Text style={[styles.statNumber, { color: theme.colors.text }]}>{pendingCount + pendingRules.length}</Text>
+          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Pendentes</Text>
         </View>
       </View>
 
-      {/* Seção de confirmação NOVO */}
       {pendingRules.length > 0 && (
-        <View style={styles.confirmationSection}>
+        <View style={[styles.confirmationSection, { backgroundColor: theme.colors.warningLight, borderBottomColor: theme.colors.border }]}>
           <Text style={styles.confirmationTitle}>
             ⏳ {pendingRules.length} aguardando confirmação
           </Text>
@@ -429,12 +504,12 @@ export default function RecurrencesScreen({ navigation }: any) {
             return (
               <TouchableOpacity
                 key={rule.id}
-                style={styles.confirmationCard}
+                style={[styles.confirmationCard, { backgroundColor: theme.colors.card }]}
                 onPress={() => handleConfirmRule(rule)}
               >
                 <View style={styles.confirmationCardContent}>
-                  <Text style={styles.confirmationCardName}>{rule.name}</Text>
-                  <Text style={styles.confirmationCardAccount}>
+                  <Text style={[styles.confirmationCardName, { color: theme.colors.text }]}>{rule.name}</Text>
+                  <Text style={[styles.confirmationCardAccount, { color: theme.colors.textSecondary }]}>
                     {account?.name} • {rule.getFrequencyLabel()}
                   </Text>
                 </View>
@@ -450,30 +525,29 @@ export default function RecurrencesScreen({ navigation }: any) {
         </View>
       )}
 
-      {/* Filtros e Ações */}
-      <View style={styles.filterContainer}>
+      <View style={[styles.filterContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
         <View style={styles.filterButtons}>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+            style={[styles.filterButton, { backgroundColor: theme.colors.background }, filter === 'all' && styles.filterButtonActive]}
             onPress={() => setFilter('all')}
           >
-            <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: theme.colors.textSecondary }, filter === 'all' && styles.filterTextActive]}>
               Todas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'active' && styles.filterButtonActive]}
+            style={[styles.filterButton, { backgroundColor: theme.colors.background }, filter === 'active' && styles.filterButtonActive]}
             onPress={() => setFilter('active')}
           >
-            <Text style={[styles.filterText, filter === 'active' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: theme.colors.textSecondary }, filter === 'active' && styles.filterTextActive]}>
               Ativas
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.filterButton, filter === 'inactive' && styles.filterButtonActive]}
+            style={[styles.filterButton, { backgroundColor: theme.colors.background }, filter === 'inactive' && styles.filterButtonActive]}
             onPress={() => setFilter('inactive')}
           >
-            <Text style={[styles.filterText, filter === 'inactive' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: theme.colors.textSecondary }, filter === 'inactive' && styles.filterTextActive]}>
               Inativas
             </Text>
           </TouchableOpacity>
@@ -486,7 +560,6 @@ export default function RecurrencesScreen({ navigation }: any) {
         )}
       </View>
 
-      {/* Lista de regras */}
       {filteredRules.length > 0 ? (
         <FlatList
           data={filteredRules}
@@ -514,12 +587,10 @@ export default function RecurrencesScreen({ navigation }: any) {
         </View>
       )}
 
-      {/* Botão adicionar */}
-      <TouchableOpacity style={styles.fab} onPress={handleCreateRule}>
+      <TouchableOpacity style={[styles.fab, { backgroundColor: theme.colors.primary }]} onPress={handleCreateRule}>
         <Text style={styles.fabText}>+</Text>
       </TouchableOpacity>
 
-      {/* Modal de criar/editar */}
       {user && (
         <RecurringRuleModal
           visible={modalVisible}
@@ -532,7 +603,6 @@ export default function RecurrencesScreen({ navigation }: any) {
         />
       )}
 
-      {/* Modal de Confirmação NOVO */}
       <Modal
         visible={confirmModalVisible}
         transparent
@@ -540,27 +610,28 @@ export default function RecurrencesScreen({ navigation }: any) {
         onRequestClose={() => setConfirmModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Confirmar Recorrência</Text>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Confirmar Recorrência</Text>
             
             {ruleToConfirm && (
               <>
-                <Text style={styles.modalLabel}>{ruleToConfirm.name}</Text>
-                <Text style={styles.modalHint}>
+                <Text style={[styles.modalLabel, { color: theme.colors.text }]}>{ruleToConfirm.name}</Text>
+                <Text style={[styles.modalHint, { color: theme.colors.textSecondary }]}>
                   📅 {new Date(ruleToConfirm.nextOccurrenceDate).toLocaleDateString('pt-BR')}
                 </Text>
                 
-                <Text style={styles.modalInputLabel}>Valor:</Text>
+                <Text style={[styles.modalInputLabel, { color: theme.colors.text }]}>Valor:</Text>
                 <TextInput
-                  style={styles.modalInput}
+                  style={[styles.modalInput, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.primary }]}
                   value={confirmedAmount}
                   onChangeText={setConfirmedAmount}
                   keyboardType="decimal-pad"
                   placeholder="0,00"
+                  placeholderTextColor={theme.colors.textSecondary}
                   autoFocus
                   selectTextOnFocus
                 />
-                <Text style={styles.modalInputHint}>
+                <Text style={[styles.modalInputHint, { color: theme.colors.textSecondary }]}>
                   💡 Use vírgula para centavos (ex: 1234,56)
                 </Text>
                 
@@ -578,6 +649,70 @@ export default function RecurrencesScreen({ navigation }: any) {
                   >
                     <Text style={[styles.modalButtonText, styles.modalButtonTextConfirm]}>
                       {loading ? 'Criando...' : 'Confirmar'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={earlyProcessModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEarlyProcessModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Processar Antecipado</Text>
+            
+            {ruleToProcessEarly && (
+              <>
+                <Text style={[styles.modalLabel, { color: theme.colors.text }]}>{ruleToProcessEarly.name}</Text>
+                <Text style={[styles.modalHint, { color: theme.colors.textSecondary }]}>
+                  📅 Vencimento: {new Date(ruleToProcessEarly.nextOccurrenceDate).toLocaleDateString('pt-BR')}
+                </Text>
+                
+                <Text style={[styles.modalInputLabel, { color: theme.colors.text }]}>Data do pagamento:</Text>
+                <TextInput
+                  style={[styles.modalInput, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.primary }]}
+                  value={earlyProcessDate}
+                  onChangeText={(text) => setEarlyProcessDate(formatDateInput(text))}
+                  placeholder="DD/MM/AAAA"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                />
+                <Text style={[styles.modalInputHint, { color: theme.colors.textSecondary }]}>
+                  💡 Digite no formato: 08/11/2025
+                </Text>
+                
+                <View style={{ marginTop: 8 }}>
+                  <Text style={[styles.modalInputLabel, { color: theme.colors.text }]}>Valor:</Text>
+                  <MoneyInput
+                    value={earlyProcessAmount}
+                    onChangeText={setEarlyProcessAmount}
+                    autoFocus={false}
+                    showCurrency={true}
+                  />
+                </View>
+                
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonCancel]}
+                    onPress={() => setEarlyProcessModalVisible(false)}
+                  >
+                    <Text style={styles.modalButtonText}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalButtonConfirm]}
+                    onPress={handleConfirmEarlyProcess}
+                    disabled={loading}
+                  >
+                    <Text style={[styles.modalButtonText, styles.modalButtonTextConfirm]}>
+                      {loading ? 'Processando...' : 'Confirmar'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -768,12 +903,17 @@ const styles = StyleSheet.create({
     color: '#424242',
     fontWeight: '600',
   },
-  nextOccurrence: {
+  nextOccurrenceContainer: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
+  },
+  nextOccurrence: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   nextLabel: {
@@ -787,6 +927,17 @@ const styles = StyleSheet.create({
   },
   nextDateOverdue: {
     color: '#F44336',
+  },
+  earlyProcessButton: {
+    backgroundColor: '#2196F3',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  earlyProcessButtonText: {
+    fontSize: 12,
+    color: '#FFF',
+    fontWeight: 'bold',
   },
   inactiveBadge: {
     marginTop: 12,
@@ -910,10 +1061,8 @@ const styles = StyleSheet.create({
     borderColor: '#9C27B0',
     borderRadius: 8,
     padding: 12,
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 16,
     color: '#212121',
-    textAlign: 'center',
     marginBottom: 8,
   },
   modalInputHint: {

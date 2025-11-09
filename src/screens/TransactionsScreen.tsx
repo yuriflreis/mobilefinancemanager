@@ -664,13 +664,13 @@ export default function TransactionsScreen({ navigation }: any) {
         onRequestClose={() => setPeriodModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.periodModalContent}>
-            <Text style={styles.modalTitle}>Selecionar Período</Text>
+          <View style={[styles.periodModalContent, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Selecionar Período</Text>
 
             <Text style={styles.periodWarning}>⚠️ Período máximo: 31 dias</Text>
 
             {/* Botões rápidos */}
-            <Text style={styles.label}>Períodos Rápidos</Text>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Períodos Rápidos</Text>
             <View style={styles.quickPeriodButtons}>
               <TouchableOpacity
                 style={styles.quickButton}
@@ -693,22 +693,22 @@ export default function TransactionsScreen({ navigation }: any) {
             </View>
 
             {/* Seleção personalizada */}
-            <Text style={styles.label}>Período Personalizado</Text>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Período Personalizado</Text>
 
             <View style={styles.dateInputs}>
               <View style={styles.dateInputGroup}>
-                <Text style={styles.dateLabel}>Data Inicial</Text>
-                <View style={styles.dateInput}>
-                  <Text style={styles.dateInputText}>
+                <Text style={[styles.dateLabel, { color: theme.colors.text }]}>Data Inicial</Text>
+                <View style={[styles.dateInput, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                  <Text style={[styles.dateInputText, { color: theme.colors.text }]}>
                     {formatDateFull(tempStartDate)}
                   </Text>
                 </View>
               </View>
 
               <View style={styles.dateInputGroup}>
-                <Text style={styles.dateLabel}>Data Final</Text>
-                <View style={styles.dateInput}>
-                  <Text style={styles.dateInputText}>
+                <Text style={[styles.dateLabel, { color: theme.colors.text }]}>Data Final</Text>
+                <View style={[styles.dateInput, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                  <Text style={[styles.dateInputText, { color: theme.colors.text }]}>
                     {formatDateFull(tempEndDate)}
                   </Text>
                 </View>
@@ -752,11 +752,11 @@ export default function TransactionsScreen({ navigation }: any) {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>Nova Transação</Text>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Nova Transação</Text>
 
-              <Text style={styles.label}>Tipo</Text>
+              <Text style={[styles.label, { color: theme.colors.text }]}>Tipo</Text>
               <View style={styles.typeContainer}>
                 <TouchableOpacity
                   style={[
@@ -1160,7 +1160,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#FFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 24,
@@ -1169,12 +1168,10 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#212121',
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#424242',
     marginBottom: 8,
     marginTop: 16,
   },
@@ -1313,7 +1310,6 @@ const styles = StyleSheet.create({
     color: '#757575',
   },
   periodModalContent: {
-    backgroundColor: '#FFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 24,
@@ -1355,18 +1351,14 @@ const styles = StyleSheet.create({
   dateLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#424242',
   },
   dateInput: {
     borderWidth: 1,
-    borderColor: '#E0E0E0',
     borderRadius: 8,
     padding: 14,
-    backgroundColor: '#FAFAFA',
   },
   dateInputText: {
     fontSize: 16,
-    color: '#212121',
   },
   periodSummary: {
     backgroundColor: '#F3E5F5',

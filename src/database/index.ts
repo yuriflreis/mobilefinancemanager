@@ -1575,6 +1575,56 @@ export const DatabaseService = {
   },
 
   /**
+   * Processa recorrência antecipadamente com data e valor customizados
+   */
+  async processRecurrenceEarly(
+    ruleId: string,
+    customDate: number,
+    customAmount: number,
+  ): Promise<Transaction | null> {
+    try {
+      const rule = await database
+        .get<RecurringRule>('recurrence_rules')
+        .find(ruleId);
+
+      if (!rule.isActive) {
+        console.log('⏭️ Regra desativada, pulando...');
+        return null;
+      }
+
+      const transaction = await this.createTransaction({
+        userId: rule.userId,
+        accountId: rule.accountId,
+        categoryId: rule.categoryId,
+        type: rule.type,
+        amount: customAmount,
+        description: `${rule.name} (Antecipado)`,
+        transactionDate: new Date(customDate),
+        recurrenceRuleId: ruleId,
+      });
+
+      await database.write(async () => {
+        await rule.update(() => {
+          const nextDate = this.calculateNextOccurrence(
+            new Date(rule.nextOccurrenceDate),
+            rule.frequency,
+            rule.intervalValue,
+          );
+          rule.nextOccurrenceDate = nextDate.getTime();
+          rule.lastExecution = Date.now();
+          rule.syncStatus = 1;
+        });
+      });
+
+      console.log(`✅ Transação recorrente antecipada: ${rule.name}`);
+      return transaction;
+    } catch (error) {
+      console.error('❌ Error processing early recurrence:', error);
+      return null;
+    }
+  },
+
+  /**
    * Processa todas as regras de recorrência pendentes
    */
   async processAllRecurringRules(userId: string): Promise<Transaction[]> {

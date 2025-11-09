@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 
 interface BaseModalProps {
   visible: boolean;
@@ -27,6 +28,8 @@ export default function BaseModal({
   children,
   maxHeight = '90%',
 }: BaseModalProps) {
+  const { theme } = useTheme();
+  
   return (
     <Modal
       visible={visible}
@@ -35,11 +38,11 @@ export default function BaseModal({
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, { maxHeight }]}>
+        <View style={[styles.modalContent, { maxHeight, backgroundColor: theme.colors.card }]}>
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Text style={styles.modalTitle}>{title}</Text>
-              {subtitle && <Text style={styles.modalSubtitle}>{subtitle}</Text>}
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>{title}</Text>
+              {subtitle && <Text style={[styles.modalSubtitle, { color: theme.colors.textSecondary }]}>{subtitle}</Text>}
             </View>
             {children}
           </ScrollView>
@@ -56,7 +59,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: Colors.white,
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     padding: Spacing.xl,
@@ -67,11 +69,9 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: FontSizes.xxl,
     fontWeight: FontWeights.bold,
-    color: Colors.black,
     marginBottom: Spacing.xs,
   },
   modalSubtitle: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
   },
 });
