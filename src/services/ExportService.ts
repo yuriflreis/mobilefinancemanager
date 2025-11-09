@@ -356,6 +356,8 @@ export const ExportService = {
             description: r.description,
             accountId: r.accountId,
             categoryId: r.categoryId,
+            creditCardId: r.creditCardId,
+            isCardRecurrence: r.isCardRecurrence,
             requireConfirmation: r.requireConfirmation,
           })),
           // NOVO: Cartões de Crédito

@@ -1198,6 +1198,8 @@ export const DatabaseService = {
     userId: string;
     accountId: string;
     categoryId?: string;
+    creditCardId?: string;
+    isCardRecurrence?: boolean;
     name: string;
     description?: string;
     amount: number;
@@ -1234,6 +1236,8 @@ export const DatabaseService = {
           rule.userId = ruleData.userId;
           rule.accountId = ruleData.accountId;
           rule.categoryId = ruleData.categoryId || '';
+          rule.creditCardId = ruleData.creditCardId;
+          rule.isCardRecurrence = ruleData.isCardRecurrence || false;
           rule.name = ruleData.name;
           rule.description = ruleData.description || '';
           rule.amount = ruleData.amount;
@@ -1346,16 +1350,33 @@ export const DatabaseService = {
       }
 
       // Criar transação com valor confirmado
-      const transaction = await this.createTransaction({
-        userId: rule.userId,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId,
-        type: rule.type,
-        amount: confirmedAmount, // Usa valor confirmado
-        description: `${rule.name} (Recorrente)`,
-        transactionDate: new Date(rule.nextOccurrenceDate),
-        recurrenceRuleId: ruleId,
-      });
+      let transaction: Transaction;
+      
+      if (rule.isCardRecurrence && rule.creditCardId) {
+        // Recorrência de cartão - usa createCreditCardTransaction
+        console.log(`💳 Criando transação recorrente em cartão: ${rule.name}`);
+        transaction = await this.createCreditCardTransaction({
+          userId: rule.userId,
+          creditCardId: rule.creditCardId,
+          categoryId: rule.categoryId,
+          amount: confirmedAmount,
+          description: `${rule.name} (Recorrente)`,
+          transactionDate: new Date(rule.nextOccurrenceDate),
+        });
+      } else {
+        // Recorrência de conta - usa createTransaction normal
+        console.log(`🏦 Criando transação recorrente em conta: ${rule.name}`);
+        transaction = await this.createTransaction({
+          userId: rule.userId,
+          accountId: rule.accountId,
+          categoryId: rule.categoryId,
+          type: rule.type,
+          amount: confirmedAmount,
+          description: `${rule.name} (Recorrente)`,
+          transactionDate: new Date(rule.nextOccurrenceDate),
+          recurrenceRuleId: ruleId,
+        });
+      }
 
       // Atualizar próxima ocorrência
       await database.write(async () => {
@@ -1413,6 +1434,8 @@ export const DatabaseService = {
       amount?: number;
       accountId?: string;
       categoryId?: string;
+      creditCardId?: string;
+      isCardRecurrence?: boolean;
       endDate?: Date;
       maxOccurrences?: number;
       requireConfirmation?: boolean;
@@ -1438,6 +1461,10 @@ export const DatabaseService = {
         if (updates.accountId !== undefined) rule.accountId = updates.accountId;
         if (updates.categoryId !== undefined)
           rule.categoryId = updates.categoryId;
+        if (updates.creditCardId !== undefined)
+          rule.creditCardId = updates.creditCardId;
+        if (updates.isCardRecurrence !== undefined)
+          rule.isCardRecurrence = updates.isCardRecurrence;
         if (updates.endDate !== undefined)
           rule.endDate = updates.endDate.getTime();
         if (updates.maxOccurrences !== undefined)
@@ -1541,16 +1568,33 @@ export const DatabaseService = {
       }
 
       // Criar transação
-      const transaction = await this.createTransaction({
-        userId: rule.userId,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId,
-        type: rule.type,
-        amount: rule.amount,
-        description: `${rule.name} (Recorrente)`,
-        transactionDate: new Date(rule.nextOccurrenceDate),
-        recurrenceRuleId: ruleId,
-      });
+      let transaction: Transaction;
+      
+      if (rule.isCardRecurrence && rule.creditCardId) {
+        // Recorrência de cartão - usa createCreditCardTransaction
+        console.log(`💳 Processando recorrência em cartão: ${rule.name}`);
+        transaction = await this.createCreditCardTransaction({
+          userId: rule.userId,
+          creditCardId: rule.creditCardId,
+          categoryId: rule.categoryId,
+          amount: rule.amount,
+          description: `${rule.name} (Recorrente)`,
+          transactionDate: new Date(rule.nextOccurrenceDate),
+        });
+      } else {
+        // Recorrência de conta - usa createTransaction normal
+        console.log(`🏦 Processando recorrência em conta: ${rule.name}`);
+        transaction = await this.createTransaction({
+          userId: rule.userId,
+          accountId: rule.accountId,
+          categoryId: rule.categoryId,
+          type: rule.type,
+          amount: rule.amount,
+          description: `${rule.name} (Recorrente)`,
+          transactionDate: new Date(rule.nextOccurrenceDate),
+          recurrenceRuleId: ruleId,
+        });
+      }
 
       // Atualizar próxima ocorrência
       await database.write(async () => {
@@ -1592,16 +1636,33 @@ export const DatabaseService = {
         return null;
       }
 
-      const transaction = await this.createTransaction({
-        userId: rule.userId,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId,
-        type: rule.type,
-        amount: customAmount,
-        description: `${rule.name} (Antecipado)`,
-        transactionDate: new Date(customDate),
-        recurrenceRuleId: ruleId,
-      });
+      let transaction: Transaction;
+      
+      if (rule.isCardRecurrence && rule.creditCardId) {
+        // Recorrência de cartão - usa createCreditCardTransaction
+        console.log(`💳 Processando recorrência antecipada em cartão: ${rule.name}`);
+        transaction = await this.createCreditCardTransaction({
+          userId: rule.userId,
+          creditCardId: rule.creditCardId,
+          categoryId: rule.categoryId,
+          amount: customAmount,
+          description: `${rule.name} (Antecipado)`,
+          transactionDate: new Date(customDate),
+        });
+      } else {
+        // Recorrência de conta - usa createTransaction normal
+        console.log(`🏦 Processando recorrência antecipada em conta: ${rule.name}`);
+        transaction = await this.createTransaction({
+          userId: rule.userId,
+          accountId: rule.accountId,
+          categoryId: rule.categoryId,
+          type: rule.type,
+          amount: customAmount,
+          description: `${rule.name} (Antecipado)`,
+          transactionDate: new Date(customDate),
+          recurrenceRuleId: ruleId,
+        });
+      }
 
       await database.write(async () => {
         await rule.update(() => {
@@ -3026,12 +3087,18 @@ export const DatabaseService = {
               ? categoryIdMap.get(ruleData.categoryId)
               : undefined;
 
+            const newCardId = ruleData.creditCardId
+              ? cardIdMap.get(ruleData.creditCardId)
+              : undefined;
+
             await database
               .get<RecurringRule>('recurrence_rules')
               .create(rule => {
                 rule.userId = userId;
                 rule.accountId = newAccountId;
                 rule.categoryId = newCategoryId;
+                rule.creditCardId = newCardId;
+                rule.isCardRecurrence = ruleData.isCardRecurrence || false;
                 rule.name = ruleData.name;
                 rule.description = ruleData.description || '';
                 rule.amount = ruleData.amount;

@@ -20,12 +20,15 @@ export default class RecurringRule extends Model {
     users: {type: 'belongs_to', key: 'user_id'},
     accounts: {type: 'belongs_to', key: 'account_id'},
     categories: {type: 'belongs_to', key: 'category_id'},
+    credit_cards: {type: 'belongs_to', key: 'credit_card_id'},
   };
 
   // Relacionamentos
   @field('user_id') userId!: string;
   @field('account_id') accountId!: string;
   @field('category_id') categoryId!: string;
+  @field('credit_card_id') creditCardId!: string | undefined;
+  @field('is_card_recurrence') isCardRecurrence!: boolean;
 
   // Informações da transação recorrente
   @text('name') name!: string; // Ex: "Aluguel", "Salário"
@@ -61,6 +64,7 @@ export default class RecurringRule extends Model {
   @relation('users', 'user_id') user: any;
   @relation('accounts', 'account_id') account: any;
   @relation('categories', 'category_id') category: any;
+  @relation('credit_cards', 'credit_card_id') creditCard: any;
 
   /**
    * Verifica se a recorrência deve gerar uma transação hoje

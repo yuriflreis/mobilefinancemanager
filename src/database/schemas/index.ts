@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 9, // Incrementada para incluir campo monthly_limit em credit_cards
+  version: 10, // Incrementada para suporte a recorrências em cartões de crédito
   tables: [
     // Users table
     tableSchema({
@@ -177,6 +177,8 @@ export const schemas = appSchema({
         { name: 'user_id', type: 'string', isIndexed: true },
         { name: 'account_id', type: 'string', isIndexed: true },
         { name: 'category_id', type: 'string', isIndexed: true },
+        { name: 'credit_card_id', type: 'string', isOptional: true, isIndexed: true },
+        { name: 'is_card_recurrence', type: 'boolean' },
         { name: 'name', type: 'string' },
         { name: 'description', type: 'string' },
         { name: 'amount', type: 'number' },

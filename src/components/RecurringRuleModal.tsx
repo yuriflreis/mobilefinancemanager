@@ -12,6 +12,7 @@ import { DatabaseService } from '../database';
 import type RecurringRule from '../database/models/RecurringRule';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
+import type CreditCard from '../database/models/CreditCard';
 import { TransactionType, CategoryType, RecurrenceFrequency } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
 import { ToastService } from '../services/ToastService';
@@ -27,6 +28,7 @@ interface RecurringRuleModalProps {
   userId: string;
   rule: RecurringRule | null;
   accounts: Account[];
+  creditCards: CreditCard[];
   categories: Category[];
   onClose: () => void;
   onSave: () => void;
@@ -44,6 +46,7 @@ export default function RecurringRuleModal({
   userId,
   rule,
   accounts,
+  creditCards,
   categories,
   onClose,
   onSave,
@@ -51,10 +54,12 @@ export default function RecurringRuleModal({
   const { theme } = useTheme();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [isCardRecurrence, setIsCardRecurrence] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState('');
+  const [selectedCard, setSelectedCard] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [transactionType, setTransactionType] = useState(TransactionType.EXPENSE);
-  const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
+  const [amount, setAmount] = useState<number>(0);
   const [frequency, setFrequency] = useState(RecurrenceFrequency.MONTHLY);
   const [intervalValue, setIntervalValue] = useState('1');
   const [startDate, setStartDate] = useState(new Date());
@@ -68,10 +73,12 @@ export default function RecurringRuleModal({
     if (rule) {
       setName(rule.name);
       setDescription(rule.description || '');
+      setIsCardRecurrence(rule.isCardRecurrence || false);
       setSelectedAccount(rule.accountId);
+      setSelectedCard(rule.creditCardId || '');
       setSelectedCategory(rule.categoryId || '');
       setTransactionType(rule.type);
-      setAmount(rule.amount); // CORRIGIDO: usar direto como number
+      setAmount(rule.amount);
       setFrequency(rule.frequency);
       setIntervalValue(rule.intervalValue.toString());
       setStartDate(new Date(rule.startDate));
@@ -82,15 +89,17 @@ export default function RecurringRuleModal({
     } else {
       resetForm();
     }
-  }, [rule, visible, accounts]);
+  }, [rule, visible, accounts, creditCards]);
 
   const resetForm = useCallback(() => {
     setName('');
     setDescription('');
+    setIsCardRecurrence(false);
     setSelectedAccount(accounts.length > 0 ? accounts[0].id : '');
+    setSelectedCard(creditCards.length > 0 ? creditCards[0].id : '');
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
-    setAmount(0); // CORRIGIDO: 0 em vez de ''
+    setAmount(0);
     setFrequency(RecurrenceFrequency.MONTHLY);
     setIntervalValue('1');
     setStartDate(new Date());
@@ -98,7 +107,7 @@ export default function RecurringRuleModal({
     setHasMaxOccurrences(false);
     setMaxOccurrences('');
     setRequireConfirmation(false);
-  }, [accounts]);
+  }, [accounts, creditCards]);
 
   const getFilteredCategories = useCallback(() => {
     return categories.filter(c => 
@@ -112,12 +121,18 @@ export default function RecurringRuleModal({
       return false;
     }
 
-    if (!selectedAccount) {
-      Alert.alert('Erro', 'Selecione uma conta');
-      return false;
+    if (isCardRecurrence) {
+      if (!selectedCard) {
+        Alert.alert('Erro', 'Selecione um cartão de crédito');
+        return false;
+      }
+    } else {
+      if (!selectedAccount) {
+        Alert.alert('Erro', 'Selecione uma conta');
+        return false;
+      }
     }
 
-    // CORRIGIDO: validar direto como number
     if (isNaN(amount) || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
@@ -138,12 +153,11 @@ export default function RecurringRuleModal({
     }
 
     return true;
-  }, [name, selectedAccount, amount, intervalValue, hasMaxOccurrences, maxOccurrences]);
+  }, [name, isCardRecurrence, selectedAccount, selectedCard, amount, intervalValue, hasMaxOccurrences, maxOccurrences]);
 
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    // CORRIGIDO: amount já é number, não precisa converter
     const interval = parseInt(intervalValue, 10);
     const max = hasMaxOccurrences && maxOccurrences ? parseInt(maxOccurrences, 10) : undefined;
 
@@ -151,19 +165,19 @@ export default function RecurringRuleModal({
       setLoading(true);
 
       if (rule) {
-        // Editar - ATUALIZADO: agora envia requireConfirmation também
         await DatabaseService.updateRecurringRule(rule.id, {
           name: name.trim(),
           description: description.trim(),
-          amount: amount, // CORRIGIDO: usar direto
+          amount: amount,
           accountId: selectedAccount,
           categoryId: selectedCategory || undefined,
+          creditCardId: selectedCard || undefined,
+          isCardRecurrence: isCardRecurrence,
           maxOccurrences: max,
           requireConfirmation,
         });
         ToastService.success('Recorrência atualizada!');
       } else {
-        // Criar
         const start = new Date(startDate);
         start.setHours(0, 0, 0, 0);
 
@@ -171,9 +185,11 @@ export default function RecurringRuleModal({
           userId,
           accountId: selectedAccount,
           categoryId: selectedCategory || undefined,
+          creditCardId: selectedCard || undefined,
+          isCardRecurrence: isCardRecurrence,
           name: name.trim(),
           description: description.trim(),
-          amount: amount, // CORRIGIDO: usar direto
+          amount: amount,
           type: transactionType,
           frequency,
           intervalValue: interval,
@@ -200,7 +216,9 @@ export default function RecurringRuleModal({
     name,
     description,
     amount,
+    isCardRecurrence,
     selectedAccount,
+    selectedCard,
     selectedCategory,
     transactionType,
     frequency,
@@ -320,6 +338,48 @@ export default function RecurringRuleModal({
           maxLength={200}
         />
 
+        {!rule && (
+          <>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Lançar em *</Text>
+            <View style={[styles.typeContainer, { gap: Spacing.md }]}>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  { borderColor: theme.colors.border },
+                  !isCardRecurrence && styles.typeButtonAccount,
+                ]}
+                onPress={() => setIsCardRecurrence(false)}
+              >
+                <Text
+                  style={[
+                    styles.typeButtonText,
+                    !isCardRecurrence && styles.typeButtonTextActive,
+                  ]}
+                >
+                  🏦 Conta
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  { borderColor: theme.colors.border },
+                  isCardRecurrence && styles.typeButtonCard,
+                ]}
+                onPress={() => setIsCardRecurrence(true)}
+              >
+                <Text
+                  style={[
+                    styles.typeButtonText,
+                    isCardRecurrence && styles.typeButtonTextActive,
+                  ]}
+                >
+                  💳 Cartão
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
         {/* Tipo apenas na criação */}
         {!rule && (
           <>
@@ -369,16 +429,29 @@ export default function RecurringRuleModal({
           onChangeText={setAmount}
         />
 
-        <ChipSelector
-          label="Conta *"
-          items={accounts.map(acc => ({
-            id: acc.id,
-            label: acc.name,
-            color: acc.color,
-          }))}
-          selectedId={selectedAccount}
-          onSelect={setSelectedAccount}
-        />
+        {isCardRecurrence ? (
+          <ChipSelector
+            label="Cartão de Crédito *"
+            items={creditCards.map(card => ({
+              id: card.id,
+              label: card.displayName,
+              color: card.color,
+            }))}
+            selectedId={selectedCard}
+            onSelect={setSelectedCard}
+          />
+        ) : (
+          <ChipSelector
+            label="Conta *"
+            items={accounts.map(acc => ({
+              id: acc.id,
+              label: acc.name,
+              color: acc.color,
+            }))}
+            selectedId={selectedAccount}
+            onSelect={setSelectedAccount}
+          />
+        )}
 
         {filteredCategories.length > 0 && (
           <ChipSelector
@@ -482,8 +555,6 @@ export default function RecurringRuleModal({
           </>
         )}
 
-        {/* Checkbox de confirmação - MOVIDO PARA FORA do bloco condicional */}
-        {/* Agora está disponível tanto na criação quanto na edição */}
         <TouchableOpacity
           style={styles.checkboxRow}
           onPress={() => setRequireConfirmation(!requireConfirmation)}
@@ -536,7 +607,9 @@ export default function RecurringRuleModal({
             <Text style={styles.infoText}>
               🔄 {rule.getFrequencyLabel()}
             </Text>
-            {/* NOVO: Mostrar status da confirmação */}
+            <Text style={styles.infoText}>
+              {rule.isCardRecurrence ? '💳 Lançamento em cartão' : '🏦 Lançamento em conta'}
+            </Text>
             {rule.requireConfirmation && (
               <Text style={styles.infoText}>
                 ✏️ Confirmação obrigatória
@@ -578,6 +651,14 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: Colors.veryLightGray,
     alignItems: 'center',
+  },
+  typeButtonAccount: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary,
+  },
+  typeButtonCard: {
+    borderColor: '#9C27B0',
+    backgroundColor: '#9C27B0',
   },
   typeButtonIncome: {
     borderColor: Colors.success,

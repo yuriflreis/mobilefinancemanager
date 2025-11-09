@@ -22,6 +22,7 @@ import type RecurringRule from '../database/models/RecurringRule';
 import type { User } from '../database/models/User';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
+import type CreditCard from '../database/models/CreditCard';
 import { TransactionType } from '../constants/enums';
 import { useTheme } from '../hooks/useTheme';
 
@@ -30,6 +31,7 @@ export default function RecurrencesScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('active');
@@ -103,12 +105,14 @@ export default function RecurrencesScreen({ navigation }: any) {
 
       setUser(currentUser);
 
-      const [userAccounts, userCategories] = await Promise.all([
+      const [userAccounts, userCreditCards, userCategories] = await Promise.all([
         DatabaseService.getUserAccounts(currentUser.id, false),
+        DatabaseService.getUserCreditCards(currentUser.id, true),
         DatabaseService.getUserCategories(currentUser.id),
       ]);
 
       setAccounts(userAccounts);
+      setCreditCards(userCreditCards);
       setCategories(userCategories);
 
       const userRules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
@@ -597,6 +601,7 @@ export default function RecurrencesScreen({ navigation }: any) {
           userId={user.id}
           rule={selectedRule}
           accounts={accounts}
+          creditCards={creditCards}
           categories={categories}
           onClose={handleCloseModal}
           onSave={loadData}
