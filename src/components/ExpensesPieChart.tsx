@@ -17,6 +17,16 @@ interface Props {
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 function ExpensesPieChart({ data }: Props) {
+  // Função para formatar moeda
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  };
+
   // Preparar dados para o gráfico
   const chartData = data.map((item, index) => ({
     name: item.categoryIcon,
@@ -54,9 +64,14 @@ function ExpensesPieChart({ data }: Props) {
         {data.map((item, index) => (
           <View key={index} style={styles.legendItem}>
             <View style={[styles.legendColor, { backgroundColor: item.categoryColor }]} />
-            <Text style={styles.legendText} numberOfLines={1}>
-              {item.categoryIcon} {item.categoryName} ({item.percentage.toFixed(0)}%)
-            </Text>
+            <View style={styles.legendTextContainer}>
+              <Text style={styles.legendText} numberOfLines={1}>
+                {item.categoryIcon} {item.categoryName}
+              </Text>
+              <Text style={styles.legendValue}>
+                {formatCurrency(item.amount)} ({item.percentage.toFixed(0)}%)
+              </Text>
+            </View>
           </View>
         ))}
       </View>
@@ -89,18 +104,27 @@ const styles = StyleSheet.create({
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   legendColor: {
     width: 16,
     height: 16,
     borderRadius: 8,
     marginRight: 8,
+    flexShrink: 0,
+  },
+  legendTextContainer: {
+    flex: 1,
   },
   legendText: {
     fontSize: 14,
+    fontWeight: '600',
     color: '#424242',
-    flex: 1,
+    marginBottom: 2,
+  },
+  legendValue: {
+    fontSize: 13,
+    color: '#757575',
   },
 });
 

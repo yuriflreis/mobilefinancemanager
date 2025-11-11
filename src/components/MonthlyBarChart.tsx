@@ -23,10 +23,10 @@ function MonthlyBarChart({ data }: Props) {
     return null;
   }
 
-  // Preparar dados para o gráfico
+  // Preparar dados para o gráfico (arredondar para evitar problemas de precisão)
   const labels = data.map(item => item.monthName);
-  const incomeData = data.map(item => item.totalIncome);
-  const expenseData = data.map(item => item.totalExpense);
+  const incomeData = data.map(item => Math.round(item.totalIncome * 100) / 100);
+  const expenseData = data.map(item => Math.round(item.totalExpense * 100) / 100);
 
   const chartData = {
     labels,
@@ -50,7 +50,7 @@ function MonthlyBarChart({ data }: Props) {
         data={chartData}
         width={SCREEN_WIDTH - 64}
         height={220}
-        yAxisLabel="R$ "
+        yAxisLabel="R$"
         yAxisSuffix=""
         chartConfig={{
           backgroundColor: '#FFF',

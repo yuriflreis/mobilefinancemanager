@@ -17,6 +17,7 @@ import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
+import AccountDropdown from './common/AccountDropdown';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
@@ -159,6 +160,42 @@ export default function TransactionModal({
     setSelectedCategory(''); // Limpar categoria ao mudar tipo
   }, []);
 
+  // ✅ NOVO: Calcular impacto no saldo
+  const calculateBalanceImpact = useCallback(() => {
+    const account = accounts.find(a => a.id === selectedAccount);
+    if (!account || !amount || amount <= 0) {
+      return null;
+    }
+
+    let currentBalance = account.currentBalance;
+
+    // Se estiver editando, reverter o valor da transação antiga
+    if (transaction) {
+      if (transaction.type === TransactionType.INCOME) {
+        currentBalance -= transaction.amount;
+      } else if (transaction.type === TransactionType.EXPENSE) {
+        currentBalance += transaction.amount;
+      }
+    }
+
+    // Calcular novo saldo
+    let projectedBalance = currentBalance;
+    if (transactionType === TransactionType.INCOME) {
+      projectedBalance += amount;
+    } else if (transactionType === TransactionType.EXPENSE) {
+      projectedBalance -= amount;
+    }
+
+    return {
+      current: currentBalance,
+      projected: projectedBalance,
+      willBeNegative: projectedBalance < 0,
+      difference: Math.abs(projectedBalance - currentBalance),
+    };
+  }, [accounts, selectedAccount, amount, transactionType, transaction]);
+
+  const balanceImpact = calculateBalanceImpact();
+
   if (!transaction) return null;
 
   const filteredCategories = getFilteredCategories();
@@ -205,6 +242,13 @@ export default function TransactionModal({
         </TouchableOpacity>
       </View>
 
+      <AccountDropdown
+        label="Conta"
+        accounts={accounts}
+        selectedAccountId={selectedAccount}
+        onSelect={setSelectedAccount}
+      />
+
       {filteredCategories.length > 0 && (
         <ChipSelector
           label="Categoria (opcional)"
@@ -223,22 +267,63 @@ export default function TransactionModal({
         />
       )}
 
-      <ChipSelector
-        label="Conta"
-        items={accounts.map(acc => ({
-          id: acc.id,
-          label: acc.name,
-          color: acc.color,
-        }))}
-        selectedId={selectedAccount}
-        onSelect={setSelectedAccount}
-      />
-
       <MoneyInput
         label="Valor (R$)"
         value={amount}
         onChangeText={setAmount}
       />
+
+      {/* ✅ NOVO: Prévia do impacto no saldo */}
+      {balanceImpact && (
+        <View
+          style={[
+            styles.impactBox,
+            balanceImpact.willBeNegative
+              ? styles.impactBoxNegative
+              : styles.impactBoxPositive,
+          ]}
+        >
+          <Text style={styles.impactTitle}>
+            {balanceImpact.willBeNegative ? '⚠️' : '💰'} Impacto no Saldo
+          </Text>
+          <View style={styles.impactRow}>
+            <Text style={[styles.impactLabel, { color: theme.colors.textSecondary }]}>Saldo atual:</Text>
+            <Text style={[styles.impactValue, { color: theme.colors.text }]}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(balanceImpact.current)}
+            </Text>
+          </View>
+          <View style={styles.impactRow}>
+            <Text style={[styles.impactLabel, { color: theme.colors.textSecondary }]}>Após lançamento:</Text>
+            <Text
+              style={[
+                styles.impactValue,
+                styles.impactValueBold,
+                {
+                  color: balanceImpact.willBeNegative
+                    ? '#F44336'
+                    : '#4CAF50',
+                },
+              ]}
+            >
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(balanceImpact.projected)}{' '}
+              {balanceImpact.willBeNegative ? '❌' : '✅'}
+            </Text>
+          </View>
+          {balanceImpact.willBeNegative && (
+            <View style={styles.warningBox}>
+              <Text style={styles.warningText}>
+                ⚠️ A conta ficará negativa!
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       <FormInput
         label="Descrição"
@@ -306,5 +391,53 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
     padding: Spacing.md,
     borderRadius: BorderRadius.sm,
+  },
+  impactBox: {
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 2,
+  },
+  impactBoxPositive: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#4CAF50',
+  },
+  impactBoxNegative: {
+    backgroundColor: '#FFEBEE',
+    borderColor: '#F44336',
+  },
+  impactTitle: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.bold,
+    marginBottom: Spacing.sm,
+    color: Colors.darkGray,
+  },
+  impactRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+  impactLabel: {
+    fontSize: FontSizes.sm,
+  },
+  impactValue: {
+    fontSize: FontSizes.md,
+  },
+  impactValueBold: {
+    fontWeight: FontWeights.bold,
+    fontSize: FontSizes.md + 1,
+  },
+  warningBox: {
+    marginTop: Spacing.sm,
+    padding: Spacing.sm,
+    backgroundColor: '#FFF',
+    borderRadius: BorderRadius.sm,
+    alignItems: 'center',
+  },
+  warningText: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+    color: '#F44336',
   },
 });

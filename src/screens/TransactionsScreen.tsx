@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import TransferModal from '../components/TransferModal';
 import MoneyInput from '../components/common/MoneyInput';
 import FormInput from '../components/common/FormInput';
 import ChipSelector from '../components/common/ChipSelector';
+import AccountDropdown from '../components/common/AccountDropdown';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -37,6 +38,7 @@ export default function TransactionsScreen({ navigation }: any) {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [filtersModalVisible, setFiltersModalVisible] = useState(false);
   const [transferModalVisible, setTransferModalVisible] = useState(false);
+  const [editTransferModalVisible, setEditTransferModalVisible] = useState(false); // ✅ NOVO
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
@@ -177,11 +179,18 @@ export default function TransactionsScreen({ navigation }: any) {
 
   const handleOpenEditModal = (transaction: Transaction) => {
     setSelectedTransaction(transaction);
-    setEditModalVisible(true);
+    
+    // ✅ NOVO: Detectar se é transferência e abrir modal correto
+    if (transaction.isTransfer) {
+      setEditTransferModalVisible(true);
+    } else {
+      setEditModalVisible(true);
+    }
   };
 
   const handleCloseEditModal = () => {
     setEditModalVisible(false);
+    setEditTransferModalVisible(false); // ✅ NOVO
     setSelectedTransaction(null);
   };
 
@@ -380,6 +389,32 @@ export default function TransactionsScreen({ navigation }: any) {
     if (appliedFilters.maxAmount !== undefined) count++;
     return count;
   };
+
+  // ✅ NOVO: Calcular impacto no saldo (para modal de criação)
+  const calculateBalanceImpact = useCallback(() => {
+    const account = accounts.find(a => a.id === selectedAccount);
+    if (!account || !amount || amount <= 0) {
+      return null;
+    }
+
+    const currentBalance = account.currentBalance;
+
+    // Calcular novo saldo
+    let projectedBalance = currentBalance;
+    if (transactionType === TransactionType.INCOME) {
+      projectedBalance += amount;
+    } else if (transactionType === TransactionType.EXPENSE) {
+      projectedBalance -= amount;
+    }
+
+    return {
+      current: currentBalance,
+      projected: projectedBalance,
+      willBeNegative: projectedBalance < 0,
+    };
+  }, [accounts, selectedAccount, amount, transactionType]);
+
+  const balanceImpact = calculateBalanceImpact();
 
   const renderTransaction = ({ item }: { item: Transaction }) => {
     const account = accounts.find(a => a.id === item.accountId);
@@ -820,14 +855,10 @@ export default function TransactionsScreen({ navigation }: any) {
                 />
               )}
 
-              <ChipSelector
+              <AccountDropdown
                 label="Conta"
-                items={accounts.map(acc => ({
-                  id: acc.id,
-                  label: acc.name,
-                  color: acc.color,
-                }))}
-                selectedId={selectedAccount}
+                accounts={accounts}
+                selectedAccountId={selectedAccount}
                 onSelect={setSelectedAccount}
               />
 
@@ -837,6 +868,58 @@ export default function TransactionsScreen({ navigation }: any) {
                 value={amount}
                 onChangeText={setAmount}
               />
+
+              {/* ✅ NOVO: Prévia do impacto no saldo */}
+              {balanceImpact && (
+                <View
+                  style={[
+                    styles.impactBox,
+                    balanceImpact.willBeNegative
+                      ? styles.impactBoxNegative
+                      : styles.impactBoxPositive,
+                  ]}
+                >
+                  <Text style={styles.impactTitle}>
+                    {balanceImpact.willBeNegative ? '⚠️' : '💰'} Impacto no Saldo
+                  </Text>
+                  <View style={styles.impactRow}>
+                    <Text style={styles.impactLabel}>Saldo atual:</Text>
+                    <Text style={styles.impactValue}>
+                      {new Intl.NumberFormat('pt-BR', {
+                        style: 'currency',
+                        currency: 'BRL',
+                      }).format(balanceImpact.current)}
+                    </Text>
+                  </View>
+                  <View style={styles.impactRow}>
+                    <Text style={styles.impactLabel}>Após lançamento:</Text>
+                    <Text
+                      style={[
+                        styles.impactValue,
+                        styles.impactValueBold,
+                        {
+                          color: balanceImpact.willBeNegative
+                            ? '#F44336'
+                            : '#4CAF50',
+                        },
+                      ]}
+                    >
+                      {new Intl.NumberFormat('pt-BR', {
+                        style: 'currency',
+                        currency: 'BRL',
+                      }).format(balanceImpact.projected)}{' '}
+                      {balanceImpact.willBeNegative ? '❌' : '✅'}
+                    </Text>
+                  </View>
+                  {balanceImpact.willBeNegative && (
+                    <View style={styles.warningBox}>
+                      <Text style={styles.warningText}>
+                        ⚠️ A conta ficará negativa!
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
 
               {/* MUDANÇA: Substituído TextInput por FormInput */}
               <FormInput
@@ -890,13 +973,25 @@ export default function TransactionsScreen({ navigation }: any) {
         currentFilters={appliedFilters}
       />
 
-      {/* Modal de transferência */}
+      {/* Modal de transferência (criação) */}
       {user && (
         <TransferModal
           visible={transferModalVisible}
           accounts={accounts}
           userId={user.id}
           onClose={() => setTransferModalVisible(false)}
+          onSuccess={loadData}
+        />
+      )}
+
+      {/* Modal de transferência (edição) */}
+      {user && (
+        <TransferModal
+          visible={editTransferModalVisible}
+          accounts={accounts}
+          userId={user.id}
+          transfer={selectedTransaction} // ✅ Passa a transferência selecionada
+          onClose={handleCloseEditModal}
           onSuccess={loadData}
         />
       )}
@@ -1377,5 +1472,55 @@ const styles = StyleSheet.create({
     color: '#F44336',
     marginTop: 4,
     textAlign: 'center',
+  },
+  impactBox: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 2,
+  },
+  impactBoxPositive: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#4CAF50',
+  },
+  impactBoxNegative: {
+    backgroundColor: '#FFEBEE',
+    borderColor: '#F44336',
+  },
+  impactTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 8,
+    color: '#424242',
+  },
+  impactRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  impactLabel: {
+    fontSize: 13,
+    color: '#757575',
+  },
+  impactValue: {
+    fontSize: 14,
+    color: '#212121',
+  },
+  impactValueBold: {
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  warningBox: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: '#FFF',
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  warningText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#F44336',
   },
 });

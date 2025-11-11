@@ -761,6 +761,112 @@ export const DatabaseService = {
     }
   },
 
+  /**
+   * Atualiza uma transferência existente
+   */
+  async updateTransfer(
+    transactionId: string,
+    updates: {
+      fromAccountId?: string;
+      toAccountId?: string;
+      amount?: number;
+      description?: string;
+    },
+  ): Promise<Transaction> {
+    // Validações
+    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    if (
+      updates.fromAccountId &&
+      updates.toAccountId &&
+      !Validations.areDifferentAccounts(updates.fromAccountId, updates.toAccountId)
+    ) {
+      throw new Error('As contas de origem e destino devem ser diferentes');
+    }
+
+    return await database.write(async () => {
+      const transaction = await database
+        .get<Transaction>('transactions')
+        .find(transactionId);
+
+      // Validar que é uma transferência
+      if (transaction.type !== TransactionType.TRANSFER) {
+        throw new Error('Esta transação não é uma transferência');
+      }
+
+      // Guardar valores antigos
+      const oldFromAccountId = transaction.accountId;
+      const oldToAccountId = transaction.transferToAccountId!;
+      const oldAmount = transaction.amount;
+
+      // Reverter saldos antigos
+      const oldFromAccount = await database
+        .get<Account>('accounts')
+        .find(oldFromAccountId);
+      const oldToAccount = await database
+        .get<Account>('accounts')
+        .find(oldToAccountId);
+
+      await oldFromAccount.update(() => {
+        oldFromAccount.currentBalance += oldAmount; // Devolve o dinheiro
+        oldFromAccount.syncStatus = 1;
+      });
+
+      await oldToAccount.update(() => {
+        oldToAccount.currentBalance -= oldAmount; // Remove o dinheiro
+        oldToAccount.syncStatus = 1;
+      });
+
+      // Atualizar transação
+      await transaction.update(() => {
+        if (updates.fromAccountId !== undefined) {
+          transaction.accountId = updates.fromAccountId;
+        }
+        if (updates.toAccountId !== undefined) {
+          transaction.transferToAccountId = updates.toAccountId;
+        }
+        if (updates.amount !== undefined) {
+          transaction.amount = updates.amount;
+        }
+        if (updates.description !== undefined) {
+          transaction.description = updates.description;
+        }
+        transaction.syncStatus = 1;
+      });
+
+      // Aplicar novos saldos
+      const newFromAccountId = updates.fromAccountId || oldFromAccountId;
+      const newToAccountId = updates.toAccountId || oldToAccountId;
+      const newAmount = updates.amount || oldAmount;
+
+      const newFromAccount = await database
+        .get<Account>('accounts')
+        .find(newFromAccountId);
+      const newToAccount = await database
+        .get<Account>('accounts')
+        .find(newToAccountId);
+
+      // Validar saldo suficiente na nova conta de origem
+      if (!Validations.hasSufficientBalance(newFromAccount.currentBalance, newAmount)) {
+        throw new Error('Saldo insuficiente na conta de origem');
+      }
+
+      await newFromAccount.update(() => {
+        newFromAccount.currentBalance -= newAmount;
+        newFromAccount.syncStatus = 1;
+      });
+
+      await newToAccount.update(() => {
+        newToAccount.currentBalance += newAmount;
+        newToAccount.syncStatus = 1;
+      });
+
+      return transaction;
+    });
+  },
+
   // ============= RELATÓRIOS E ANÁLISES (OTIMIZADO) =============
 
   async getMonthlyReport(userId: string, year: number, month: number) {
@@ -796,7 +902,10 @@ export const DatabaseService = {
         }
       });
 
-      const balance = totalIncome - totalExpense;
+      // ✅ CORRIGIDO: Arredondar para evitar problemas de precisão
+      totalIncome = Math.round(totalIncome * 100) / 100;
+      totalExpense = Math.round(totalExpense * 100) / 100;
+      const balance = Math.round((totalIncome - totalExpense) * 100) / 100;
 
       return {
         totalIncome,
@@ -841,12 +950,26 @@ export const DatabaseService = {
       // Agrupar por categoria (INCLUINDO cartões de crédito)
       const grouped: { [key: string]: { total: number; fromAccount: number; fromCard: number } } = {};
       let withoutCategory = { total: 0, fromAccount: 0, fromCard: 0 };
+      let billPayments = { total: 0, fromAccount: 0, fromCard: 0 }; // ✅ NOVO: Categoria virtual para pagamentos de fatura
 
       expenses.forEach(txn => {
         const amount = txn.amount;
         const isCard = !!txn.creditCardId;
+        
+        // ✅ NOVO: Identificar pagamentos de fatura pela descrição
+        const description = txn.description.toLowerCase();
+        const isBillPayment = (description.includes('pagamento') && description.includes('fatura')) ||
+                              (description.includes('pgto') && description.includes('fatura'));
 
-        if (txn.categoryId) {
+        if (isBillPayment) {
+          // Agrupar em categoria virtual de pagamento de fatura
+          billPayments.total += amount;
+          if (isCard) {
+            billPayments.fromCard += amount;
+          } else {
+            billPayments.fromAccount += amount;
+          }
+        } else if (txn.categoryId) {
           if (!grouped[txn.categoryId]) {
             grouped[txn.categoryId] = { total: 0, fromAccount: 0, fromCard: 0 };
           }
@@ -874,12 +997,26 @@ export const DatabaseService = {
           categoryName: category?.name || 'Desconhecida',
           categoryIcon: category?.icon || '📌',
           categoryColor: category?.color || '#9E9E9E',
-          amount: amounts.total,
-          fromAccount: amounts.fromAccount,
-          fromCard: amounts.fromCard,
+          amount: Math.round(amounts.total * 100) / 100, // ✅ Arredondar
+          fromAccount: Math.round(amounts.fromAccount * 100) / 100, // ✅ Arredondar
+          fromCard: Math.round(amounts.fromCard * 100) / 100, // ✅ Arredondar
           percentage: 0, // Será calculado depois
         };
       });
+
+      // ✅ NOVO: Adicionar "Pagto Fatura Cartão" se houver
+      if (billPayments.total > 0) {
+        result.push({
+          categoryId: 'bill_payment',
+          categoryName: 'Pagto Fatura Cartão',
+          categoryIcon: '💳',
+          categoryColor: '#9C27B0',
+          amount: Math.round(billPayments.total * 100) / 100, // ✅ Arredondar
+          fromAccount: Math.round(billPayments.fromAccount * 100) / 100, // ✅ Arredondar
+          fromCard: Math.round(billPayments.fromCard * 100) / 100, // ✅ Arredondar
+          percentage: 0,
+        });
+      }
 
       // Adicionar "Sem categoria" se houver
       if (withoutCategory.total > 0) {
@@ -888,9 +1025,9 @@ export const DatabaseService = {
           categoryName: 'Sem Categoria',
           categoryIcon: '📦',
           categoryColor: '#9E9E9E',
-          amount: withoutCategory.total,
-          fromAccount: withoutCategory.fromAccount,
-          fromCard: withoutCategory.fromCard,
+          amount: Math.round(withoutCategory.total * 100) / 100, // ✅ Arredondar
+          fromAccount: Math.round(withoutCategory.fromAccount * 100) / 100, // ✅ Arredondar
+          fromCard: Math.round(withoutCategory.fromCard * 100) / 100, // ✅ Arredondar
           percentage: 0,
         });
       }
@@ -944,10 +1081,11 @@ export const DatabaseService = {
         }
       });
 
+      // ✅ CORRIGIDO: Arredondar valores
       return {
-        fromAccount,
-        fromCard,
-        total: fromAccount + fromCard,
+        fromAccount: Math.round(fromAccount * 100) / 100,
+        fromCard: Math.round(fromCard * 100) / 100,
+        total: Math.round((fromAccount + fromCard) * 100) / 100,
       };
     } catch (error) {
       console.error('❌ Error getting expenses by payment type:', error);
@@ -996,9 +1134,9 @@ export const DatabaseService = {
             monthName: date
               .toLocaleDateString('pt-BR', { month: 'short' })
               .replace('.', ''),
-            totalIncome: report.totalIncome,
-            totalExpense: report.totalExpense,
-            balance: report.balance,
+            totalIncome: Math.round(report.totalIncome * 100) / 100, // ✅ Arredondar
+            totalExpense: Math.round(report.totalExpense * 100) / 100, // ✅ Arredondar
+            balance: Math.round(report.balance * 100) / 100, // ✅ Arredondar
           })),
         );
       }
@@ -1025,7 +1163,7 @@ export const DatabaseService = {
           month: report.month,
           year: report.year,
           monthName: report.monthName,
-          balance: accumulatedBalance,
+          balance: Math.round(accumulatedBalance * 100) / 100, // ✅ Arredondar
         };
       });
     } catch (error) {

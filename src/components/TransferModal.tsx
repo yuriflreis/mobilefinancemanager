@@ -1,4 +1,4 @@
-// src/components/TransferModal.tsx (REFATORADO)
+// src/components/TransferModal.tsx (COM SUPORTE A EDIÇÃO)
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
@@ -8,7 +8,9 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
+import type { Transaction } from '../database/models/Transaction';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';
 import MoneyInput from './common/MoneyInput';
@@ -19,6 +21,7 @@ interface TransferModalProps {
   visible: boolean;
   accounts: Account[];
   userId: string;
+  transfer?: Transaction | null; // NOVO: transferência para edição
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -27,26 +30,38 @@ export default function TransferModal({
   visible,
   accounts,
   userId,
+  transfer, // NOVO
   onClose,
   onSuccess,
 }: TransferModalProps) {
   const [fromAccountId, setFromAccountId] = useState('');
   const [toAccountId, setToAccountId] = useState('');
-  const [amount, setAmount] = useState<number>(0); // ✅ CORRIGIDO: number em vez de string
+  const [amount, setAmount] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const isEditMode = !!transfer; // NOVO: detecta modo de edição
+
   useEffect(() => {
-    if (visible && accounts.length > 0) {
-      setFromAccountId(accounts[0].id);
-      if (accounts.length > 1) {
-        setToAccountId(accounts[1].id);
+    if (visible) {
+      if (transfer) {
+        // MODO EDIÇÃO: Preencher com dados da transferência
+        setFromAccountId(transfer.accountId);
+        setToAccountId(transfer.transferToAccountId || '');
+        setAmount(transfer.amount);
+        setDescription(transfer.description);
+      } else if (accounts.length > 0) {
+        // MODO CRIAÇÃO: Valores padrão
+        setFromAccountId(accounts[0].id);
+        if (accounts.length > 1) {
+          setToAccountId(accounts[1].id);
+        }
       }
     }
-  }, [visible, accounts]);
+  }, [visible, transfer, accounts]);
 
   const resetForm = useCallback(() => {
-    setAmount(0); // ✅ CORRIGIDO: 0 em vez de ''
+    setAmount(0);
     setDescription('');
   }, []);
 
@@ -61,50 +76,100 @@ export default function TransferModal({
       return false;
     }
 
-    // ✅ CORRIGIDO: amount já é number, validar diretamente
     if (!amount || amount <= 0) {
       Alert.alert('Erro', 'Informe um valor válido');
       return false;
     }
 
-    const fromAccount = accounts.find(a => a.id === fromAccountId);
-    if (fromAccount && fromAccount.currentBalance < amount) {
-      Alert.alert(
-        'Saldo Insuficiente',
-        `A conta ${fromAccount.name} não possui saldo suficiente para esta transferência.\n\nSaldo disponível: ${fromAccount.formattedBalance}`
-      );
-      return false;
+    // VALIDAÇÃO DE SALDO: Apenas no modo criação ou se mudou o valor/conta origem
+    if (!isEditMode || transfer?.accountId !== fromAccountId || transfer?.amount !== amount) {
+      const fromAccount = accounts.find(a => a.id === fromAccountId);
+      // Se estiver editando, adicionar o valor antigo de volta antes de validar
+      const availableBalance = isEditMode && transfer?.accountId === fromAccountId
+        ? fromAccount!.currentBalance + transfer.amount
+        : fromAccount!.currentBalance;
+
+      if (fromAccount && availableBalance < amount) {
+        Alert.alert(
+          'Saldo Insuficiente',
+          `A conta ${fromAccount.name} não possui saldo suficiente para esta transferência.\n\nSaldo disponível: R$ ${availableBalance.toFixed(2)}`
+        );
+        return false;
+      }
     }
 
     return true;
-  }, [fromAccountId, toAccountId, amount, accounts]);
+  }, [fromAccountId, toAccountId, amount, accounts, isEditMode, transfer]);
 
-  const handleTransfer = useCallback(async () => {
+  const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    // ✅ CORRIGIDO: amount já é number, usar diretamente
     try {
       setLoading(true);
 
-      await DatabaseService.createTransfer({
-        userId,
-        fromAccountId,
-        toAccountId,
-        amount: amount, // ✅ Já é number
-        description: description.trim() || 'Transferência entre contas',
-      });
+      if (isEditMode && transfer) {
+        // MODO EDIÇÃO: Atualizar transferência existente
+        await DatabaseService.updateTransfer(transfer.id, {
+          fromAccountId,
+          toAccountId,
+          amount,
+          description: description.trim() || 'Transferência entre contas',
+        });
 
-      Alert.alert('✅ Sucesso', 'Transferência realizada com sucesso!');
+        ToastService.success('Transferência atualizada!');
+      } else {
+        // MODO CRIAÇÃO: Criar nova transferência
+        await DatabaseService.createTransfer({
+          userId,
+          fromAccountId,
+          toAccountId,
+          amount,
+          description: description.trim() || 'Transferência entre contas',
+        });
+
+        ToastService.success('Transferência realizada!');
+      }
+
       resetForm();
       onSuccess();
       onClose();
     } catch (error) {
-      console.error('❌ Erro ao realizar transferência:', error);
-      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível realizar a transferência');
+      console.error('❌ Erro ao salvar transferência:', error);
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível salvar a transferência');
     } finally {
       setLoading(false);
     }
-  }, [userId, fromAccountId, toAccountId, amount, description, validateForm, onSuccess, onClose, resetForm]);
+  }, [isEditMode, transfer, userId, fromAccountId, toAccountId, amount, description, validateForm, onSuccess, onClose, resetForm]);
+
+  const handleDelete = useCallback(async () => {
+    if (!transfer) return;
+
+    Alert.alert(
+      'Confirmar exclusão',
+      'Deseja realmente excluir esta transferência?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              await DatabaseService.deleteTransaction(transfer.id);
+              ToastService.success('Transferência excluída!');
+              onSuccess();
+              onClose();
+            } catch (error) {
+              console.error('❌ Erro ao excluir transferência:', error);
+              Alert.alert('Erro', 'Não foi possível excluir a transferência');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }, [transfer, onSuccess, onClose]);
 
   const handleCancel = useCallback(() => {
     resetForm();
@@ -131,8 +196,8 @@ export default function TransferModal({
   return (
     <BaseModal
       visible={visible}
-      title="🔄 Transferir entre Contas"
-      subtitle="Mova dinheiro de uma conta para outra"
+      title={isEditMode ? "✏️ Editar Transferência" : "🔄 Transferir entre Contas"}
+      subtitle={isEditMode ? undefined : "Mova dinheiro de uma conta para outra"}
       onClose={onClose}
     >
       <ChipSelector
@@ -186,17 +251,27 @@ export default function TransferModal({
         numberOfLines={2}
       />
 
-      <View style={styles.infoBox}>
-        <Text style={styles.infoIcon}>ℹ️</Text>
-        <Text style={styles.infoText}>
-          Transferências não aparecem como receitas ou despesas nos relatórios
-        </Text>
-      </View>
+      {isEditMode && transfer && (
+        <View style={styles.dateInfo}>
+          <Text style={styles.dateLabel}>📅 Data: {transfer.formattedDate}</Text>
+        </View>
+      )}
+
+      {!isEditMode && (
+        <View style={styles.infoBox}>
+          <Text style={styles.infoIcon}>ℹ️</Text>
+          <Text style={styles.infoText}>
+            Transferências não aparecem como receitas ou despesas nos relatórios
+          </Text>
+        </View>
+      )}
 
       <FormButtons
         onCancel={handleCancel}
-        onSave={handleTransfer}
-        saveLabel="Transferir"
+        onSave={handleSave}
+        onDelete={isEditMode ? handleDelete : undefined}
+        saveLabel={isEditMode ? "Salvar" : "Transferir"}
+        deleteLabel="Excluir"
         loading={loading}
       />
     </BaseModal>
@@ -255,5 +330,15 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.xs + 1,
     color: '#1565C0',
     lineHeight: 18,
+  },
+  dateInfo: {
+    backgroundColor: '#F5F5F5',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.lg,
+  },
+  dateLabel: {
+    fontSize: FontSizes.sm,
+    color: Colors.gray,
   },
 });

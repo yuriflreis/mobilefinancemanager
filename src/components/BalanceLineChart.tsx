@@ -21,9 +21,9 @@ function BalanceLineChart({ data }: Props) {
     return null;
   }
 
-  // Preparar dados para o gráfico
+  // Preparar dados para o gráfico (arredondar valores)
   const labels = data.map(item => item.monthName);
-  const balances = data.map(item => item.balance);
+  const balances = data.map(item => Math.round(item.balance * 100) / 100);
 
   // Determinar cor da linha baseado na tendência
   const finalBalance = balances[balances.length - 1];
@@ -45,8 +45,8 @@ function BalanceLineChart({ data }: Props) {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
       currency: 'BRL',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value);
   };
 
@@ -58,7 +58,7 @@ function BalanceLineChart({ data }: Props) {
         data={chartData}
         width={SCREEN_WIDTH - 64}
         height={220}
-        yAxisLabel="R$ "
+        yAxisLabel="R$"
         yAxisSuffix=""
         chartConfig={{
           backgroundColor: '#FFF',

@@ -271,6 +271,11 @@ export default function CreditCardsScreen({ navigation }: any) {
   const [expenseModalVisible, setExpenseModalVisible] = useState(false);
   const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  
+  // ✅ NOVO: Estados para estatísticas gerais
+  const [totalUsed, setTotalUsed] = useState(0);
+  const [totalAvailable, setTotalAvailable] = useState(0);
+  const [nextPayment, setNextPayment] = useState(0);
 
   useEffect(() => {
     loadData();
@@ -316,11 +321,58 @@ export default function CreditCardsScreen({ navigation }: any) {
       } catch (error) {
         console.error('⚠️ Erro ao processar faturas:', error);
       }
+      
+      // ✅ NOVO: Calcular estatísticas gerais
+      await calculateGeneralStats(userCreditCards);
     } catch (error) {
       console.error('❌ Erro ao carregar cartões:', error);
       Alert.alert('Erro', 'Não foi possível carregar os cartões');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // ✅ NOVO: Função para calcular estatísticas gerais
+  const calculateGeneralStats = async (cards: CreditCard[]) => {
+    try {
+      let used = 0;
+      let available = 0;
+      let payment = 0;
+
+      for (const card of cards) {
+        // Calcular limite usado e disponível
+        const limitInfo = await DatabaseService.getCreditCardAvailableLimit(card.id);
+        used += limitInfo.used;
+        available += limitInfo.available;
+
+        // Buscar faturas para próximo pagamento
+        const bills = await DatabaseService.getCreditCardBills(card.id);
+        
+        // Incluir faturas fechadas e vencidas
+        const billsToPay = bills.filter(
+          bill => bill.status === 2 || bill.status === 4 // Fechada ou Vencida
+        );
+        
+        billsToPay.forEach(bill => {
+          payment += bill.totalAmount;
+        });
+        
+        // ✅ NOVO: Incluir também a fatura em aberto mais antiga (próxima a vencer)
+        const openBills = bills
+          .filter(bill => bill.status === 1) // Abertas
+          .sort((a, b) => a.referenceMonth - b.referenceMonth); // Ordenar da mais antiga para mais recente
+        
+        if (openBills.length > 0) {
+          // Adicionar apenas a primeira (mais antiga)
+          payment += openBills[0].totalAmount;
+        }
+      }
+
+      setTotalUsed(Math.round(used * 100) / 100);
+      setTotalAvailable(Math.round(available * 100) / 100);
+      setNextPayment(Math.round(payment * 100) / 100);
+    } catch (error) {
+      console.error('❌ Erro ao calcular estatísticas:', error);
     }
   };
 
@@ -350,7 +402,7 @@ export default function CreditCardsScreen({ navigation }: any) {
   };
 
   const handleSaveExpense = () => {
-    loadData();
+    loadData(); // ✅ Recalcula estatísticas
     setRefreshKey(prev => prev + 1);
   };
 
@@ -382,7 +434,7 @@ export default function CreditCardsScreen({ navigation }: any) {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header com estatísticas */}
       {creditCards.length > 0 && (
-        <View style={styles.statsHeader}>
+        <View style={[styles.statsHeader, { backgroundColor: theme.colors.card }]}>
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{creditCards.length}</Text>
             <Text style={styles.statLabel}>
@@ -399,6 +451,44 @@ export default function CreditCardsScreen({ navigation }: any) {
               )}
             </Text>
             <Text style={styles.statLabel}>Limite Total</Text>
+          </View>
+        </View>
+      )}
+      
+      {/* ✅ NOVO: Estatísticas adicionais */}
+      {creditCards.length > 0 && (
+        <View style={[styles.statsRow, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
+          <View style={[styles.statCardSmall, styles.statCardUsed]}>
+            <Text style={styles.statIcon}>💵</Text>
+            <Text style={[styles.statValueSmall, { color: theme.colors.text }]}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(totalUsed)}
+            </Text>
+            <Text style={[styles.statLabelSmall, { color: theme.colors.textSecondary }]}>Pendente</Text>
+          </View>
+          
+          <View style={[styles.statCardSmall, styles.statCardAvailable]}>
+            <Text style={styles.statIcon}>✅</Text>
+            <Text style={[styles.statValueSmall, { color: theme.colors.text }]}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(totalAvailable)}
+            </Text>
+            <Text style={[styles.statLabelSmall, { color: theme.colors.textSecondary }]}>Disponível</Text>
+          </View>
+          
+          <View style={[styles.statCardSmall, styles.statCardPayment]}>
+            <Text style={styles.statIcon}>📆</Text>
+            <Text style={[styles.statValueSmall, { color: theme.colors.text }]}>
+              {new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              }).format(nextPayment)}
+            </Text>
+            <Text style={[styles.statLabelSmall, { color: theme.colors.textSecondary }]}>Próx. Pagto</Text>
           </View>
         </View>
       )}
@@ -462,26 +552,21 @@ export default function CreditCardsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F5F5F5',
   },
   loadingText: {
     marginTop: 10,
     fontSize: 16,
-    color: '#666',
   },
   statsHeader: {
     flexDirection: 'row',
     padding: 16,
-    backgroundColor: '#FFF',
+    paddingBottom: 8,
     gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
   },
   statCard: {
     flex: 1,
@@ -499,6 +584,42 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     color: '#757575',
+  },
+  // ✅ NOVO: Estilos para estatísticas adicionais
+  statsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 8,
+    borderBottomWidth: 1,
+  },
+  statCardSmall: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  statCardUsed: {
+    backgroundColor: '#FFEBEE',
+  },
+  statCardAvailable: {
+    backgroundColor: '#E8F5E9',
+  },
+  statCardPayment: {
+    backgroundColor: '#E3F2FD',
+  },
+  statIcon: {
+    fontSize: 20,
+    marginBottom: 4,
+  },
+  statValueSmall: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 2,
+  },
+  statLabelSmall: {
+    fontSize: 10,
+    textAlign: 'center',
   },
   listContent: {
     padding: 16,
@@ -667,12 +788,10 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#424242',
     marginBottom: 8,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#757575',
     textAlign: 'center',
   },
   fab: {

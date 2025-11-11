@@ -21,6 +21,7 @@ import {
   FontSizes,
   FontWeights,
 } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 const { width } = Dimensions.get('window');
 
@@ -67,6 +68,7 @@ interface DashboardStats {
 
 export default function CreditCardDashboardScreen({ route, navigation }: any) {
   const { creditCardId } = route.params;
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [creditCard, setCreditCard] = useState<CreditCard | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -147,15 +149,16 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
     const lastSixMonths = txs.filter(
       t => new Date(t.transactionDate) >= sixMonthsAgo,
     );
-    const monthlyAverage =
-      lastSixMonths.reduce((sum, t) => sum + t.amount, 0) / 6;
+    const monthlyAverage = Math.round(
+      (lastSixMonths.reduce((sum, t) => sum + t.amount, 0) / 6) * 100
+    ) / 100; // ✅ Arredondar
 
     // Maior gasto
     const highestExpense = txs.reduce<DashboardStats['highestExpense']>(
       (max, t) => {
         if (!max || t.amount > max.amount) {
           return {
-            amount: t.amount,
+            amount: Math.round(t.amount * 100) / 100, // ✅ Arredondar
             description: t.description,
             date: new Date(t.transactionDate).toLocaleDateString('pt-BR'),
           };
@@ -221,22 +224,25 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
       .sort((a, b) => b.referenceMonth - a.referenceMonth);
     const previousBill = sortedBills.length > 0 ? sortedBills[0] : null;
 
-    const current = currentBill?.totalAmount || 0;
-    const previous = previousBill?.totalAmount || 0;
+    const current = Math.round((currentBill?.totalAmount || 0) * 100) / 100; // ✅ Arredondar
+    const previous = Math.round((previousBill?.totalAmount || 0) * 100) / 100; // ✅ Arredondar
 
     const percentageChange =
-      previous > 0 ? ((current - previous) / previous) * 100 : 0;
+      previous > 0 ? Math.round(((current - previous) / previous) * 100 * 100) / 100 : 0; // ✅ Arredondar
     const isIncrease = current > previous;
 
     // Total gasto no ano
     const yearStart = new Date(currentYear, 0, 1);
-    const totalSpentYear = txs
-      .filter(t => new Date(t.transactionDate) >= yearStart)
-      .reduce((sum, t) => sum + t.amount, 0);
+    const totalSpentYear = Math.round(
+      txs
+        .filter(t => new Date(t.transactionDate) >= yearStart)
+        .reduce((sum, t) => sum + t.amount, 0) * 100
+    ) / 100; // ✅ Arredondar
 
     // Valor médio por transação
-    const averageTransactionValue =
-      txs.length > 0 ? txs.reduce((sum, t) => sum + t.amount, 0) / txs.length : 0;
+    const averageTransactionValue = txs.length > 0
+      ? Math.round((txs.reduce((sum, t) => sum + t.amount, 0) / txs.length) * 100) / 100 // ✅ Arredondar
+      : 0;
 
     // Dados do gráfico de pizza (categorias do mês atual)
     const categoryPieData = await calculateCategoryPieData(currentMonthTxs);
@@ -320,7 +326,11 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
     // Converter para array e ordenar por valor (maior primeiro)
     const sortedCategories = Array.from(categoryTotals.values())
-      .sort((a, b) => b.amount - a.amount);
+      .sort((a, b) => b.amount - a.amount)
+      .map(cat => ({
+        ...cat,
+        amount: Math.round(cat.amount * 100) / 100, // ✅ Arredondar valores
+      }));
 
     // Limitar a 8 categorias (agrupar o resto em "Outros")
     let pieData: CategoryPieData[] = [];
@@ -344,7 +354,7 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
     if (othersAmount > 0) {
       pieData.push({
         name: '📦 Outros',
-        amount: othersAmount,
+        amount: Math.round(othersAmount * 100) / 100, // ✅ Arredondar
         color: '#C9CBCF',
         legendFontColor: '#333',
         legendFontSize: 13,
@@ -380,9 +390,9 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
       }
     });
 
-    // Converter para array de dados
+    // Converter para array de dados (arredondados)
     Object.keys(monthlyTotals).forEach(key => {
-      data.push(monthlyTotals[key]);
+      data.push(Math.round(monthlyTotals[key] * 100) / 100); // ✅ Arredondar valores
     });
 
     return {
@@ -395,20 +405,22 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
       currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value);
   };
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#9C27B0" />
-        <Text style={styles.loadingText}>Carregando dashboard...</Text>
+      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando dashboard...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} contentContainerStyle={styles.content}>
       {/* Header do Cartão */}
       {creditCard && (
         <View
@@ -423,10 +435,10 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
       {/* Gráfico de Pizza - Gastos por Categoria */}
       {stats && stats.categoryPieData.length > 0 && (
-        <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>🍕 Gastos por Categoria - Mês Atual</Text>
-          <Text style={styles.chartSubtitle}>
-            {currentMonthTransactions.length} {currentMonthTransactions.length === 1 ? 'transação' : 'transações'} • Total: {formatMoney(currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0))}
+        <View style={[styles.chartCard, { backgroundColor: theme.colors.card }]}>
+          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>🍕 Gastos por Categoria - Mês Atual</Text>
+          <Text style={[styles.chartSubtitle, { color: theme.colors.textSecondary }]}>
+            {currentMonthTransactions.length} {currentMonthTransactions.length === 1 ? 'transação' : 'transações'} • Total: {formatMoney(Math.round(currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0) * 100) / 100)}
           </Text>
           <PieChart
             data={stats.categoryPieData}
@@ -446,18 +458,18 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
       {/* Mensagem quando não há dados */}
       {stats && stats.categoryPieData.length === 0 && (
-        <View style={styles.emptyChartCard}>
+        <View style={[styles.emptyChartCard, { backgroundColor: theme.colors.card }]}>
           <Text style={styles.emptyChartEmoji}>📊</Text>
-          <Text style={styles.emptyChartText}>Nenhuma transação no mês atual</Text>
-          <Text style={styles.emptyChartSubtext}>Comece a lançar gastos para ver o gráfico</Text>
+          <Text style={[styles.emptyChartText, { color: theme.colors.text }]}>Nenhuma transação no mês atual</Text>
+          <Text style={[styles.emptyChartSubtext, { color: theme.colors.textSecondary }]}>Comece a lançar gastos para ver o gráfico</Text>
         </View>
       )}
 
       {/* Gráfico de Barras - Evolução Mensal */}
       {stats && stats.monthlyBarData.datasets[0].data.some(v => v > 0) && (
-        <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>📊 Evolução Mensal - Últimos 6 Meses</Text>
-          <Text style={styles.chartSubtitle}>
+        <View style={[styles.chartCard, { backgroundColor: theme.colors.card }]}>
+          <Text style={[styles.chartTitle, { color: theme.colors.text }]}>📊 Evolução Mensal - Últimos 6 Meses</Text>
+          <Text style={[styles.chartSubtitle, { color: theme.colors.textSecondary }]}>
             Acompanhe a evolução dos seus gastos
           </Text>
           <BarChart
@@ -486,7 +498,7 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
             }}
             showValuesOnTopOfBars
             fromZero
-            yAxisLabel="R$ "
+            yAxisLabel="R$"
             yAxisSuffix=""
           />
         </View>
@@ -518,15 +530,15 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
           {/* Maior Gasto */}
           {stats.highestExpense && (
-            <View style={styles.infoCard}>
-              <Text style={styles.infoCardTitle}>🏆 Maior Gasto</Text>
+            <View style={[styles.infoCard, { backgroundColor: theme.colors.card }]}>
+              <Text style={[styles.infoCardTitle, { color: theme.colors.text }]}>🏆 Maior Gasto</Text>
               <Text style={styles.infoCardValue}>
                 {formatMoney(stats.highestExpense.amount)}
               </Text>
-              <Text style={styles.infoCardDescription}>
+              <Text style={[styles.infoCardDescription, { color: theme.colors.text }]}>
                 {stats.highestExpense.description}
               </Text>
-              <Text style={styles.infoCardDate}>
+              <Text style={[styles.infoCardDate, { color: theme.colors.textSecondary }]}>
                 {stats.highestExpense.date}
               </Text>
             </View>
@@ -534,20 +546,20 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 
           {/* Categoria Mais Frequente */}
           {stats.mostFrequentCategory && (
-            <View style={styles.infoCard}>
-              <Text style={styles.infoCardTitle}>⭐ Categoria Mais Frequente</Text>
-              <Text style={styles.categoryLabel}>
+            <View style={[styles.infoCard, { backgroundColor: theme.colors.card }]}>
+              <Text style={[styles.infoCardTitle, { color: theme.colors.text }]}>⭐ Categoria Mais Frequente</Text>
+              <Text style={[styles.categoryLabel, { color: theme.colors.text }]}>
                 {stats.mostFrequentCategory.icon} {stats.mostFrequentCategory.name}
               </Text>
-              <Text style={styles.categoryCount}>
+              <Text style={[styles.categoryCount, { color: theme.colors.textSecondary }]}>
                 {stats.mostFrequentCategory.count} transações
               </Text>
             </View>
           )}
 
           {/* Comparativo: Mês Atual vs Anterior */}
-          <View style={styles.comparisonCard}>
-            <Text style={styles.comparisonTitle}>📈 Fatura Atual vs Anterior</Text>
+          <View style={[styles.comparisonCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.comparisonTitle, { color: theme.colors.text }]}>📈 Fatura Atual vs Anterior</Text>
             
             <View style={styles.comparisonRow}>
               <View style={styles.comparisonColumn}>
@@ -587,12 +599,12 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
           </View>
 
           {/* Ticket Médio */}
-          <View style={styles.infoCard}>
-            <Text style={styles.infoCardTitle}>🎯 Valor Médio por Transação</Text>
+          <View style={[styles.infoCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.infoCardTitle, { color: theme.colors.text }]}>🎯 Valor Médio por Transação</Text>
             <Text style={styles.infoCardValue}>
               {formatMoney(stats.averageTransactionValue)}
             </Text>
-            <Text style={styles.infoCardSubtext}>
+            <Text style={[styles.infoCardSubtext, { color: theme.colors.textSecondary }]}>
               baseado em {transactions.length} transações
             </Text>
           </View>
@@ -600,14 +612,14 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
       )}
 
       {/* Resumo de Transações */}
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>📋 Resumo de Transações</Text>
+      <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
+        <Text style={[styles.summaryTitle, { color: theme.colors.text }]}>📋 Resumo de Transações</Text>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Total de transações:</Text>
+          <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>Total de transações:</Text>
           <Text style={styles.summaryValue}>{transactions.length}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Faturas geradas:</Text>
+          <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>Faturas geradas:</Text>
           <Text style={styles.summaryValue}>{bills.length}</Text>
         </View>
       </View>
@@ -618,7 +630,6 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
   },
   content: {
     paddingBottom: 40,
@@ -627,12 +638,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F5F5F5',
   },
   loadingText: {
     marginTop: 10,
     fontSize: FontSizes.md,
-    color: Colors.gray,
   },
   cardHeader: {
     padding: Spacing.xl,
@@ -700,7 +709,6 @@ const styles = StyleSheet.create({
     color: Colors.gray,
   },
   infoCard: {
-    backgroundColor: '#FFF',
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
     padding: Spacing.lg,
@@ -714,7 +722,6 @@ const styles = StyleSheet.create({
   infoCardTitle: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
-    color: Colors.darkGray,
     marginBottom: Spacing.md,
   },
   infoCardValue: {
@@ -725,30 +732,24 @@ const styles = StyleSheet.create({
   },
   infoCardDescription: {
     fontSize: FontSizes.md,
-    color: Colors.black,
     marginBottom: Spacing.xs,
   },
   infoCardDate: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
   },
   infoCardSubtext: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     marginTop: Spacing.xs,
   },
   categoryLabel: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.bold,
-    color: Colors.black,
     marginBottom: Spacing.xs,
   },
   categoryCount: {
     fontSize: FontSizes.md,
-    color: Colors.gray,
   },
   comparisonCard: {
-    backgroundColor: '#FFF',
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
     padding: Spacing.lg,
@@ -762,7 +763,6 @@ const styles = StyleSheet.create({
   comparisonTitle: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
-    color: Colors.darkGray,
     marginBottom: Spacing.lg,
     textAlign: 'center',
   },
@@ -820,7 +820,6 @@ const styles = StyleSheet.create({
     color: '#4CAF50',
   },
   summaryCard: {
-    backgroundColor: '#FFF',
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
     padding: Spacing.lg,
@@ -834,7 +833,6 @@ const styles = StyleSheet.create({
   summaryTitle: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
-    color: Colors.darkGray,
     marginBottom: Spacing.md,
   },
   summaryRow: {
@@ -845,7 +843,6 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: FontSizes.md,
-    color: Colors.darkGray,
   },
   summaryValue: {
     fontSize: FontSizes.md,
@@ -853,7 +850,6 @@ const styles = StyleSheet.create({
     color: '#9C27B0',
   },
   chartCard: {
-    backgroundColor: '#FFF',
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
     padding: Spacing.lg,
@@ -867,18 +863,15 @@ const styles = StyleSheet.create({
   chartTitle: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.bold,
-    color: Colors.darkGray,
     marginBottom: Spacing.xs,
     textAlign: 'center',
   },
   chartSubtitle: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     marginBottom: Spacing.lg,
     textAlign: 'center',
   },
   emptyChartCard: {
-    backgroundColor: '#FFF',
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
     padding: Spacing.xxl,
@@ -897,12 +890,10 @@ const styles = StyleSheet.create({
   emptyChartText: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
-    color: Colors.darkGray,
     marginBottom: Spacing.xs,
   },
   emptyChartSubtext: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     textAlign: 'center',
   },
 });

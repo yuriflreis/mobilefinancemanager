@@ -239,23 +239,77 @@ class NotificationService {
   }
 
   scheduleRecurringReminder(recurringId: number, description: string, date: Date, amount: number): void {
-    const reminderDate = new Date(date);
-    reminderDate.setHours(9, 0, 0, 0);
+    const now = new Date();
 
-    if (reminderDate > new Date()) {
+    // Notificação 3 dias antes
+    const threeDaysBefore = new Date(date);
+    threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
+    threeDaysBefore.setHours(9, 0, 0, 0);
+    
+    if (threeDaysBefore > now) {
       this.scheduleNotification({
-        id: `recurring-${recurringId}`,
+        id: `recurring-3days-${recurringId}`,
         type: NotificationType.RECURRING_DUE,
-        title: '🔄 Transação recorrente pendente',
-        message: `${description}: R$ ${amount.toFixed(2)}`,
-        date: reminderDate,
+        title: '🔄 Recorrência em 3 dias',
+        message: `${description}: R$ ${amount.toFixed(2)} vence em ${date.toLocaleDateString('pt-BR')}`,
+        date: threeDaysBefore,
+        data: { recurringId, description, amount },
+      });
+    }
+
+    // Notificação 2 dias antes
+    const twoDaysBefore = new Date(date);
+    twoDaysBefore.setDate(twoDaysBefore.getDate() - 2);
+    twoDaysBefore.setHours(9, 0, 0, 0);
+    
+    if (twoDaysBefore > now) {
+      this.scheduleNotification({
+        id: `recurring-2days-${recurringId}`,
+        type: NotificationType.RECURRING_DUE,
+        title: '🔄 Recorrência em 2 dias',
+        message: `${description}: R$ ${amount.toFixed(2)} vence em ${date.toLocaleDateString('pt-BR')}`,
+        date: twoDaysBefore,
+        data: { recurringId, description, amount },
+      });
+    }
+
+    // Notificação 1 dia antes
+    const oneDayBefore = new Date(date);
+    oneDayBefore.setDate(oneDayBefore.getDate() - 1);
+    oneDayBefore.setHours(9, 0, 0, 0);
+    
+    if (oneDayBefore > now) {
+      this.scheduleNotification({
+        id: `recurring-1day-${recurringId}`,
+        type: NotificationType.RECURRING_DUE,
+        title: '🔄 Recorrência AMANHÃ!',
+        message: `${description}: R$ ${amount.toFixed(2)} vence amanhã`,
+        date: oneDayBefore,
+        data: { recurringId, description, amount },
+      });
+    }
+
+    // Notificação no dia
+    const today = new Date(date);
+    today.setHours(9, 0, 0, 0);
+    
+    if (today > now) {
+      this.scheduleNotification({
+        id: `recurring-today-${recurringId}`,
+        type: NotificationType.RECURRING_DUE,
+        title: '🔴 Recorrência HOJE!',
+        message: `${description}: R$ ${amount.toFixed(2)} - Não esqueça!`,
+        date: today,
         data: { recurringId, description, amount },
       });
     }
   }
 
   cancelRecurringNotification(recurringId: number): void {
-    this.cancelNotification(`recurring-${recurringId}`);
+    this.cancelNotification(`recurring-3days-${recurringId}`);
+    this.cancelNotification(`recurring-2days-${recurringId}`);
+    this.cancelNotification(`recurring-1day-${recurringId}`);
+    this.cancelNotification(`recurring-today-${recurringId}`);
   }
 
   scheduleGoalDeadline(goalId: number, name: string, deadline: Date): void {
