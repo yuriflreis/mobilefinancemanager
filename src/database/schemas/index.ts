@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 11, // Incrementada para fechamento relativo e filtro de faturas
+  version: 12, // Incrementada para subcategorias (parentCategoryId)
   tables: [
     // Users table
     tableSchema({
@@ -27,6 +27,7 @@ export const schemas = appSchema({
         { name: 'type', type: 'number' }, // 1=income, 2=expense
         { name: 'color', type: 'string' },
         { name: 'icon', type: 'string', isOptional: true },
+        { name: 'parent_category_id', type: 'string', isOptional: true, isIndexed: true }, // Para subcategorias
         { name: 'is_default', type: 'boolean' },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },

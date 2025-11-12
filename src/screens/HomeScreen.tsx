@@ -11,10 +11,12 @@ import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import type { Account } from '../database/models/Account';
 import { useTheme } from '../hooks/useTheme';
+import { AccountsBalanceSummary } from '../components/common';
 
 export default function HomeScreen({ navigation }: any) {
   const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
   const [accountsCount, setAccountsCount] = useState(0);
   const [categoriesCount, setCategoriesCount] = useState(0);
@@ -69,23 +71,25 @@ export default function HomeScreen({ navigation }: any) {
           // Não mostrar alerta ao usuário, apenas log
         }
 
-        const accounts = await DatabaseService.getUserAccounts(user.id);
+        const userAccounts = await DatabaseService.getUserAccounts(user.id);
         const categories = await DatabaseService.getUserCategories(user.id);
         const creditCards = await DatabaseService.getUserCreditCards(user.id);
         const goals = await DatabaseService.getUserGoals(user.id, true);
         const recurrences = await DatabaseService.getUserRecurringRules(user.id, true);
         
-        const total = accounts
+        const total = userAccounts
           .filter(acc => acc.includeInTotal)
           .reduce((sum, acc) => sum + acc.currentBalance, 0);
 
+        setAccounts(userAccounts);
         setTotalBalance(total);
-        setAccountsCount(accounts.length);
+        setAccountsCount(userAccounts.length);
         setCategoriesCount(categories.length);
         setCreditCardsCount(creditCards.length);
         setGoalsCount(goals.length);
         setRecurrencesCount(recurrences.length);
       } else {
+        setAccounts([]);
         setTotalBalance(0);
         setAccountsCount(0);
         setCategoriesCount(0);
@@ -117,21 +121,17 @@ export default function HomeScreen({ navigation }: any) {
       </View>
 
       {/* Resumo Financeiro */}
-      <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
-        {loading ? (
+      {loading ? (
+        <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-        ) : (
-          <>
-            <Text style={[styles.summaryLabel, { color: theme.colors.textSecondary }]}>Saldo Total</Text>
-            <Text style={[styles.summaryValue, { color: theme.colors.primary }]}>{formatCurrency(totalBalance)}</Text>
-            <View style={styles.summaryDetails}>
-              <Text style={[styles.summaryDetailText, { color: theme.colors.text }]}>
-                💼 {accountsCount} {accountsCount === 1 ? 'conta' : 'contas'}
-              </Text>
-            </View>
-          </>
-        )}
-      </View>
+        </View>
+      ) : (
+        <AccountsBalanceSummary
+          accounts={accounts}
+          initialExpanded={false}
+          onAccountPress={() => navigation.navigate('Accounts')}
+        />
+      )}
 
       {/* Menu de Navegação */}
       <View style={styles.menuContainer}>

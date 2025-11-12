@@ -8,6 +8,317 @@
 
 ---
 
+# 📖 GUIA DE REFERÊNCIA RÁPIDA
+
+## 📁 Estrutura de Pastas do Projeto
+
+```
+MobileFinanceManager/
+├── src/
+│   ├── assets/               # Imagens e recursos estáticos
+│   ├── components/           # Componentes reutilizáveis
+│   │   ├── common/          # Componentes base (FormInput, MoneyInput, etc)
+│   │   └── *.tsx            # Modais de telas (AccountModal, TransactionModal, etc)
+│   ├── constants/           # Constantes e enums
+│   │   ├── enums.ts        # Tipos: AccountType, TransactionType, etc
+│   │   ├── theme.ts        # Paleta de cores (deprecated)
+│   │   └── themes.ts       # Paletas light/dark (NOVO - Fase 13)
+│   ├── contexts/            # Contextos React
+│   │   └── ThemeContext.tsx # Provider de tema dark/light
+│   ├── database/            # Camada de dados (WatermelonDB)
+│   │   ├── index.ts        # DatabaseService - 70+ métodos CRUD
+│   │   ├── models/         # Models: Account, Transaction, Goal, etc
+│   │   └── schemas/        # Definição do schema do banco (v9)
+│   ├── hooks/               # Hooks customizados
+│   │   └── useTheme.ts     # Hook para acessar tema atual
+│   ├── navigation/          # Navegação do app
+│   │   └── AppNavigator.tsx # Stack/Drawer/Tab Navigator
+│   ├── screens/             # Telas principais (12 telas)
+│   │   ├── HomeScreen.tsx
+│   │   ├── AccountsScreen.tsx
+│   │   ├── TransactionsScreen.tsx
+│   │   ├── CategoriesScreen.tsx
+│   │   ├── CreditCardsScreen.tsx
+│   │   ├── CreditCardBillsScreen.tsx
+│   │   ├── CreditCardDashboardScreen.tsx
+│   │   ├── GoalsScreen.tsx
+│   │   ├── RecurrencesScreen.tsx
+│   │   ├── ReportsScreen.tsx
+│   │   ├── SettingsScreen.tsx
+│   │   └── SplashScreen.tsx
+│   ├── services/            # Serviços do app
+│   │   ├── ExportService.ts       # Backup/export JSON
+│   │   ├── NotificationService.ts # Notificações locais
+│   │   ├── PreferencesService.ts  # Preferências do usuário
+│   │   └── ToastService.ts        # Mensagens toast
+│   └── utils/               # Utilitários
+│       └── currency.ts      # Formatação de moeda
+├── App.tsx                  # Ponto de entrada (com ThemeProvider)
+├── index.js                 # Bootstrap React Native
+└── package.json             # Dependências
+```
+
+---
+
+## 🔑 Arquivos-Chave do Projeto
+
+### **1. Core do Sistema**
+| Arquivo | Descrição | Localização |
+|---------|-----------|-------------|
+| `DatabaseService` | 70+ métodos CRUD, validações, relatórios | `src/database/index.ts` |
+| `App.tsx` | Entry point, ThemeProvider, navegação | Raiz do projeto |
+| `AppNavigator.tsx` | Stack + Drawer + Tab Navigator | `src/navigation/` |
+| `schemas/index.ts` | Schema v9 do banco (8 tabelas) | `src/database/schemas/` |
+
+### **2. Telas Principais (Screens)**
+| Tela | Responsabilidade | Arquivo |
+|------|------------------|---------|
+| `HomeScreen` | Dashboard inicial, resumo geral | `src/screens/HomeScreen.tsx` |
+| `AccountsScreen` | CRUD de contas bancárias | `src/screens/AccountsScreen.tsx` |
+| `TransactionsScreen` | Histórico e filtros de transações | `src/screens/TransactionsScreen.tsx` |
+| `CategoriesScreen` | CRUD de categorias | `src/screens/CategoriesScreen.tsx` |
+| `CreditCardsScreen` | Lista de cartões de crédito | `src/screens/CreditCardsScreen.tsx` |
+| `CreditCardBillsScreen` | Faturas de um cartão específico | `src/screens/CreditCardBillsScreen.tsx` |
+| `CreditCardDashboardScreen` | Dashboard e analytics por cartão | `src/screens/CreditCardDashboardScreen.tsx` |
+| `GoalsScreen` | Metas financeiras | `src/screens/GoalsScreen.tsx` |
+| `RecurrencesScreen` | Transações recorrentes | `src/screens/RecurrencesScreen.tsx` |
+| `ReportsScreen` | Relatórios e gráficos | `src/screens/ReportsScreen.tsx` |
+| `SettingsScreen` | Configurações do app | `src/screens/SettingsScreen.tsx` |
+
+### **3. Modais Principais**
+| Modal | Usado Para | Arquivo |
+|-------|------------|---------|
+| `AccountModal` | Criar/editar conta | `src/components/AccountModal.tsx` |
+| `TransactionModal` | Criar/editar transação | `src/components/TransactionModal.tsx` |
+| `TransferModal` | Transferências entre contas | `src/components/TransferModal.tsx` |
+| `CategoryModal` | Criar/editar categoria | `src/components/CategoryModal.tsx` |
+| `CreditCardModal` | Criar/editar cartão | `src/components/CreditCardModal.tsx` |
+| `CreditCardExpenseModal` | Lançar gasto no cartão | `src/components/CreditCardExpenseModal.tsx` |
+| `InstallmentDetailsModal` | Detalhes de compra parcelada | `src/components/InstallmentDetailsModal.tsx` |
+| `GoalModal` | Criar/editar meta | `src/components/GoalModal.tsx` |
+| `RecurringRuleModal` | Criar/editar recorrência | `src/components/RecurringRuleModal.tsx` |
+| `FiltersModal` | Filtros de transações | `src/components/FiltersModal.tsx` |
+
+### **4. Componentes Base**
+| Componente | Função | Localização |
+|------------|--------|-------------|
+| `FormInput` | Input de texto padrão | `src/components/common/FormInput.tsx` |
+| `MoneyInput` | Input formatado para valores monetários | `src/components/common/MoneyInput.tsx` |
+| `AccountDropdown` | Seletor de contas | `src/components/common/AccountDropdown.tsx` |
+| `ChipSelector` | Seletor de categorias em chips | `src/components/common/ChipSelector.tsx` |
+| `FormButtons` | Botões Salvar/Cancelar | `src/components/common/FormButtons.tsx` |
+| `BaseModal` | Modal base reutilizável | `src/components/common/BaseModal.tsx` |
+
+### **5. Models do Banco (WatermelonDB)**
+| Model | Representa | Arquivo |
+|-------|------------|---------|
+| `User` | Usuário do app | `src/database/models/User.ts` |
+| `Account` | Conta bancária | `src/database/models/Account.ts` |
+| `Category` | Categoria de transação | `src/database/models/Category.ts` |
+| `Transaction` | Transação financeira | `src/database/models/Transaction.ts` |
+| `Goal` | Meta financeira | `src/database/models/Goal.ts` |
+| `RecurringRule` | Regra de recorrência | `src/database/models/RecurringRule.ts` |
+| `CreditCard` | Cartão de crédito | `src/database/models/CreditCard.ts` |
+| `CreditCardBill` | Fatura de cartão | `src/database/models/CreditCardBill.ts` |
+
+### **6. Serviços**
+| Serviço | Responsabilidade | Arquivo |
+|---------|------------------|---------|
+| `DatabaseService` | Toda lógica de CRUD e negócio | `src/database/index.ts` |
+| `ExportService` | Backup/restore JSON | `src/services/ExportService.ts` |
+| `NotificationService` | Notificações locais (Push) | `src/services/NotificationService.ts` |
+| `PreferencesService` | Preferências do usuário | `src/services/PreferencesService.ts` |
+| `ToastService` | Mensagens toast (feedback) | `src/services/ToastService.ts` |
+
+### **7. Sistema de Tema (Dark Mode)**
+| Arquivo | Responsabilidade | Localização |
+|---------|------------------|-------------|
+| `themes.ts` | Paletas light/dark | `src/constants/themes.ts` |
+| `ThemeContext.tsx` | Context Provider de tema | `src/contexts/ThemeContext.tsx` |
+| `useTheme.ts` | Hook para acessar tema | `src/hooks/useTheme.ts` |
+
+---
+
+## 🗺️ Fluxo de Navegação do App
+
+```
+App Inicial (Splash)
+    ↓
+Home (Drawer Navigator)
+    ├── 📊 Dashboard (Tab Navigator)
+    │   ├── Home (visão geral)
+    │   ├── Contas
+    │   ├── Transações
+    │   └── Relatórios
+    ├── 💳 Cartões de Crédito
+    │   ├── Lista de Cartões
+    │   ├── Faturas do Cartão (ao clicar)
+    │   │   └── Detalhes da Fatura
+    │   └── Dashboard do Cartão
+    ├── 🎯 Metas
+    ├── 🔄 Recorrências
+    ├── 🏷️ Categorias
+    └── ⚙️ Configurações
+        ├── Notificações (toggles)
+        ├── Aparência (Dark Mode)
+        └── Backup/Restore
+```
+
+---
+
+## 📋 Convenções e Padrões do Projeto
+
+### **Nomenclatura de Arquivos**
+- **Screens:** `NomeScreen.tsx` (ex: `HomeScreen.tsx`)
+- **Modals:** `NomeModal.tsx` (ex: `AccountModal.tsx`)
+- **Components:** `NomeComponent.tsx` (ex: `BalanceLineChart.tsx`)
+- **Services:** `NomeService.ts` (ex: `ExportService.ts`)
+- **Models:** `Nome.ts` (ex: `Account.ts`)
+- **Hooks:** `useNome.ts` (ex: `useTheme.ts`)
+
+### **Estrutura de Componentes**
+```typescript
+// 1. Imports
+import React, { useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { useTheme } from '../hooks/useTheme';
+
+// 2. Types/Interfaces
+interface Props {
+  title: string;
+}
+
+// 3. Component
+export default function MyComponent({ title }: Props) {
+  const { theme } = useTheme();
+  const [state, setState] = useState();
+
+  // 4. Render
+  return (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Text style={{ color: theme.text }}>{title}</Text>
+    </View>
+  );
+}
+
+// 5. Styles
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+  },
+});
+```
+
+### **Métodos do DatabaseService**
+```typescript
+// Padrão de nomenclatura:
+- get*(): buscar dados
+- create*(): criar registro
+- update*(): atualizar registro
+- delete*(): desativar (soft delete)
+- process*(): processar lógica complexa
+- calculate*(): cálculos
+
+// Exemplos:
+DatabaseService.getUserAccounts(userId)
+DatabaseService.createTransaction(data)
+DatabaseService.updateAccount(id, updates)
+DatabaseService.deleteGoal(id)
+DatabaseService.processRecurringRule(ruleId)
+DatabaseService.calculateBillPeriod(date, card)
+```
+
+### **Validações**
+- **Valores monetários:** Sempre positivos (`isPositiveAmount`)
+- **Datas:** Validar período start < end (`isValidPeriod`)
+- **Contas:** Diferentes em transferências (`areDifferentAccounts`)
+- **Saldo:** Verificar antes de despesa (`hasSufficientBalance`)
+
+### **Estado e Lógica**
+- **Estado local:** `useState` para UI simples
+- **Estado global:** `ThemeContext` para tema
+- **Persistência:** `AsyncStorage` para preferências
+- **Banco:** `WatermelonDB` para dados transacionais
+- **Feedback:** `ToastService` para confirmações
+
+### **Dark Mode**
+```typescript
+// Como usar o tema:
+import { useTheme } from '../hooks/useTheme';
+
+function MyScreen() {
+  const { theme, isDark, toggleTheme } = useTheme();
+  
+  return (
+    <View style={{ backgroundColor: theme.background }}>
+      <Text style={{ color: theme.text }}>Hello</Text>
+    </View>
+  );
+}
+```
+
+---
+
+## 🔍 Como Encontrar Funcionalidades Específicas
+
+### **Onde estão as validações?**
+→ `src/database/index.ts` - Objeto `Validations` (linhas 70-100)
+
+### **Onde estão os métodos de CRUD de contas?**
+→ `src/database/index.ts` - Seção "CONTAS" (linhas 120-250)
+
+### **Onde ficam as transações de cartão?**
+→ `src/database/index.ts` - Seção "CARTÕES DE CRÉDITO" (linhas 1500+)
+
+### **Onde está o sistema de parcelas?**
+→ `src/database/index.ts` - Método `createInstallmentPurchase()` (linha ~1600)
+
+### **Onde está a lógica de relatórios?**
+→ `src/database/index.ts` - Seção "RELATÓRIOS E ANÁLISES" (linhas 900-1200)
+
+### **Onde estão as notificações?**
+→ `src/services/NotificationService.ts` (completo)
+
+### **Onde está o backup/restore?**
+→ `src/services/ExportService.ts` + `DatabaseService.restoreFromBackup()`
+
+### **Onde ficam os modais?**
+→ `src/components/` - Arquivos `*Modal.tsx` (11 modais)
+
+### **Onde estão os gráficos?**
+→ `src/components/ExpensesPieChart.tsx` (Pizza)
+→ `src/components/MonthlyBarChart.tsx` (Barras)
+→ `src/components/BalanceLineChart.tsx` (Linha)
+
+---
+
+## 🎯 Arquivos Mais Modificados no Desenvolvimento
+
+1. **`src/database/index.ts`** - 90% das implementações
+2. **`src/screens/CreditCardsScreen.tsx`** - Funcionalidades de cartão
+3. **`src/screens/SettingsScreen.tsx`** - Configurações e toggles
+4. **`src/components/CreditCardExpenseModal.tsx`** - Lançar gastos
+5. **`src/services/NotificationService.ts`** - Sistema de lembretes
+
+---
+
+## 📝 Checklist Rápido para Novas Implementações
+
+- [ ] Adicionar método no `DatabaseService` se necessário
+- [ ] Criar/modificar screen em `src/screens/`
+- [ ] Criar modal em `src/components/` se for CRUD
+- [ ] Adicionar navegação em `AppNavigator.tsx`
+- [ ] Aplicar tema usando `useTheme()` hook
+- [ ] Validar dados antes de salvar
+- [ ] Adicionar feedback com `ToastService`
+- [ ] Testar em modo light e dark
+- [ ] Verificar impacto em relatórios
+- [ ] Atualizar este guia se criar nova estrutura
+
+---
+
+# 📚 HISTÓRICO DE IMPLEMENTAÇÕES
+
 ## 🎉 **GRANDE ATUALIZAÇÃO - DARK MODE COMPLETO!** (08/11/2025)
 
 ### ✅ FASE 13 - Dark Mode (100% COMPLETA!)

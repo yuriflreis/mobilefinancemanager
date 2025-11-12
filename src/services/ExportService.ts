@@ -308,6 +308,7 @@ export const ExportService = {
             type: c.type,
             color: c.color,
             icon: c.icon,
+            parentCategoryId: c.parentCategoryId,
             isDefault: c.isDefault,
           })),
           transactions: transactions.map(t => ({

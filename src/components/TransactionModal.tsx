@@ -16,7 +16,7 @@ import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../consta
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
-import ChipSelector from './common/ChipSelector';
+import { CategoryDropdown } from './common';
 import AccountDropdown from './common/AccountDropdown';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
@@ -250,20 +250,13 @@ export default function TransactionModal({
       />
 
       {filteredCategories.length > 0 && (
-        <ChipSelector
+        <CategoryDropdown
           label="Categoria (opcional)"
-          items={filteredCategories.map(cat => ({
-            id: cat.id,
-            label: cat.name,
-            icon: cat.icon,
-            color: cat.color,
-          }))}
-          selectedId={selectedCategory}
+          categories={filteredCategories}
+          selectedCategoryId={selectedCategory}
           onSelect={setSelectedCategory}
-          showAll
-          allLabel="Sem categoria"
-          collapsible={true}
-          initialVisibleItems={3}
+          allowEmpty={true}
+          emptyLabel="Sem categoria"
         />
       )}
 

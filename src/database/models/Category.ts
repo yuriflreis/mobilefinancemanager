@@ -17,6 +17,7 @@ export default class Category extends Model {
   @field('type') type!: number;
   @field('color') color!: string;
   @field('icon') icon?: string;
+  @field('parent_category_id') parentCategoryId?: string;
   @field('is_default') isDefault!: boolean;
   @field('sync_status') syncStatus!: number;
 
@@ -37,5 +38,13 @@ export default class Category extends Model {
 
   get isExpense(): boolean {
     return this.type === CategoryType.EXPENSE;
+  }
+
+  get isSubcategory(): boolean {
+    return !!this.parentCategoryId;
+  }
+
+  get isMainCategory(): boolean {
+    return !this.parentCategoryId;
   }
 }

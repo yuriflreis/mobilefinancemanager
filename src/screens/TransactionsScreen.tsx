@@ -18,8 +18,8 @@ import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import TransferModal from '../components/TransferModal';
 import MoneyInput from '../components/common/MoneyInput';
 import FormInput from '../components/common/FormInput';
-import ChipSelector from '../components/common/ChipSelector';
 import AccountDropdown from '../components/common/AccountDropdown';
+import { AccountsBalanceSummary, CategoryDropdown } from '../components/common';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -622,6 +622,11 @@ export default function TransactionsScreen({ navigation }: any) {
           removeClippedSubviews={true}
           ListHeaderComponent={
             <>
+              <AccountsBalanceSummary
+                accounts={accounts}
+                initialExpanded={false}
+              />
+
               <View style={styles.resultInfo}>
                 <Text style={styles.resultText}>
                   {filteredTransactions.length}{' '}
@@ -837,30 +842,23 @@ export default function TransactionsScreen({ navigation }: any) {
                 </TouchableOpacity>
               </View>
 
-              {filteredCategories.length > 0 && (
-                <ChipSelector
-                  label="Categoria (opcional)"
-                  items={filteredCategories.map(cat => ({
-                    id: cat.id,
-                    label: cat.name,
-                    icon: cat.icon,
-                    color: cat.color,
-                  }))}
-                  selectedId={selectedCategory}
-                  onSelect={setSelectedCategory}
-                  showAll
-                  allLabel="Sem categoria"
-                  collapsible={true}
-                  initialVisibleItems={3}
-                />
-              )}
-
               <AccountDropdown
                 label="Conta"
                 accounts={accounts}
                 selectedAccountId={selectedAccount}
                 onSelect={setSelectedAccount}
               />
+
+              {filteredCategories.length > 0 && (
+                <CategoryDropdown
+                  label="Categoria (opcional)"
+                  categories={filteredCategories}
+                  selectedCategoryId={selectedCategory}
+                  onSelect={setSelectedCategory}
+                  allowEmpty={true}
+                  emptyLabel="Sem categoria"
+                />
+              )}
 
               {/* MUDANÇA: Substituído TextInput por MoneyInput */}
               <MoneyInput

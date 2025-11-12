@@ -23,7 +23,7 @@ import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
-import ChipSelector from './common/ChipSelector';
+import { CategoryDropdown, CreditCardDropdown } from './common';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 
@@ -435,35 +435,22 @@ export default function CreditCardExpenseModal({
         </View>
       )}
 
-      <Text style={[styles.label, { color: theme.colors.text }]}>Cartão de Crédito *</Text>
-      <ChipSelector
-        items={creditCards.map(card => ({
-          id: card.id,
-          label: card.displayName,
-          color: card.color,
-        }))}
-        selectedId={selectedCardId}
+      <CreditCardDropdown
+        label="Cartão de Crédito *"
+        creditCards={creditCards}
+        selectedCardId={selectedCardId}
         onSelect={setSelectedCardId}
       />
 
       {categories.length > 0 && (
-        <>
-          <Text style={[styles.label, { color: theme.colors.text }]}>Categoria (opcional)</Text>
-          <ChipSelector
-            items={[
-              { id: '', label: 'Sem categoria', color: '#9E9E9E' },
-              ...categories.map(cat => ({
-                id: cat.id,
-                label: `${cat.icon} ${cat.name}`,
-                color: cat.color,
-              })),
-            ]}
-            selectedId={selectedCategoryId}
-            onSelect={setSelectedCategoryId}
-            collapsible={true}
-            initialVisibleItems={3}
-          />
-        </>
+        <CategoryDropdown
+          label="Categoria (opcional)"
+          categories={categories}
+          selectedCategoryId={selectedCategoryId}
+          onSelect={setSelectedCategoryId}
+          allowEmpty={true}
+          emptyLabel="Sem categoria"
+        />
       )}
 
       <MoneyInput

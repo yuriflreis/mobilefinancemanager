@@ -18,7 +18,7 @@ import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../consta
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
-import ChipSelector from './common/ChipSelector';
+import { AccountDropdown, CategoryDropdown, CreditCardDropdown } from './common';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
@@ -430,44 +430,29 @@ export default function RecurringRuleModal({
         />
 
         {isCardRecurrence ? (
-          <ChipSelector
+          <CreditCardDropdown
             label="Cartão de Crédito *"
-            items={creditCards.map(card => ({
-              id: card.id,
-              label: card.displayName,
-              color: card.color,
-            }))}
-            selectedId={selectedCard}
+            creditCards={creditCards}
+            selectedCardId={selectedCard}
             onSelect={setSelectedCard}
           />
         ) : (
-          <ChipSelector
+          <AccountDropdown
             label="Conta *"
-            items={accounts.map(acc => ({
-              id: acc.id,
-              label: acc.name,
-              color: acc.color,
-            }))}
-            selectedId={selectedAccount}
+            accounts={accounts}
+            selectedAccountId={selectedAccount}
             onSelect={setSelectedAccount}
           />
         )}
 
         {filteredCategories.length > 0 && (
-          <ChipSelector
+          <CategoryDropdown
             label="Categoria (opcional)"
-            items={filteredCategories.map(cat => ({
-              id: cat.id,
-              label: cat.name,
-              icon: cat.icon,
-              color: cat.color,
-            }))}
-            selectedId={selectedCategory}
+            categories={filteredCategories}
+            selectedCategoryId={selectedCategory}
             onSelect={setSelectedCategory}
-            showAll
-            allLabel="Sem categoria"
-            collapsible={true}
-            initialVisibleItems={3}
+            allowEmpty={true}
+            emptyLabel="Sem categoria"
           />
         )}
 

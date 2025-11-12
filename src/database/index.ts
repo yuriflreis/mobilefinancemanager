@@ -3233,22 +3233,31 @@ export const DatabaseService = {
         });
 
         // Restaurar categories (apenas as customizadas)
+        // FASE 1: Restaurar categorias PRINCIPAIS primeiro (sem parentCategoryId)
         const customCategories = backup.data.categories.filter(
           (c: any) => !c.isDefault,
         );
-        for (const catData of customCategories) {
+        
+        const mainCategories = customCategories.filter(
+          (c: any) => !c.parentCategoryId
+        );
+        
+        console.log(`📥 Restaurando ${mainCategories.length} categorias principais...`);
+        
+        for (const catData of mainCategories) {
           await database.get<Category>('categories').create(category => {
             category.userId = userId;
             category.name = catData.name;
             category.type = catData.type;
             category.color = catData.color;
             category.icon = catData.icon;
+            category.parentCategoryId = undefined;
             category.isDefault = false;
             category.syncStatus = 1;
           });
         }
 
-        // Mapear IDs de categorias
+        // Mapear IDs de categorias PRINCIPAIS
         const allCategories = await database
           .get<Category>('categories')
           .query(Q.where('user_id', userId))
@@ -3257,12 +3266,55 @@ export const DatabaseService = {
         const categoryIdMap = new Map();
         backup.data.categories.forEach((oldCat: any) => {
           const newCat = allCategories.find(
-            c => c.name === oldCat.name && c.type === oldCat.type,
+            c => c.name === oldCat.name && c.type === oldCat.type && !c.parentCategoryId,
           );
           if (newCat) {
             categoryIdMap.set(oldCat.id, newCat.id);
           }
         });
+        
+        // FASE 2: Restaurar SUBCATEGORIAS (com parentCategoryId)
+        const subcategories = customCategories.filter(
+          (c: any) => c.parentCategoryId
+        );
+        
+        if (subcategories.length > 0) {
+          console.log(`📥 Restaurando ${subcategories.length} subcategorias...`);
+          
+          for (const catData of subcategories) {
+            const newParentId = categoryIdMap.get(catData.parentCategoryId);
+            
+            if (newParentId) {
+              await database.get<Category>('categories').create(category => {
+                category.userId = userId;
+                category.name = catData.name;
+                category.type = catData.type;
+                category.color = catData.color;
+                category.icon = catData.icon;
+                category.parentCategoryId = newParentId;
+                category.isDefault = false;
+                category.syncStatus = 1;
+              });
+            } else {
+              console.warn(`⚠️ Categoria pai não encontrada para: ${catData.name}`);
+            }
+          }
+          
+          // Atualizar mapa com subcategorias também
+          const allCategoriesUpdated = await database
+            .get<Category>('categories')
+            .query(Q.where('user_id', userId))
+            .fetch();
+          
+          subcategories.forEach((oldCat: any) => {
+            const newCat = allCategoriesUpdated.find(
+              c => c.name === oldCat.name && c.type === oldCat.type && c.parentCategoryId,
+            );
+            if (newCat) {
+              categoryIdMap.set(oldCat.id, newCat.id);
+            }
+          });
+        }
 
         // Restaurar goals
         for (const goalData of backup.data.goals) {
