@@ -14,11 +14,14 @@ import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../consta
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
+import { CategoryDropdown } from './common';
 import { ToastService } from '../services/ToastService';
+import { useTheme } from '../hooks/useTheme';
 
 interface CategoryModalProps {
   visible: boolean;
   category: Category | null;
+  categories: Category[];
   onClose: () => void;
   onSave: () => void;
 }
@@ -36,11 +39,13 @@ const ICONS = [
   '🎵', '🏋️', '🐶', '🌟', '💡', '📦',
 ];
 
-export default function CategoryModal({ visible, category, onClose, onSave }: CategoryModalProps) {
+export default function CategoryModal({ visible, category, categories, onClose, onSave }: CategoryModalProps) {
+  const { theme } = useTheme();
   const [name, setName] = useState('');
   const [type, setType] = useState(CategoryType.EXPENSE);
   const [color, setColor] = useState('#FF6B6B');
   const [icon, setIcon] = useState('📌');
+  const [parentCategoryId, setParentCategoryId] = useState<string>('');
   const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
@@ -49,6 +54,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
       setType(category.type);
       setColor(category.color);
       setIcon(category.icon || '📌');
+      setParentCategoryId(category.parentCategoryId || '');
     } else {
       resetForm();
     }
@@ -59,6 +65,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
     setType(CategoryType.EXPENSE);
     setColor('#FF6B6B');
     setIcon('📌');
+    setParentCategoryId('');
   }, []);
 
   const validateForm = useCallback(() => {
@@ -87,6 +94,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
           name: name.trim(),
           color,
           icon,
+          parentCategoryId: parentCategoryId || undefined,
         });
 
         ToastService.success('Categoria atualizada!');
@@ -104,6 +112,7 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
           type,
           color,
           icon,
+          parentCategoryId: parentCategoryId || undefined,
         });
 
         ToastService.success('Categoria criada!');
@@ -114,11 +123,12 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
       resetForm();
     } catch (error) {
       console.error('❌ Erro ao salvar categoria:', error);
-      ToastService.error('Não foi possível salvar a categoria');
+      const errorMessage = error instanceof Error ? error.message : 'Não foi possível salvar a categoria';
+      ToastService.error(errorMessage);
     } finally {
       setLoading(false);
     }
-  }, [category, name, type, color, icon, validateForm, onSave, onClose, resetForm]);
+  }, [category, name, type, color, icon, parentCategoryId, validateForm, onSave, onClose, resetForm]);
 
   const handleDelete = useCallback(async () => {
     if (!category) return;
@@ -158,6 +168,21 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
     resetForm();
   }, [onClose, resetForm]);
 
+  const getAvailableParentCategories = useCallback(() => {
+    return categories.filter(cat => {
+      // Não pode ser subcategoria (apenas categorias principais)
+      if (cat.parentCategoryId) return false;
+      
+      // Não pode selecionar a própria categoria como pai
+      if (category && cat.id === category.id) return false;
+      
+      // Deve ser do mesmo tipo
+      if (cat.type !== type) return false;
+      
+      return true;
+    });
+  }, [categories, category, type]);
+
   return (
     <BaseModal
       visible={visible}
@@ -171,6 +196,17 @@ export default function CategoryModal({ visible, category, onClose, onSave }: Ca
         onChangeText={setName}
         maxLength={50}
       />
+
+      {getAvailableParentCategories().length > 0 && (
+        <CategoryDropdown
+          label="Categoria Pai (opcional)"
+          categories={getAvailableParentCategories()}
+          selectedCategoryId={parentCategoryId}
+          onSelect={setParentCategoryId}
+          allowEmpty={true}
+          emptyLabel="Categoria principal"
+        />
+      )}
 
       {!category && (
         <>

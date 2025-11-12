@@ -235,6 +235,7 @@ export default function CategoriesScreen({ navigation }: any) {
       <CategoryModal
         visible={modalVisible}
         category={selectedCategory}
+        categories={categories}
         onClose={handleCloseModal}
         onSave={handleSaveCategory}
       />

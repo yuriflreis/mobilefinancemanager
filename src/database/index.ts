@@ -354,7 +354,25 @@ export const DatabaseService = {
     type: number;
     color: string;
     icon?: string;
+    parentCategoryId?: string;
   }): Promise<Category> {
+    // Validações de subcategoria
+    if (categoryData.parentCategoryId) {
+      const parentCategory = await database
+        .get<Category>('categories')
+        .find(categoryData.parentCategoryId);
+
+      // Validação 1: Não permitir subcategoria de subcategoria
+      if (parentCategory.parentCategoryId) {
+        throw new Error('Não é possível criar subcategoria de subcategoria. Apenas categorias principais podem ter subcategorias.');
+      }
+
+      // Validação 2: Tipos devem ser iguais
+      if (parentCategory.type !== categoryData.type) {
+        throw new Error('A subcategoria deve ter o mesmo tipo da categoria pai (receita ou despesa).');
+      }
+    }
+
     return await database.write(async () => {
       return await database.get<Category>('categories').create(cat => {
         cat.userId = categoryData.userId;
@@ -362,6 +380,7 @@ export const DatabaseService = {
         cat.type = categoryData.type;
         cat.color = categoryData.color;
         cat.icon = categoryData.icon || '📌';
+        cat.parentCategoryId = categoryData.parentCategoryId;
         cat.isDefault = false;
         cat.syncStatus = 1;
       });
@@ -374,8 +393,37 @@ export const DatabaseService = {
       name?: string;
       color?: string;
       icon?: string;
+      parentCategoryId?: string;
     },
   ): Promise<Category> {
+    // Validações de subcategoria
+    if (updates.parentCategoryId !== undefined) {
+      const category = await database
+        .get<Category>('categories')
+        .find(categoryId);
+
+      if (updates.parentCategoryId) {
+        const parentCategory = await database
+          .get<Category>('categories')
+          .find(updates.parentCategoryId);
+
+        // Validação 1: Não permitir subcategoria de subcategoria
+        if (parentCategory.parentCategoryId) {
+          throw new Error('Não é possível criar subcategoria de subcategoria. Apenas categorias principais podem ter subcategorias.');
+        }
+
+        // Validação 2: Tipos devem ser iguais
+        if (parentCategory.type !== category.type) {
+          throw new Error('A subcategoria deve ter o mesmo tipo da categoria pai (receita ou despesa).');
+        }
+
+        // Validação 3: Não pode ser pai de si mesma
+        if (updates.parentCategoryId === categoryId) {
+          throw new Error('Uma categoria não pode ser pai de si mesma.');
+        }
+      }
+    }
+
     return await database.write(async () => {
       const category = await database
         .get<Category>('categories')
@@ -384,6 +432,7 @@ export const DatabaseService = {
         if (updates.name !== undefined) category.name = updates.name;
         if (updates.color !== undefined) category.color = updates.color;
         if (updates.icon !== undefined) category.icon = updates.icon;
+        if (updates.parentCategoryId !== undefined) category.parentCategoryId = updates.parentCategoryId || undefined;
         category.syncStatus = 1;
       });
       return category;
@@ -3232,6 +3281,9 @@ export const DatabaseService = {
           }
         });
 
+        // Inicializar cardIdMap antecipadamente
+        const cardIdMap = new Map();
+
         // Restaurar categories (apenas as customizadas)
         // FASE 1: Restaurar categorias PRINCIPAIS primeiro (sem parentCategoryId)
         const customCategories = backup.data.categories.filter(
@@ -3390,7 +3442,6 @@ export const DatabaseService = {
           console.log('✅ Recorrências restauradas');
         }
 
-        const cardIdMap = new Map();
         // Restaurar cartões de crédito (se existir no backup)
         if (backup.data.creditCards && backup.data.creditCards.length > 0) {
           console.log(
@@ -3421,7 +3472,6 @@ export const DatabaseService = {
             .query(Q.where('user_id', userId), Q.where('is_active', true))
             .fetch();
 
-          //const cardIdMap = new Map();
           backup.data.creditCards.forEach((oldCard: any, index: number) => {
             if (newCards[index]) {
               cardIdMap.set(oldCard.id, newCards[index].id);
