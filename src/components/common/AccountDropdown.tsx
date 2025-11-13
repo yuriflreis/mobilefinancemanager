@@ -26,12 +26,17 @@ export default function AccountDropdown({
 }: AccountDropdownProps) {
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
+  const [showValues, setShowValues] = useState(false); // Por padrão, valores ocultos
 
   const selectedAccount = accounts.find(acc => acc.id === selectedAccountId);
 
   const handleSelect = (accountId: string) => {
     onSelect(accountId);
     setIsOpen(false);
+  };
+
+  const formatValue = (value: string) => {
+    return showValues ? value : '••••';
   };
 
   const renderAccount = ({ item }: { item: Account }) => {
@@ -58,7 +63,7 @@ export default function AccountDropdown({
             {item.name}
           </Text>
           <Text style={[styles.accountBalance, { color: theme.colors.textSecondary }]}>
-            {item.formattedBalance}
+            {formatValue(item.formattedBalance)}
           </Text>
         </View>
         {isSelected && (
@@ -96,7 +101,7 @@ export default function AccountDropdown({
                 {selectedAccount.name}
               </Text>
               <Text style={[styles.selectedBalance, { color: theme.colors.textSecondary }]}>
-                {selectedAccount.formattedBalance}
+                {formatValue(selectedAccount.formattedBalance)}
               </Text>
             </View>
             <Text style={[styles.arrow, { color: theme.colors.textSecondary }]}>▼</Text>
@@ -124,9 +129,20 @@ export default function AccountDropdown({
               <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
                 Selecionar Conta
               </Text>
-              <TouchableOpacity onPress={() => setIsOpen(false)}>
-                <Text style={[styles.closeButton, { color: theme.colors.textSecondary }]}>✕</Text>
-              </TouchableOpacity>
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  style={styles.eyeButton}
+                  onPress={() => setShowValues(!showValues)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.eyeIcon}>
+                    {showValues ? '👁️' : '🙈'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setIsOpen(false)}>
+                  <Text style={[styles.closeButton, { color: theme.colors.textSecondary }]}>✕</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             
             <FlatList
@@ -207,6 +223,17 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.bold,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  eyeButton: {
+    padding: 4,
+  },
+  eyeIcon: {
+    fontSize: 22,
   },
   closeButton: {
     fontSize: 24,

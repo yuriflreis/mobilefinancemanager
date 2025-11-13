@@ -999,19 +999,17 @@ export const DatabaseService = {
       // Agrupar por categoria (INCLUINDO cartões de crédito)
       const grouped: { [key: string]: { total: number; fromAccount: number; fromCard: number } } = {};
       let withoutCategory = { total: 0, fromAccount: 0, fromCard: 0 };
-      let billPayments = { total: 0, fromAccount: 0, fromCard: 0 }; // ✅ NOVO: Categoria virtual para pagamentos de fatura
+      let billPayments = { total: 0, fromAccount: 0, fromCard: 0 };
 
       expenses.forEach(txn => {
         const amount = txn.amount;
         const isCard = !!txn.creditCardId;
         
-        // ✅ NOVO: Identificar pagamentos de fatura pela descrição
         const description = txn.description.toLowerCase();
         const isBillPayment = (description.includes('pagamento') && description.includes('fatura')) ||
                               (description.includes('pgto') && description.includes('fatura'));
 
         if (isBillPayment) {
-          // Agrupar em categoria virtual de pagamento de fatura
           billPayments.total += amount;
           if (isCard) {
             billPayments.fromCard += amount;
@@ -1038,32 +1036,83 @@ export const DatabaseService = {
         }
       });
 
-      // Converter para array com informações da categoria
-      const result = Object.entries(grouped).map(([categoryId, amounts]) => {
+      // ✅ NOVO: Agrupar por categoria pai
+      const parentGroups: { [key: string]: any } = {};
+      const standaloneCategories: any[] = [];
+
+      Object.entries(grouped).forEach(([categoryId, amounts]) => {
         const category = categoryMap.get(categoryId);
-        return {
+        if (!category) return;
+
+        const categoryData = {
           categoryId,
-          categoryName: category?.name || 'Desconhecida',
-          categoryIcon: category?.icon || '📌',
-          categoryColor: category?.color || '#9E9E9E',
-          amount: Math.round(amounts.total * 100) / 100, // ✅ Arredondar
-          fromAccount: Math.round(amounts.fromAccount * 100) / 100, // ✅ Arredondar
-          fromCard: Math.round(amounts.fromCard * 100) / 100, // ✅ Arredondar
-          percentage: 0, // Será calculado depois
+          categoryName: category.name,
+          categoryIcon: category.icon,
+          categoryColor: category.color,
+          amount: Math.round(amounts.total * 100) / 100,
+          fromAccount: Math.round(amounts.fromAccount * 100) / 100,
+          fromCard: Math.round(amounts.fromCard * 100) / 100,
+          percentage: 0,
         };
+
+        // Se tem categoria pai, agrupar
+        if (category.parentCategoryId) {
+          const parentId = category.parentCategoryId;
+          const parent = categoryMap.get(parentId);
+          
+          if (parent) {
+            if (!parentGroups[parentId]) {
+              // Inicializar grupo com dados da categoria pai
+              const parentAmount = grouped[parentId];
+              parentGroups[parentId] = {
+                categoryId: parentId,
+                categoryName: parent.name,
+                categoryIcon: parent.icon,
+                categoryColor: parent.color,
+                amount: parentAmount ? Math.round(parentAmount.total * 100) / 100 : 0,
+                fromAccount: parentAmount ? Math.round(parentAmount.fromAccount * 100) / 100 : 0,
+                fromCard: parentAmount ? Math.round(parentAmount.fromCard * 100) / 100 : 0,
+                percentage: 0,
+                subcategories: [],
+                hasSubcategories: true,
+              };
+            }
+            
+            // Adicionar subcategoria ao grupo
+            parentGroups[parentId].subcategories.push(categoryData);
+            
+            // Somar valores da subcategoria ao total do pai
+            parentGroups[parentId].amount += categoryData.amount;
+            parentGroups[parentId].fromAccount += categoryData.fromAccount;
+            parentGroups[parentId].fromCard += categoryData.fromCard;
+          } else {
+            // Categoria pai não encontrada, tratar como standalone
+            standaloneCategories.push(categoryData);
+          }
+        } else {
+          // Categoria sem pai
+          // Verificar se já foi adicionada como grupo (tem subcategorias)
+          if (!parentGroups[categoryId]) {
+            standaloneCategories.push(categoryData);
+          }
+        }
       });
 
-      // ✅ NOVO: Adicionar "Pagto Fatura Cartão" se houver
+      // Converter grupos para array
+      const result = [...Object.values(parentGroups), ...standaloneCategories];
+
+      // Adicionar "Pagto Fatura Cartão" se houver
       if (billPayments.total > 0) {
         result.push({
           categoryId: 'bill_payment',
           categoryName: 'Pagto Fatura Cartão',
           categoryIcon: '💳',
           categoryColor: '#9C27B0',
-          amount: Math.round(billPayments.total * 100) / 100, // ✅ Arredondar
-          fromAccount: Math.round(billPayments.fromAccount * 100) / 100, // ✅ Arredondar
-          fromCard: Math.round(billPayments.fromCard * 100) / 100, // ✅ Arredondar
+          amount: Math.round(billPayments.total * 100) / 100,
+          fromAccount: Math.round(billPayments.fromAccount * 100) / 100,
+          fromCard: Math.round(billPayments.fromCard * 100) / 100,
           percentage: 0,
+          hasSubcategories: false,
         });
       }
 
@@ -1074,10 +1123,11 @@ export const DatabaseService = {
           categoryName: 'Sem Categoria',
           categoryIcon: '📦',
           categoryColor: '#9E9E9E',
-          amount: Math.round(withoutCategory.total * 100) / 100, // ✅ Arredondar
-          fromAccount: Math.round(withoutCategory.fromAccount * 100) / 100, // ✅ Arredondar
-          fromCard: Math.round(withoutCategory.fromCard * 100) / 100, // ✅ Arredondar
+          amount: Math.round(withoutCategory.total * 100) / 100,
+          fromAccount: Math.round(withoutCategory.fromAccount * 100) / 100,
+          fromCard: Math.round(withoutCategory.fromCard * 100) / 100,
           percentage: 0,
+          hasSubcategories: false,
         });
       }
 
@@ -1085,6 +1135,12 @@ export const DatabaseService = {
       const total = result.reduce((sum, item) => sum + item.amount, 0);
       result.forEach(item => {
         item.percentage = total > 0 ? (item.amount / total) * 100 : 0;
+        // Calcular percentual das subcategorias também
+        if (item.subcategories) {
+          item.subcategories.forEach((sub: any) => {
+            sub.percentage = total > 0 ? (sub.amount / total) * 100 : 0;
+          });
+        }
       });
 
       // Ordenar por valor decrescente

@@ -24,6 +24,7 @@ export default function AccountsBalanceSummary({
 }: AccountsBalanceSummaryProps) {
   const { theme } = useTheme();
   const [isExpanded, setIsExpanded] = useState(initialExpanded);
+  const [showValues, setShowValues] = useState(false); // Por padrão, valores ocultos
 
   const activeAccounts = showInactive 
     ? accounts 
@@ -40,6 +41,10 @@ export default function AccountsBalanceSummary({
       style: 'currency',
       currency: 'BRL',
     }).format(value);
+  };
+
+  const formatValue = (value: number) => {
+    return showValues ? formatCurrency(value) : 'R$ ••••';
   };
 
   const toggleExpand = () => {
@@ -60,7 +65,7 @@ export default function AccountsBalanceSummary({
               Saldo Total
             </Text>
             <Text style={[styles.totalValue, { color: theme.colors.text }]}>
-              {formatCurrency(totalBalance)}
+              {formatValue(totalBalance)}
             </Text>
             <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
               {activeAccounts.length} {activeAccounts.length === 1 ? 'conta' : 'contas'}
@@ -72,9 +77,23 @@ export default function AccountsBalanceSummary({
             </Text>
           </View>
         </View>
-        <Text style={[styles.arrow, { color: theme.colors.textSecondary }]}>
-          {isExpanded ? '▲' : '▼'}
-        </Text>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={(e) => {
+              e.stopPropagation(); // Evita toggle do expand
+              setShowValues(!showValues);
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.eyeIcon}>
+              {showValues ? '👁️' : '🙈'}
+            </Text>
+          </TouchableOpacity>
+          <Text style={[styles.arrow, { color: theme.colors.textSecondary }]}>
+            {isExpanded ? '▲' : '▼'}
+          </Text>
+        </View>
       </TouchableOpacity>
 
       {isExpanded && (
@@ -105,9 +124,9 @@ export default function AccountsBalanceSummary({
                     },
                   ]}
                 >
-                  {formatCurrency(account.currentBalance)}
+                  {formatValue(account.currentBalance)}
                 </Text>
-                {account.currentBalance < 0 && (
+                {account.currentBalance < 0 && showValues && (
                   <Text style={styles.warningIcon}>⚠️</Text>
                 )}
               </View>
@@ -163,6 +182,17 @@ const styles = StyleSheet.create({
   warning: {
     color: '#F44336',
     fontWeight: FontWeights.semibold,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyeButton: {
+    padding: 4,
+  },
+  eyeIcon: {
+    fontSize: 22,
   },
   arrow: {
     fontSize: 20,

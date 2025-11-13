@@ -24,6 +24,7 @@ export default function ReportsScreen({ navigation }: any) {
   const [user, setUser] = useState<User | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
   const [monthlyReport, setMonthlyReport] = useState<any>(null);
   const [expensesByCategory, setExpensesByCategory] = useState<any[]>([]);
@@ -137,6 +138,17 @@ export default function ReportsScreen({ navigation }: any) {
 
     setSelectedMonth(newMonth);
     setSelectedYear(newYear);
+    setExpandedCategories(new Set()); // Limpar expansões ao mudar de mês
+  };
+
+  const toggleCategory = (categoryId: string) => {
+    const newExpanded = new Set(expandedCategories);
+    if (newExpanded.has(categoryId)) {
+      newExpanded.delete(categoryId);
+    } else {
+      newExpanded.add(categoryId);
+    }
+    setExpandedCategories(newExpanded);
   };
 
   const handleExportReport = async () => {
@@ -293,42 +305,111 @@ export default function ReportsScreen({ navigation }: any) {
               <ExpensesPieChart data={expensesByCategory} />
               
               <View style={styles.categoryCard}>
-                {expensesByCategory.map((item, index) => (
-                  <View key={index} style={styles.categoryItem}>
-                    <View style={styles.categoryHeader}>
-                      <View style={[styles.categoryIcon, { backgroundColor: item.categoryColor }]}>
-                        <Text style={styles.categoryEmoji}>{item.categoryIcon}</Text>
-                      </View>
-                      <View style={styles.categoryInfo}>
-                        <Text style={styles.categoryName}>{item.categoryName}</Text>
-                        <Text style={styles.categoryPercentage}>
-                          {item.percentage.toFixed(1)}%
-                        </Text>
-                        {/* Mostrar breakdown por tipo de pagamento */}
-                        {(item.fromAccount > 0 || item.fromCard > 0) && (
-                          <Text style={styles.categoryBreakdown}>
-                            {item.fromAccount > 0 && `💵 ${formatCurrency(item.fromAccount)}`}
-                            {item.fromAccount > 0 && item.fromCard > 0 && ' • '}
-                            {item.fromCard > 0 && `💳 ${formatCurrency(item.fromCard)}`}
-                          </Text>
-                        )}
-                      </View>
-                      <Text style={styles.categoryAmount}>{formatCurrency(item.amount)}</Text>
+                {expensesByCategory.map((item, index) => {
+                  const isExpanded = expandedCategories.has(item.categoryId);
+                  const hasSubcategories = item.hasSubcategories && item.subcategories && item.subcategories.length > 0;
+                  
+                  return (
+                    <View key={index}>
+                      {/* Categoria Principal */}
+                      <TouchableOpacity
+                        style={styles.categoryItem}
+                        onPress={() => hasSubcategories ? toggleCategory(item.categoryId) : null}
+                        activeOpacity={hasSubcategories ? 0.7 : 1}
+                      >
+                        <View style={styles.categoryHeader}>
+                          {hasSubcategories && (
+                            <Text style={styles.expandIcon}>
+                              {isExpanded ? '▼' : '▶'}
+                            </Text>
+                          )}
+                          <View style={[styles.categoryIcon, { backgroundColor: item.categoryColor }]}>
+                            <Text style={styles.categoryEmoji}>{item.categoryIcon}</Text>
+                          </View>
+                          <View style={[styles.categoryInfo, !hasSubcategories && styles.categoryInfoNoToggle]}>
+                            <Text style={[styles.categoryName, { color: theme.colors.text }]}>
+                              {item.categoryName}
+                              {hasSubcategories && (
+                                <Text style={[styles.subcategoryCount, { color: theme.colors.textSecondary }]}>
+                                  {' '}({item.subcategories.length})
+                                </Text>
+                              )}
+                            </Text>
+                            <Text style={[styles.categoryPercentage, { color: theme.colors.textSecondary }]}>
+                              {item.percentage.toFixed(1)}%
+                            </Text>
+                            {/* Mostrar breakdown por tipo de pagamento */}
+                            {(item.fromAccount > 0 || item.fromCard > 0) && (
+                              <Text style={[styles.categoryBreakdown, { color: theme.colors.textSecondary }]}>
+                                {item.fromAccount > 0 && `💵 ${formatCurrency(item.fromAccount)}`}
+                                {item.fromAccount > 0 && item.fromCard > 0 && ' • '}
+                                {item.fromCard > 0 && `💳 ${formatCurrency(item.fromCard)}`}
+                              </Text>
+                            )}
+                          </View>
+                          <Text style={[styles.categoryAmount, { color: theme.colors.error }]}>{formatCurrency(item.amount)}</Text>
+                        </View>
+                        {/* Barra de progresso */}
+                        <View style={[styles.progressBar, { backgroundColor: theme.colors.inputBackground }]}>
+                          <View
+                            style={[
+                              styles.progressFill,
+                              {
+                                width: `${item.percentage}%`,
+                                backgroundColor: item.categoryColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* Subcategorias (se expandido) */}
+                      {hasSubcategories && isExpanded && (
+                        <View style={[styles.subcategoriesContainer, { backgroundColor: theme.colors.background }]}>
+                          {item.subcategories.map((sub: any, subIndex: number) => (
+                            <View key={subIndex} style={[styles.subcategoryItem, { borderLeftColor: item.categoryColor }]}>
+                              <View style={styles.subcategoryHeader}>
+                                <View style={[styles.subcategoryIcon, { backgroundColor: sub.categoryColor }]}>
+                                  <Text style={styles.subcategoryEmoji}>{sub.categoryIcon}</Text>
+                                </View>
+                                <View style={styles.subcategoryInfo}>
+                                  <Text style={[styles.subcategoryName, { color: theme.colors.text }]}>
+                                    {sub.categoryName}
+                                  </Text>
+                                  <Text style={[styles.subcategoryPercentage, { color: theme.colors.textSecondary }]}>
+                                    {sub.percentage.toFixed(1)}% do total
+                                  </Text>
+                                  {(sub.fromAccount > 0 || sub.fromCard > 0) && (
+                                    <Text style={[styles.subcategoryBreakdown, { color: theme.colors.textSecondary }]}>
+                                      {sub.fromAccount > 0 && `💵 ${formatCurrency(sub.fromAccount)}`}
+                                      {sub.fromAccount > 0 && sub.fromCard > 0 && ' • '}
+                                      {sub.fromCard > 0 && `💳 ${formatCurrency(sub.fromCard)}`}
+                                    </Text>
+                                  )}
+                                </View>
+                                <Text style={[styles.subcategoryAmount, { color: theme.colors.error }]}>
+                                  {formatCurrency(sub.amount)}
+                                </Text>
+                              </View>
+                              {/* Barra de progresso da subcategoria */}
+                              <View style={[styles.subcategoryProgressBar, { backgroundColor: theme.colors.inputBackground }]}>
+                                <View
+                                  style={[
+                                    styles.subcategoryProgressFill,
+                                    {
+                                      width: `${sub.percentage}%`,
+                                      backgroundColor: sub.categoryColor,
+                                    },
+                                  ]}
+                                />
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      )}
                     </View>
-                    {/* Barra de progresso */}
-                    <View style={styles.progressBar}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          {
-                            width: `${item.percentage}%`,
-                            backgroundColor: item.categoryColor,
-                          },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
           )}
