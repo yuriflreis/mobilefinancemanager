@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   Modal,
+  TouchableOpacity,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
@@ -15,6 +15,9 @@ import { useTheme } from '../hooks/useTheme';
 import { AccountsBalanceSummary } from '../components/common';
 import FloatingActionButton from '../components/FloatingActionButton';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
+import CardBillAlerts from '../components/CardBillAlerts';
+import RecurrenceAlerts from '../components/RecurrenceAlerts';
+import ExpensesPieChart from '../components/ExpensesPieChart';
 import AccountDropdown from '../components/common/AccountDropdown';
 import { CategoryDropdown } from '../components/common';
 import MoneyInput from '../components/common/MoneyInput';
@@ -25,19 +28,12 @@ export default function HomeScreen({ navigation }: any) {
   const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [totalBalance, setTotalBalance] = useState(0);
-  const [accountsCount, setAccountsCount] = useState(0);
-  const [categoriesCount, setCategoriesCount] = useState(0);
-  const [creditCardsCount, setCreditCardsCount] = useState(0);
-  const [goalsCount, setGoalsCount] = useState(0);
-  const [recurrencesCount, setRecurrencesCount] = useState(0);
   const [transactionModalVisible, setTransactionModalVisible] = useState(false);
   const [cardExpenseModalVisible, setCardExpenseModalVisible] = useState(false);
   const [categories, setCategories] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [transactionType, setTransactionType] = useState<number>(TransactionType.EXPENSE);
   const [amount, setAmount] = useState<number>(0);
   const [description, setDescription] = useState('');
 
@@ -63,7 +59,6 @@ export default function HomeScreen({ navigation }: any) {
         try {
           const processedTransactions = await DatabaseService.processAllRecurringRules(user.id);
           if (processedTransactions.length > 0) {
-            console.log(`✅ ${processedTransactions.length} transação(ões) recorrente(s) criada(s) automaticamente`);
             ToastService.success(
               `${processedTransactions.length} transação(ões) recorrente(s) criada(s)`,
               '🔄 Recorrências'
@@ -76,7 +71,6 @@ export default function HomeScreen({ navigation }: any) {
         try {
           const processedBills = await DatabaseService.processCreditCardBills(user.id);
           if (processedBills > 0) {
-            console.log(`✅ ${processedBills} fatura(s) de cartão processada(s) automaticamente`);
             ToastService.info(
               `${processedBills} fatura(s) fechada(s)/vencida(s)`,
               '💳 Faturas'
@@ -89,34 +83,14 @@ export default function HomeScreen({ navigation }: any) {
         const userAccounts = await DatabaseService.getUserAccounts(user.id);
         const userCategories = await DatabaseService.getUserCategories(user.id);
         setCategories(userCategories);
-        const categories = userCategories;
         
         if (userAccounts.length > 0 && !selectedAccount) {
           setSelectedAccount(userAccounts[0].id);
         }
-        const creditCards = await DatabaseService.getUserCreditCards(user.id);
-        const goals = await DatabaseService.getUserGoals(user.id, true);
-        const recurrences = await DatabaseService.getUserRecurringRules(user.id, true);
-        
-        const total = userAccounts
-          .filter(acc => acc.includeInTotal)
-          .reduce((sum, acc) => sum + acc.currentBalance, 0);
 
         setAccounts(userAccounts);
-        setTotalBalance(total);
-        setAccountsCount(userAccounts.length);
-        setCategoriesCount(categories.length);
-        setCreditCardsCount(creditCards.length);
-        setGoalsCount(goals.length);
-        setRecurrencesCount(recurrences.length);
       } else {
         setAccounts([]);
-        setTotalBalance(0);
-        setAccountsCount(0);
-        setCategoriesCount(0);
-        setCreditCardsCount(0);
-        setGoalsCount(0);
-        setRecurrencesCount(0);
       }
     } catch (error) {
       console.error('❌ Erro ao carregar resumo:', error);
@@ -125,12 +99,8 @@ export default function HomeScreen({ navigation }: any) {
     }
   };
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value);
-  };
+  const currentMonth = new Date().getMonth() + 1;
+  const currentYear = new Date().getFullYear();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -146,102 +116,31 @@ export default function HomeScreen({ navigation }: any) {
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
         ) : (
-          <AccountsBalanceSummary
-            accounts={accounts}
-            initialExpanded={false}
-            onAccountPress={() => navigation.navigate('Accounts')}
-          />
+          <>
+            <View style={styles.section}>
+              <AccountsBalanceSummary
+                accounts={accounts}
+                initialExpanded={false}
+                onAccountPress={() => navigation.navigate('Accounts')}
+              />
+            </View>
+
+            <View style={styles.section}>
+              <CardBillAlerts />
+            </View>
+
+            <View style={styles.section}>
+              <RecurrenceAlerts />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                📊 Despesas do Mês
+              </Text>
+              <ExpensesPieChart month={currentMonth} year={currentYear} />
+            </View>
+          </>
         )}
-
-        <View style={styles.menuContainer}>
-          <TouchableOpacity
-            style={[styles.menuCard, styles.accountsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Accounts')}
-          >
-            <Text style={styles.menuIcon}>💼</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Minhas Contas</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              {accountsCount} {accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.transactionsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Transactions')}
-          >
-            <Text style={styles.menuIcon}>💰</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Transações</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              Histórico de movimentações
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.categoriesCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Categories')}
-          >
-            <Text style={styles.menuIcon}>📂</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Categorias</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.creditCardsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('CreditCards')}
-          >
-            <Text style={styles.menuIcon}>💳</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Cartões de Crédito</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              {creditCardsCount} {creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.reportsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Reports')}
-          >
-            <Text style={styles.menuIcon}>📊</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Relatórios</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              Análises e gráficos
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.goalsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Goals')}
-          >
-            <Text style={styles.menuIcon}>🎯</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Metas</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.recurrencesCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Recurrences')}
-          >
-            <Text style={styles.menuIcon}>🔄</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Recorrências</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              {recurrencesCount} {recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.menuCard, styles.settingsCard, { backgroundColor: theme.colors.card }]}
-            onPress={() => navigation.navigate('Settings')}
-          >
-            <Text style={styles.menuIcon}>⚙️</Text>
-            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Configurações</Text>
-            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-              Backup e preferências
-            </Text>
-          </TouchableOpacity>
-        </View>
 
         <View style={styles.footer}>
           <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
@@ -413,65 +312,13 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  menuContainer: {
-    paddingHorizontal: 20,
-    gap: 16,
+  section: {
+    paddingHorizontal: 16,
   },
-  menuCard: {
-    backgroundColor: '#FFF',
-    padding: 20,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  accountsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#1976D2',
-  },
-  transactionsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#F57C00',
-  },
-  categoriesCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#9C27B0',
-  },
-  creditCardsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#9C27B0',
-  },
-  reportsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#00897B',
-  },
-  goalsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#F57C00',
-  },
-  recurrencesCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#9C27B0',
-  },
-  settingsCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#607D8B',
-  },
-  menuIcon: {
-    fontSize: 32,
-    marginBottom: 8,
-  },
-  menuTitle: {
+  sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 4,
-  },
-  menuSubtitle: {
-    fontSize: 14,
-    color: '#757575',
+    marginBottom: 12,
   },
   footer: {
     alignItems: 'center',

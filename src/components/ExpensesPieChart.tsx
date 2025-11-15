@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
+import { useFocusEffect } from '@react-navigation/native';
+import { useTheme } from '../hooks/useTheme';
+import DatabaseService from '../database';
+import { TransactionType } from '../constants/enums';
 
 interface ExpenseData {
   categoryName: string;
@@ -11,13 +15,84 @@ interface ExpenseData {
 }
 
 interface Props {
-  data: ExpenseData[];
+  month: number;
+  year: number;
 }
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-function ExpensesPieChart({ data }: Props) {
-  // Função para formatar moeda
+function ExpensesPieChart({ month, year }: Props) {
+  const { theme } = useTheme();
+  const [data, setData] = useState<ExpenseData[]>([]);
+
+  const loadExpenses = async () => {
+    try {
+      const user = await DatabaseService.getCurrentUser();
+      if (!user) {
+        setData([]);
+        return;
+      }
+
+      const transactions = await DatabaseService.getUserTransactions(user.id);
+      
+      const expenseTransactions = transactions.filter(t => {
+        const transactionDate = new Date(t.date);
+        return (
+          t.type === TransactionType.EXPENSE &&
+          transactionDate.getMonth() + 1 === month &&
+          transactionDate.getFullYear() === year
+        );
+      });
+
+      if (expenseTransactions.length === 0) {
+        setData([]);
+        return;
+      }
+
+      const categoryMap = new Map<string, { name: string; color: string; icon: string; total: number }>();
+
+      for (const transaction of expenseTransactions) {
+        const category = transaction.categoryId 
+          ? await transaction.category.fetch()
+          : null;
+
+        const key = category?.id || 'no-category';
+        const name = category?.name || 'Sem Categoria';
+        const color = category?.color || '#9E9E9E';
+        const icon = category?.icon || '📦';
+
+        if (!categoryMap.has(key)) {
+          categoryMap.set(key, { name, color, icon, total: 0 });
+        }
+
+        const item = categoryMap.get(key)!;
+        item.total += transaction.amount;
+      }
+
+      const totalAmount = Array.from(categoryMap.values()).reduce((sum, item) => sum + item.total, 0);
+
+      const expenseData: ExpenseData[] = Array.from(categoryMap.entries()).map(([_, item]) => ({
+        categoryName: item.name,
+        categoryColor: item.color,
+        categoryIcon: item.icon,
+        amount: item.total,
+        percentage: (item.total / totalAmount) * 100,
+      }));
+
+      expenseData.sort((a, b) => b.amount - a.amount);
+
+      setData(expenseData);
+    } catch (error) {
+      setData([]);
+    }
+  };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadExpenses();
+    }, [month, year])
+  );
+
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
@@ -27,24 +102,26 @@ function ExpensesPieChart({ data }: Props) {
     }).format(value);
   };
 
-  // Preparar dados para o gráfico
-  const chartData = data.map((item, index) => ({
+  if (data.length === 0) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
+        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+          Nenhuma despesa registrada neste mês
+        </Text>
+      </View>
+    );
+  }
+
+  const chartData = data.map((item) => ({
     name: item.categoryIcon,
     amount: item.amount,
     color: item.categoryColor,
-    legendFontColor: '#424242',
+    legendFontColor: theme.colors.text,
     legendFontSize: 14,
   }));
 
-  // Se não houver dados, não renderizar
-  if (data.length === 0) {
-    return null;
-  }
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.chartTitle}>Distribuição de Gastos</Text>
-      
+    <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
       <PieChart
         data={chartData}
         width={SCREEN_WIDTH - 64}
@@ -59,16 +136,15 @@ function ExpensesPieChart({ data }: Props) {
         hasLegend={false}
       />
 
-      {/* Legenda personalizada */}
       <View style={styles.legend}>
         {data.map((item, index) => (
           <View key={index} style={styles.legendItem}>
             <View style={[styles.legendColor, { backgroundColor: item.categoryColor }]} />
             <View style={styles.legendTextContainer}>
-              <Text style={styles.legendText} numberOfLines={1}>
+              <Text style={[styles.legendText, { color: theme.colors.text }]} numberOfLines={1}>
                 {item.categoryIcon} {item.categoryName}
               </Text>
-              <Text style={styles.legendValue}>
+              <Text style={[styles.legendValue, { color: theme.colors.textSecondary }]}>
                 {formatCurrency(item.amount)} ({item.percentage.toFixed(0)}%)
               </Text>
             </View>
@@ -81,7 +157,6 @@ function ExpensesPieChart({ data }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFF',
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -91,12 +166,11 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  chartTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-    marginBottom: 12,
+  emptyText: {
     textAlign: 'center',
+    fontSize: 14,
+    fontStyle: 'italic',
+    paddingVertical: 20,
   },
   legend: {
     marginTop: 16,
@@ -119,12 +193,10 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#424242',
     marginBottom: 2,
   },
   legendValue: {
     fontSize: 13,
-    color: '#757575',
   },
 });
 
