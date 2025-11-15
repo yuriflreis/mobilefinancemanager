@@ -6,12 +6,20 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
+  Modal,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import type { Account } from '../database/models/Account';
 import { useTheme } from '../hooks/useTheme';
 import { AccountsBalanceSummary } from '../components/common';
+import FloatingActionButton from '../components/FloatingActionButton';
+import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
+import AccountDropdown from '../components/common/AccountDropdown';
+import { CategoryDropdown } from '../components/common';
+import MoneyInput from '../components/common/MoneyInput';
+import FormInput from '../components/common/FormInput';
+import { TransactionType, CategoryType } from '../constants/enums';
 
 export default function HomeScreen({ navigation }: any) {
   const { theme } = useTheme();
@@ -23,6 +31,15 @@ export default function HomeScreen({ navigation }: any) {
   const [creditCardsCount, setCreditCardsCount] = useState(0);
   const [goalsCount, setGoalsCount] = useState(0);
   const [recurrencesCount, setRecurrencesCount] = useState(0);
+  const [transactionModalVisible, setTransactionModalVisible] = useState(false);
+  const [cardExpenseModalVisible, setCardExpenseModalVisible] = useState(false);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [selectedAccount, setSelectedAccount] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [transactionType, setTransactionType] = useState<number>(TransactionType.EXPENSE);
+  const [amount, setAmount] = useState<number>(0);
+  const [description, setDescription] = useState('');
 
   useEffect(() => {
     loadSummary();
@@ -38,10 +55,11 @@ export default function HomeScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      const user = await DatabaseService.getCurrentUser();
+      const currentUser = await DatabaseService.getCurrentUser();
+      setUser(currentUser);
+      const user = currentUser;
 
       if (user) {
-        // Processar recorrências pendentes automaticamente (silencioso)
         try {
           const processedTransactions = await DatabaseService.processAllRecurringRules(user.id);
           if (processedTransactions.length > 0) {
@@ -53,10 +71,8 @@ export default function HomeScreen({ navigation }: any) {
           }
         } catch (error) {
           console.error('⚠️ Erro ao processar recorrências:', error);
-          // Não mostrar alerta ao usuário, apenas log
         }
 
-        // Processar faturas de cartão automaticamente (fechar/vencer)
         try {
           const processedBills = await DatabaseService.processCreditCardBills(user.id);
           if (processedBills > 0) {
@@ -68,11 +84,16 @@ export default function HomeScreen({ navigation }: any) {
           }
         } catch (error) {
           console.error('⚠️ Erro ao processar faturas de cartão:', error);
-          // Não mostrar alerta ao usuário, apenas log
         }
 
         const userAccounts = await DatabaseService.getUserAccounts(user.id);
-        const categories = await DatabaseService.getUserCategories(user.id);
+        const userCategories = await DatabaseService.getUserCategories(user.id);
+        setCategories(userCategories);
+        const categories = userCategories;
+        
+        if (userAccounts.length > 0 && !selectedAccount) {
+          setSelectedAccount(userAccounts[0].id);
+        }
         const creditCards = await DatabaseService.getUserCreditCards(user.id);
         const goals = await DatabaseService.getUserGoals(user.id, true);
         const recurrences = await DatabaseService.getUserRecurringRules(user.id, true);
@@ -112,135 +133,251 @@ export default function HomeScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} contentContainerStyle={styles.scrollContent}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.emoji}>🏠</Text>
-        <Text style={styles.title}>Finance Manager</Text>
-        <Text style={styles.subtitle}>Bem-vindo!</Text>
-      </View>
-
-      {/* Resumo Financeiro */}
-      {loading ? (
-        <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.header}>
+          <Text style={styles.emoji}>🏠</Text>
+          <Text style={styles.title}>Finance Manager</Text>
+          <Text style={styles.subtitle}>Bem-vindo!</Text>
         </View>
-      ) : (
-        <AccountsBalanceSummary
-          accounts={accounts}
-          initialExpanded={false}
-          onAccountPress={() => navigation.navigate('Accounts')}
+
+        {loading ? (
+          <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+          </View>
+        ) : (
+          <AccountsBalanceSummary
+            accounts={accounts}
+            initialExpanded={false}
+            onAccountPress={() => navigation.navigate('Accounts')}
+          />
+        )}
+
+        <View style={styles.menuContainer}>
+          <TouchableOpacity
+            style={[styles.menuCard, styles.accountsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Accounts')}
+          >
+            <Text style={styles.menuIcon}>💼</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Minhas Contas</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              {accountsCount} {accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.transactionsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Transactions')}
+          >
+            <Text style={styles.menuIcon}>💰</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Transações</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              Histórico de movimentações
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.categoriesCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Categories')}
+          >
+            <Text style={styles.menuIcon}>📂</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Categorias</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.creditCardsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('CreditCards')}
+          >
+            <Text style={styles.menuIcon}>💳</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Cartões de Crédito</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              {creditCardsCount} {creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.reportsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Reports')}
+          >
+            <Text style={styles.menuIcon}>📊</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Relatórios</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              Análises e gráficos
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.goalsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Goals')}
+          >
+            <Text style={styles.menuIcon}>🎯</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Metas</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.recurrencesCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Recurrences')}
+          >
+            <Text style={styles.menuIcon}>🔄</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Recorrências</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              {recurrencesCount} {recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuCard, styles.settingsCard, { backgroundColor: theme.colors.card }]}
+            onPress={() => navigation.navigate('Settings')}
+          >
+            <Text style={styles.menuIcon}>⚙️</Text>
+            <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Configurações</Text>
+            <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              Backup e preferências
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
+            Mobile Finance Manager v1.6
+          </Text>
+        </View>
+      </ScrollView>
+
+      <FloatingActionButton
+        onSelectAccount={() => setTransactionModalVisible(true)}
+        onSelectCard={() => setCardExpenseModalVisible(true)}
+      />
+
+      <Modal
+        visible={transactionModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setTransactionModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Nova Despesa</Text>
+
+              <AccountDropdown
+                label="Conta"
+                accounts={accounts}
+                selectedAccountId={selectedAccount}
+                onSelect={setSelectedAccount}
+              />
+
+              {categories.filter((c: any) => c.type === CategoryType.EXPENSE).length > 0 && (
+                <CategoryDropdown
+                  label="Categoria (opcional)"
+                  categories={categories.filter((c: any) => c.type === CategoryType.EXPENSE)}
+                  selectedCategoryId={selectedCategory}
+                  onSelect={setSelectedCategory}
+                  allowEmpty={true}
+                  emptyLabel="Sem categoria"
+                />
+              )}
+
+              <MoneyInput
+                label="Valor"
+                value={amount}
+                onChangeText={setAmount}
+              />
+
+              <FormInput
+                label="Descrição"
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Ex: Mercado, Combustível, etc..."
+                multiline
+                numberOfLines={3}
+              />
+
+              <View style={styles.modalButtons}>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.cancelButton]}
+                  onPress={() => {
+                    setTransactionModalVisible(false);
+                    setAmount(0);
+                    setDescription('');
+                    setSelectedCategory('');
+                  }}
+                >
+                  <Text style={styles.cancelButtonText}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.saveButton]}
+                  onPress={async () => {
+                    if (!user || !selectedAccount) {
+                      ToastService.error('Selecione uma conta');
+                      return;
+                    }
+                    if (!amount || amount <= 0) {
+                      ToastService.error('Informe um valor válido');
+                      return;
+                    }
+                    if (!description.trim()) {
+                      ToastService.error('Informe uma descrição');
+                      return;
+                    }
+                    try {
+                      await DatabaseService.createTransaction({
+                        userId: user.id,
+                        accountId: selectedAccount,
+                        categoryId: selectedCategory || undefined,
+                        type: TransactionType.EXPENSE,
+                        amount: amount,
+                        description: description.trim(),
+                      });
+                      setTransactionModalVisible(false);
+                      setAmount(0);
+                      setDescription('');
+                      setSelectedCategory('');
+                      loadSummary();
+                      ToastService.success('Despesa criada!');
+                    } catch (error) {
+                      ToastService.error('Erro ao criar despesa');
+                    }
+                  }}
+                >
+                  <Text style={styles.saveButtonText}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {cardExpenseModalVisible && (
+        <CreditCardExpenseModal
+          visible={cardExpenseModalVisible}
+          onClose={() => setCardExpenseModalVisible(false)}
+          onSave={() => {
+            setCardExpenseModalVisible(false);
+            loadSummary();
+          }}
         />
       )}
-
-      {/* Menu de Navegação */}
-      <View style={styles.menuContainer}>
-        <TouchableOpacity
-          style={[styles.menuCard, styles.accountsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Accounts')}
-        >
-          <Text style={styles.menuIcon}>💼</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Minhas Contas</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            {accountsCount} {accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.transactionsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Transactions')}
-        >
-          <Text style={styles.menuIcon}>💰</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Transações</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            Histórico de movimentações
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.categoriesCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Categories')}
-        >
-          <Text style={styles.menuIcon}>📂</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Categorias</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            {categoriesCount} {categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.creditCardsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('CreditCards')}
-        >
-          <Text style={styles.menuIcon}>💳</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Cartões de Crédito</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            {creditCardsCount} {creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.reportsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Reports')}
-        >
-          <Text style={styles.menuIcon}>📊</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Relatórios</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            Análises e gráficos
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.goalsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Goals')}
-        >
-          <Text style={styles.menuIcon}>🎯</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Metas</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            {goalsCount} {goalsCount === 1 ? 'meta ativa' : 'metas ativas'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.recurrencesCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Recurrences')}
-        >
-          <Text style={styles.menuIcon}>🔄</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Recorrências</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            {recurrencesCount} {recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.menuCard, styles.settingsCard, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Settings')}
-        >
-          <Text style={styles.menuIcon}>⚙️</Text>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>Configurações</Text>
-          <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
-            Backup e preferências
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Rodapé */}
-      <View style={styles.footer}>
-        <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-          Mobile Finance Manager v1.6
-        </Text>
-      </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+  },
+  scrollView: {
+    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
+    paddingBottom: 80,
   },
   header: {
     backgroundColor: '#2E7D32',
@@ -276,29 +413,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  summaryLabel: {
-    fontSize: 14,
-    color: '#757575',
-    marginBottom: 8,
-  },
-  summaryValue: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#2E7D32',
-    marginBottom: 12,
-  },
-  summaryDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  summaryDetailText: {
-    fontSize: 14,
-    color: '#424242',
-  },
   menuContainer: {
     paddingHorizontal: 20,
     gap: 16,
-    paddingBottom: 60,
   },
   menuCard: {
     backgroundColor: '#FFF',
@@ -363,5 +480,48 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: '#9E9E9E',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+    maxHeight: '85%',
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 24,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#E0E0E0',
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#424242',
+  },
+  saveButton: {
+    backgroundColor: '#F57C00',
+  },
+  saveButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
   },
 });
