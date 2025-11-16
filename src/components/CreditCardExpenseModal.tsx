@@ -23,7 +23,7 @@ import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
-import { CategoryDropdown, CreditCardDropdown } from './common';
+import { CategoryDropdown, CreditCardDropdown, LimitProgressBox } from './common';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 
@@ -365,25 +365,6 @@ export default function CreditCardExpenseModal({
     setTransactionDate(newDate);
   }, []);
 
-  // ✅ CORRIGIDO: Garantir que valores sejam números válidos (Fase 11B - Correção)
-  const getLimitPercentage = useCallback(() => {
-    if (availableLimit === null || totalLimit === 0) return 0;
-    const used = totalLimit - availableLimit;
-    const percentage = (used / totalLimit) * 100;
-    return isNaN(percentage) ? 0 : percentage;
-  }, [availableLimit, totalLimit]);
-
-  const exceedsLimit = useCallback(() => {
-    if (availableLimit === null || amount === 0) return false;
-    return amount > availableLimit;
-  }, [amount, availableLimit]);
-
-  // ✅ CORRIGIDO: Calcular valor usado com segurança (Fase 11B - Correção)
-  const getUsedAmount = useCallback(() => {
-    if (availableLimit === null || totalLimit === 0) return 0;
-    const used = totalLimit - availableLimit;
-    return isNaN(used) ? 0 : used;
-  }, [availableLimit, totalLimit]);
 
   return (
     <BaseModal
@@ -393,46 +374,11 @@ export default function CreditCardExpenseModal({
       onClose={onClose}
     >
       {availableLimit !== null && totalLimit > 0 && (
-        <View style={[styles.limitBox, { backgroundColor: theme.colors.successLight, borderColor: theme.colors.success }]}>
-          <View style={styles.limitHeader}>
-            <Text style={[styles.limitLabel, { color: theme.colors.success }]}>💳 Limite Disponível</Text>
-            <Text
-              style={[
-                styles.limitValue,
-                { color: theme.colors.success },
-                exceedsLimit() && styles.limitValueDanger,
-              ]}
-            >
-              {new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-              }).format(availableLimit)}
-            </Text>
-          </View>
-          <View style={[styles.limitProgressBar, { backgroundColor: theme.colors.successLight }]}>
-            <View
-              style={[
-                styles.limitProgressFill,
-                { width: `${Math.min(getLimitPercentage(), 100)}%` },
-                getLimitPercentage() > 85 && styles.limitProgressDanger,
-                getLimitPercentage() > 70 &&
-                  getLimitPercentage() <= 85 &&
-                  styles.limitProgressWarning,
-              ]}
-            />
-          </View>
-          <Text style={[styles.limitSubtext, { color: theme.colors.success }]}>
-            {new Intl.NumberFormat('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-            }).format(getUsedAmount())}{' '}
-            usado de{' '}
-            {new Intl.NumberFormat('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-            }).format(totalLimit)}
-          </Text>
-        </View>
+        <LimitProgressBox
+          available={availableLimit}
+          total={totalLimit}
+          currentPurchase={amount}
+        />
       )}
 
       <CreditCardDropdown
@@ -459,14 +405,7 @@ export default function CreditCardExpenseModal({
         onChangeText={setAmount}
       />
 
-      {exceedsLimit() && (
-        <View style={[styles.warningBox, { backgroundColor: theme.colors.warningLight, borderColor: theme.colors.warning }]}>
-          <Text style={styles.warningEmoji}>⚠️</Text>
-          <Text style={styles.warningText}>
-            Valor acima do limite disponível! A compra será bloqueada.
-          </Text>
-        </View>
-      )}
+
 
       <Text style={[styles.label, { color: theme.colors.text }]}>Número de Parcelas</Text>
       <ScrollView
@@ -676,76 +615,7 @@ const styles = StyleSheet.create({
     color: Colors.darkGray,
     marginBottom: Spacing.sm,
   },
-  limitBox: {
-    backgroundColor: '#E8F5E9',
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: '#81C784',
-  },
-  limitHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.sm,
-  },
-  limitLabel: {
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.semibold,
-    color: '#2E7D32',
-  },
-  limitValue: {
-    fontSize: FontSizes.lg,
-    fontWeight: FontWeights.bold,
-    color: '#2E7D32',
-  },
-  limitValueDanger: {
-    color: '#C62828',
-  },
-  limitProgressBar: {
-    height: 8,
-    backgroundColor: '#C8E6C9',
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginBottom: Spacing.xs,
-  },
-  limitProgressFill: {
-    height: '100%',
-    backgroundColor: '#4CAF50',
-    borderRadius: 4,
-  },
-  limitProgressWarning: {
-    backgroundColor: '#FF9800',
-  },
-  limitProgressDanger: {
-    backgroundColor: '#F44336',
-  },
-  limitSubtext: {
-    fontSize: FontSizes.xs,
-    color: '#558B2F',
-    textAlign: 'center',
-  },
-  warningBox: {
-    flexDirection: 'row',
-    backgroundColor: '#FFF3E0',
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.md,
-    alignItems: 'center',
-    gap: Spacing.sm,
-    borderWidth: 1,
-    borderColor: '#FFB74D',
-  },
-  warningEmoji: {
-    fontSize: 20,
-  },
-  warningText: {
-    flex: 1,
-    fontSize: FontSizes.sm,
-    color: '#E65100',
-    fontWeight: FontWeights.semibold,
-  },
+
   dateButtons: {
     flexDirection: 'row',
     gap: Spacing.sm,

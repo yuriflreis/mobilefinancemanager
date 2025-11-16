@@ -18,7 +18,7 @@ interface AccountDropdownProps {
   onSelect: (accountId: string) => void;
 }
 
-export default function AccountDropdown({
+function AccountDropdownComponent({
   label,
   accounts,
   selectedAccountId,
@@ -26,7 +26,7 @@ export default function AccountDropdown({
 }: AccountDropdownProps) {
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
-  const [showValues, setShowValues] = useState(false); // Por padrão, valores ocultos
+  const [showValues, setShowValues] = useState(false);
 
   const selectedAccount = accounts.find(acc => acc.id === selectedAccountId);
 
@@ -157,6 +157,14 @@ export default function AccountDropdown({
     </View>
   );
 }
+
+export default React.memo(AccountDropdownComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.selectedAccountId === nextProps.selectedAccountId &&
+    prevProps.accounts.length === nextProps.accounts.length &&
+    prevProps.label === nextProps.label
+  );
+});
 
 const styles = StyleSheet.create({
   container: {

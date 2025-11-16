@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   FlatList,
   Switch,
+  Linking,
+  Platform,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
@@ -63,7 +65,6 @@ export default function SettingsScreen({ navigation }: any) {
       const downloadsPath = RNFS.DownloadDirectoryPath;
       const files = await RNFS.readDir(downloadsPath);
 
-      // Filtrar apenas arquivos .json que começam com "backup_finance_"
       const backups = files
         .filter(
           file =>
@@ -72,7 +73,7 @@ export default function SettingsScreen({ navigation }: any) {
         )
         .map(file => file.name)
         .sort()
-        .reverse(); // Mais recente primeiro
+        .reverse();
 
       setBackupFiles(backups);
       setShowBackupList(true);
@@ -88,13 +89,10 @@ export default function SettingsScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      // Buscar todos os dados (incluindo as novas tabelas)
       const accounts = await DatabaseService.getUserAccounts(user.id);
       const categories = await DatabaseService.getUserCategories(user.id);
       const transactions = await DatabaseService.getUserTransactions(user.id);
       const goals = await DatabaseService.getUserGoals(user.id);
-
-      // NOVO: Buscar recorrências, cartões e faturas
       const recurrenceRules = await DatabaseService.getUserRecurringRules(
         user.id,
       );
@@ -109,9 +107,9 @@ export default function SettingsScreen({ navigation }: any) {
         categories,
         transactions,
         goals,
-        recurrenceRules, // NOVO
-        creditCards, // NOVO
-        creditCardBills, // NOVO
+        recurrenceRules,
+        creditCards,
+        creditCardBills,
       );
     } catch (error) {
       console.error('❌ Erro ao criar backup:', error);
@@ -142,16 +140,12 @@ export default function SettingsScreen({ navigation }: any) {
       setShowBackupList(false);
 
       const filePath = `${RNFS.DownloadDirectoryPath}/${fileName}`;
-
-      // Ler backup
       const backup = await ExportService.readBackupFile(filePath);
 
-      // Calcular estatísticas (suporta versões antigas e novas)
       const recurrenceCount = backup.data.recurrenceRules?.length || 0;
       const creditCardCount = backup.data.creditCards?.length || 0;
       const billCount = backup.data.creditCardBills?.length || 0;
 
-      // Mostrar detalhes
       let message =
         `Backup de ${new Date(backup.timestamp).toLocaleString('pt-BR')}\n\n` +
         `📊 Conteúdo:\n` +
@@ -160,7 +154,6 @@ export default function SettingsScreen({ navigation }: any) {
         `• ${backup.data.transactions.length} transações\n` +
         `• ${backup.data.goals.length} metas\n`;
 
-      // Adicionar novas estatísticas se existirem
       if (recurrenceCount > 0) {
         message += `• ${recurrenceCount} recorrências\n`;
       }
@@ -231,15 +224,6 @@ export default function SettingsScreen({ navigation }: any) {
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#00897B" />
-        <Text style={styles.loadingText}>Processando...</Text>
-      </View>
-    );
-  }
-
   const handleRecalculateBalances = async () => {
     Alert.alert(
       'Recalcular Saldos',
@@ -268,6 +252,44 @@ export default function SettingsScreen({ navigation }: any) {
       ],
     );
   };
+
+  const handleXiaomiHelp = () => {
+    Alert.alert(
+      '📱 Configurar Xiaomi/MIUI',
+      'Para receber notificações corretamente:\n\n' +
+      '1️⃣ Auto-iniciar:\n' +
+      '   • Configurações > Apps > Gerenciar apps\n' +
+      '   • Finance Manager > Auto-iniciar: ATIVAR\n\n' +
+      '2️⃣ Economia de bateria:\n' +
+      '   • Configurações > Bateria > Apps\n' +
+      '   • Finance Manager > Sem restrições\n\n' +
+      '3️⃣ Notificações:\n' +
+      '   • Configurações > Notificações\n' +
+      '   • Finance Manager > Ativar tudo\n\n' +
+      '4️⃣ Executar em segundo plano:\n' +
+      '   • Configurações > Apps\n' +
+      '   • Finance Manager > Permitir\n\n' +
+      'Deseja abrir as Configurações do sistema?',
+      [
+        { text: 'Agora Não', style: 'cancel' },
+        {
+          text: 'Abrir Configurações',
+          onPress: () => {
+            Linking.openSettings();
+          },
+        },
+      ]
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#00897B" />
+        <Text style={styles.loadingText}>Processando...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -361,7 +383,6 @@ export default function SettingsScreen({ navigation }: any) {
           </View>
         </TouchableOpacity>
 
-        {/* Lista de Backups */}
         {showBackupList && (
           <View style={[styles.backupListContainer, { backgroundColor: theme.colors.card }]}>
             <View style={[styles.backupListHeader, { borderBottomColor: theme.colors.border }]}>
@@ -508,6 +529,25 @@ export default function SettingsScreen({ navigation }: any) {
           </View>
         </View>
       </View>
+
+      {/* Ajuda Xiaomi/MIUI */}
+      {Platform.OS === 'android' && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>📱 Ajuda Xiaomi/MIUI</Text>
+          <TouchableOpacity 
+            style={[styles.button, { backgroundColor: theme.colors.card }]} 
+            onPress={handleXiaomiHelp}
+          >
+            <Text style={styles.buttonIcon}>⚙️</Text>
+            <View style={styles.buttonContent}>
+              <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>Configurar Notificações</Text>
+              <Text style={[styles.buttonSubtitle, { color: theme.colors.textSecondary }]}>
+                Passo a passo para Xiaomi/MIUI
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Sobre */}
       <View style={styles.section}>

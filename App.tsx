@@ -9,7 +9,6 @@ import { ThemeProvider } from './src/contexts/ThemeContext';
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
 
-  // Configurar NotificationService na inicialização
   useEffect(() => {
     const setupNotifications = async () => {
       console.log('>>> INICIANDO CONFIGURAÇÃO DE NOTIFICAÇÕES');
@@ -20,18 +19,39 @@ export default function App() {
       NotificationService.requestPermissions();
       console.log('>>> NotificationService CONFIGURADO!');
       
-      // Solicitar permissão no Android 13+
       if (Platform.OS === 'android') {
         console.log('>>> É Android, verificando versão...');
         
-        // Android 13+ precisa de permissão SCHEDULE_EXACT_ALARM
+        if (Platform.Version >= 33) {
+          console.log('>>> Android 13+, solicitando permissão POST_NOTIFICATIONS');
+          try {
+            const granted = await PermissionsAndroid.request(
+              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+              {
+                title: '🔔 Permissão de Notificações',
+                message: 'O Finance Manager precisa enviar notificações para lembrá-lo de faturas e metas.',
+                buttonNeutral: 'Perguntar Depois',
+                buttonNegative: 'Cancelar',
+                buttonPositive: 'OK',
+              }
+            );
+            console.log('>>> Resultado da permissão POST_NOTIFICATIONS:', granted);
+            
+            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+              console.warn('⚠️ Permissão de notificações negada');
+            }
+          } catch (err) {
+            console.error('>>> Erro ao solicitar permissão:', err);
+          }
+        }
+        
         if (Platform.Version >= 31) {
           console.log('>>> Android 12+, verificando permissão de alarmes exatos...');
           try {
             const granted = await PermissionsAndroid.request(
               'android.permission.SCHEDULE_EXACT_ALARM' as any,
               {
-                title: 'Permissão de Alarmes',
+                title: '⏰ Permissão de Alarmes',
                 message: 'O app precisa agendar lembretes de faturas e metas.',
                 buttonPositive: 'OK',
               }
@@ -40,28 +60,6 @@ export default function App() {
           } catch (err) {
             console.error('>>> Erro ao solicitar SCHEDULE_EXACT_ALARM:', err);
           }
-        }
-        
-        if (Platform.Version >= 33) {
-          console.log('>>> Android 13+, solicitando permissão POST_NOTIFICATIONS');
-          try {
-            const granted = await PermissionsAndroid.request(
-              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-              {
-                title: 'Permissão de Notificações',
-                message: 'O Finance Manager precisa enviar notificações para lembrá-lo de faturas e metas.',
-                buttonNeutral: 'Perguntar Depois',
-                buttonNegative: 'Cancelar',
-                buttonPositive: 'OK',
-              }
-            );
-            console.log('>>> Resultado da permissão:', granted);
-            console.log('>>> GRANTED?', granted === PermissionsAndroid.RESULTS.GRANTED);
-          } catch (err) {
-            console.error('>>> Erro ao solicitar permissão:', err);
-          }
-        } else {
-          console.log('>>> Android < 13, não precisa solicitar permissão');
         }
       }
     };
@@ -84,7 +82,6 @@ export default function App() {
         <AppNavigator />
       </SafeAreaView>
       
-      {/* Toast Messages */}
       <Toast />
     </ThemeProvider>
   );

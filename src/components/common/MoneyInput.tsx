@@ -1,4 +1,3 @@
-// src/components/common/MoneyInput.tsx - MÁSCARA EM TEMPO REAL
 import React from 'react';
 import {
   View,
@@ -7,12 +6,13 @@ import {
   TextInput,
   TextInputProps,
 } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 
 interface MoneyInputProps extends Omit<TextInputProps, 'value' | 'onChangeText'> {
   label?: string;
-  value: number; // Valor em reais (decimal)
-  onChangeText: (value: number) => void; // Retorna valor decimal
+  value: number;
+  onChangeText: (value: number) => void;
   showCurrency?: boolean;
 }
 
@@ -23,65 +23,43 @@ export default function MoneyInput({
   showCurrency = true,
   ...textInputProps
 }: MoneyInputProps) {
-  // Estado interno: armazena valor em centavos como string
+  const { theme } = useTheme();
   const [centavos, setCentavos] = React.useState<string>(() => {
-    // Converte valor inicial (decimal) para centavos
     return Math.round(value * 100).toString();
   });
 
-  /**
-   * Formata centavos para exibição com máscara
-   * Ex: "1050" -> "10,50"
-   */
   const formatarParaExibicao = (valorEmCentavos: string): string => {
     if (!valorEmCentavos || valorEmCentavos === '0') {
       return '0,00';
     }
 
-    // Garante que temos pelo menos 3 caracteres (ex: "1" vira "001")
     const centavosFormatados = valorEmCentavos.padStart(3, '0');
-    
-    // Separa parte inteira e decimal
     const tamanho = centavosFormatados.length;
-    const parteDecimal = centavosFormatados.slice(-2); // Últimos 2 dígitos
-    const parteInteira = centavosFormatados.slice(0, tamanho - 2); // Restante
-
-    // Adiciona pontos de milhar
+    const parteDecimal = centavosFormatados.slice(-2);
+    const parteInteira = centavosFormatados.slice(0, tamanho - 2);
     const parteInteiraFormatada = parteInteira.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
     return `${parteInteiraFormatada},${parteDecimal}`;
   };
 
-  /**
-   * Manipula mudança de texto durante digitação
-   * Trata cada número digitado como centavos
-   */
   const handleChangeText = (text: string) => {
-    // Remove tudo que não é número
     const apenasNumeros = text.replace(/\D/g, '');
     
-    // Se ficou vazio, reseta para zero
     if (!apenasNumeros) {
       setCentavos('0');
       onChangeText(0);
       return;
     }
 
-    // Remove zeros à esquerda, mas mantém pelo menos um zero
     const semZerosEsquerda = apenasNumeros.replace(/^0+/, '') || '0';
-
-    // Limita a 15 dígitos (R$ 999.999.999.999,99)
     const limitado = semZerosEsquerda.slice(0, 15);
 
-    // Atualiza estado interno (centavos)
     setCentavos(limitado);
 
-    // Converte para decimal e notifica o pai
     const valorDecimal = parseInt(limitado) / 100;
     onChangeText(valorDecimal);
   };
 
-  // Sincroniza quando o valor externo mudar
   React.useEffect(() => {
     const centavosExterno = Math.round(value * 100).toString();
     if (centavosExterno !== centavos) {
@@ -91,13 +69,23 @@ export default function MoneyInput({
 
   return (
     <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
-      <View style={styles.inputContainer}>
-        {showCurrency && <Text style={styles.currencySymbol}>R$</Text>}
+      {label && <Text style={[styles.label, { color: theme.colors.text }]}>{label}</Text>}
+      <View style={[
+        styles.inputContainer,
+        {
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.card,
+        }
+      ]}>
+        {showCurrency && <Text style={[styles.currencySymbol, { color: theme.colors.text }]}>R$</Text>}
         <TextInput
-          style={[styles.input, showCurrency && styles.inputWithCurrency]}
+          style={[
+            styles.input,
+            { color: theme.colors.text },
+            showCurrency && styles.inputWithCurrency
+          ]}
           placeholder="0,00"
-          placeholderTextColor={Colors.gray}
+          placeholderTextColor={theme.colors.textSecondary}
           keyboardType="number-pad"
           value={formatarParaExibicao(centavos)}
           onChangeText={handleChangeText}
@@ -115,7 +103,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.semibold,
-    color: Colors.darkGray,
     marginBottom: Spacing.sm,
     marginTop: Spacing.lg,
   },
@@ -123,14 +110,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.veryLightGray,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.backgroundLight,
   },
   currencySymbol: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.semibold,
-    color: Colors.darkGray,
     marginLeft: Spacing.md,
     marginRight: Spacing.sm,
   },
@@ -138,7 +122,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: Spacing.md,
     fontSize: FontSizes.md,
-    color: Colors.black,
     fontWeight: FontWeights.medium,
   },
   inputWithCurrency: {

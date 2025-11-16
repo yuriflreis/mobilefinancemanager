@@ -18,7 +18,7 @@ interface CreditCardDropdownProps {
   onSelect: (cardId: string) => void;
 }
 
-export default function CreditCardDropdown({
+function CreditCardDropdownComponent({
   label,
   creditCards,
   selectedCardId,
@@ -141,6 +141,14 @@ export default function CreditCardDropdown({
     </View>
   );
 }
+
+export default React.memo(CreditCardDropdownComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.selectedCardId === nextProps.selectedCardId &&
+    prevProps.creditCards.length === nextProps.creditCards.length &&
+    prevProps.label === nextProps.label
+  );
+});
 
 const styles = StyleSheet.create({
   container: {

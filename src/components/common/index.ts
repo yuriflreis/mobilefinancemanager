@@ -8,3 +8,4 @@ export { default as CreditCardDropdown } from './CreditCardDropdown';
 export { default as FormButtons } from './FormButtons';
 export { default as FormInput } from './FormInput';
 export { default as MoneyInput } from './MoneyInput';
+export { default as LimitProgressBox } from './LimitProgressBox';

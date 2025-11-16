@@ -1,4 +1,3 @@
-// src/components/common/FormInput.tsx
 import React from 'react';
 import {
   View,
@@ -7,7 +6,8 @@ import {
   TextInput,
   TextInputProps,
 } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 
 interface FormInputProps extends TextInputProps {
   label?: string;
@@ -19,20 +19,27 @@ export default function FormInput({
   hint,
   ...textInputProps
 }: FormInputProps) {
+  const { theme } = useTheme();
+
   return (
     <View style={styles.container}>
       {label && (
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: theme.colors.text }]}>
           {label}
-          {hint && <Text style={styles.hint}> - {hint}</Text>}
+          {hint && <Text style={[styles.hint, { color: theme.colors.textSecondary }]}> - {hint}</Text>}
         </Text>
       )}
       <TextInput
         style={[
           styles.input,
+          {
+            backgroundColor: theme.colors.card,
+            borderColor: theme.colors.border,
+            color: theme.colors.text,
+          },
           textInputProps.multiline && styles.inputMultiline,
         ]}
-        placeholderTextColor={Colors.gray}
+        placeholderTextColor={theme.colors.textSecondary}
         {...textInputProps}
       />
     </View>
@@ -46,22 +53,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.semibold,
-    color: Colors.darkGray,
     marginBottom: Spacing.sm,
     marginTop: Spacing.lg,
   },
   hint: {
     fontSize: FontSizes.xs,
     fontWeight: FontWeights.normal,
-    color: Colors.gray,
   },
   input: {
     borderWidth: 1,
-    borderColor: Colors.veryLightGray,
     borderRadius: BorderRadius.sm,
     padding: Spacing.md,
     fontSize: FontSizes.md,
-    backgroundColor: Colors.backgroundLight,
   },
   inputMultiline: {
     minHeight: 80,

@@ -20,7 +20,7 @@ interface CategoryDropdownProps {
   emptyLabel?: string;
 }
 
-export default function CategoryDropdown({
+function CategoryDropdownComponent({
   label,
   categories,
   selectedCategoryId,
@@ -188,6 +188,15 @@ export default function CategoryDropdown({
     </View>
   );
 }
+
+export default React.memo(CategoryDropdownComponent, (prevProps, nextProps) => {
+  return (
+    prevProps.selectedCategoryId === nextProps.selectedCategoryId &&
+    prevProps.categories.length === nextProps.categories.length &&
+    prevProps.label === nextProps.label &&
+    prevProps.allowEmpty === nextProps.allowEmpty
+  );
+});
 
 const styles = StyleSheet.create({
   container: {
