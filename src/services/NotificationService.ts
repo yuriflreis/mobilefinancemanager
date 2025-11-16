@@ -25,6 +25,7 @@ interface NotificationData {
 
 class NotificationService {
   private isConfigured = false;
+  private channelCreated = false;
 
   configure(): void {
     console.log('🔔 [NotificationService] Iniciando configuração...');
@@ -35,27 +36,7 @@ class NotificationService {
     }
 
     try {
-      // Criar canal de notificação para Android
-      console.log('🔔 [NotificationService] Criando canal Android...');
-      PushNotification.createChannel(
-        {
-          channelId: 'finance-manager-default',
-          channelName: 'Finance Manager',
-          channelDescription: 'Notificações do Finance Manager',
-          playSound: true,
-          soundName: 'default',
-          importance: Importance.HIGH,
-          vibrate: true,
-        },
-        (created) => {
-          console.log(`🔔 [NotificationService] Canal criado: ${created}`);
-          if (!created) {
-            console.warn('⚠️ [NotificationService] Canal NÃO foi criado!');
-          }
-        }
-      );
-
-      // Configurar comportamento das notificações
+      // Configurar comportamento das notificações PRIMEIRO
       console.log('🔔 [NotificationService] Configurando PushNotification...');
       PushNotification.configure({
         onRegister: (token) => {
@@ -76,12 +57,37 @@ class NotificationService {
         requestPermissions: Platform.OS === 'ios',
       });
 
+      // Criar canal de notificação para Android DEPOIS da configuração
+      if (Platform.OS === 'android') {
+        console.log('🔔 [NotificationService] Criando canal Android...');
+        
+        PushNotification.createChannel(
+          {
+            channelId: 'finance-manager-default',
+            channelName: 'Finance Manager',
+            channelDescription: 'Notificações do Finance Manager',
+            playSound: true,
+            soundName: 'default',
+            importance: Importance.HIGH,
+            vibrate: true,
+          },
+          (created) => {
+            if (created) {
+              console.log('✅ [NotificationService] Canal criado com sucesso!');
+              this.channelCreated = true;
+            } else {
+              console.log('ℹ️ [NotificationService] Canal já existe ou foi criado anteriormente');
+              this.channelCreated = true;
+            }
+          }
+        );
+      }
+
       this.isConfigured = true;
       console.log('✅ [NotificationService] Configurado com sucesso!');
       
     } catch (error) {
       console.error('❌ [NotificationService] Erro na configuração:', error);
-      Alert.alert('Erro', 'Falha ao configurar notificações: ' + error);
     }
   }
 
@@ -129,7 +135,6 @@ class NotificationService {
       console.log('✅ [NotificationService] Notificação agendada com sucesso!');
     } catch (error) {
       console.error('❌ [NotificationService] Erro ao agendar:', error);
-      Alert.alert('Erro', 'Falha ao agendar notificação: ' + error);
     }
   }
 
@@ -161,18 +166,15 @@ class NotificationService {
       console.log('✅ [NotificationService] Notificação enviada!');
     } catch (error) {
       console.error('❌ [NotificationService] Erro ao enviar:', error);
-      Alert.alert('Erro', 'Falha ao enviar notificação: ' + error);
     }
   }
 
-  // Teste com número em vez de string para o ID
   testNotification(): void {
     console.log('🔔 [NotificationService] TESTE DE NOTIFICAÇÃO');
     
     const testId = Math.floor(Math.random() * 100000);
     
     PushNotification.localNotification({
-      /* Android Only Properties */
       channelId: 'finance-manager-default',
       ticker: 'Teste',
       autoCancel: true,
@@ -188,8 +190,6 @@ class NotificationService {
       importance: 'high',
       allowWhileIdle: true,
       ignoreInForeground: false,
-      
-      /* iOS and Android properties */
       id: testId,
       title: '🔔 Teste de Notificação',
       message: 'Se você está vendo isso, funcionou!',
@@ -241,7 +241,6 @@ class NotificationService {
   scheduleRecurringReminder(recurringId: number, description: string, date: Date, amount: number): void {
     const now = new Date();
 
-    // Notificação 3 dias antes
     const threeDaysBefore = new Date(date);
     threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
     threeDaysBefore.setHours(9, 0, 0, 0);
@@ -257,7 +256,6 @@ class NotificationService {
       });
     }
 
-    // Notificação 2 dias antes
     const twoDaysBefore = new Date(date);
     twoDaysBefore.setDate(twoDaysBefore.getDate() - 2);
     twoDaysBefore.setHours(9, 0, 0, 0);
@@ -273,7 +271,6 @@ class NotificationService {
       });
     }
 
-    // Notificação 1 dia antes
     const oneDayBefore = new Date(date);
     oneDayBefore.setDate(oneDayBefore.getDate() - 1);
     oneDayBefore.setHours(9, 0, 0, 0);
@@ -289,7 +286,6 @@ class NotificationService {
       });
     }
 
-    // Notificação no dia
     const today = new Date(date);
     today.setHours(9, 0, 0, 0);
     

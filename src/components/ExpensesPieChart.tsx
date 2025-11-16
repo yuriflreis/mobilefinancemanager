@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
-import DatabaseService from '../database';
+import { DatabaseService } from '../database';
 import { TransactionType } from '../constants/enums';
+import type { Transaction } from '../database/models/Transaction';
 
 interface ExpenseData {
   categoryName: string;
@@ -24,19 +25,23 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 function ExpensesPieChart({ month, year }: Props) {
   const { theme } = useTheme();
   const [data, setData] = useState<ExpenseData[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const loadExpenses = async () => {
     try {
+      setLoading(true);
+      
       const user = await DatabaseService.getCurrentUser();
       if (!user) {
         setData([]);
+        setLoading(false);
         return;
       }
 
       const transactions = await DatabaseService.getUserTransactions(user.id);
       
-      const expenseTransactions = transactions.filter(t => {
-        const transactionDate = new Date(t.date);
+      const expenseTransactions = transactions.filter((t: Transaction) => {
+        const transactionDate = new Date(t.transactionDate);
         return (
           t.type === TransactionType.EXPENSE &&
           transactionDate.getMonth() + 1 === month &&
@@ -46,15 +51,22 @@ function ExpensesPieChart({ month, year }: Props) {
 
       if (expenseTransactions.length === 0) {
         setData([]);
+        setLoading(false);
         return;
       }
 
       const categoryMap = new Map<string, { name: string; color: string; icon: string; total: number }>();
 
       for (const transaction of expenseTransactions) {
-        const category = transaction.categoryId 
-          ? await transaction.category.fetch()
-          : null;
+        let category = null;
+        
+        if (transaction.categoryId) {
+          try {
+            category = await DatabaseService.database.get('categories').find(transaction.categoryId);
+          } catch (error) {
+            console.warn('Categoria não encontrada:', transaction.categoryId);
+          }
+        }
 
         const key = category?.id || 'no-category';
         const name = category?.name || 'Sem Categoria';
@@ -82,8 +94,11 @@ function ExpensesPieChart({ month, year }: Props) {
       expenseData.sort((a, b) => b.amount - a.amount);
 
       setData(expenseData);
+      setLoading(false);
     } catch (error) {
+      console.error('❌ Erro ao carregar despesas:', error);
       setData([]);
+      setLoading(false);
     }
   };
 
@@ -101,6 +116,16 @@ function ExpensesPieChart({ month, year }: Props) {
       maximumFractionDigits: 2,
     }).format(value);
   };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
+        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+          Carregando...
+        </Text>
+      </View>
+    );
+  }
 
   if (data.length === 0) {
     return (
