@@ -308,6 +308,7 @@ export default function ReportsScreen({ navigation }: any) {
                 {expensesByCategory.map((item, index) => {
                   const isExpanded = expandedCategories.has(item.categoryId);
                   const hasSubcategories = item.hasSubcategories && item.subcategories && item.subcategories.length > 0;
+                  const categoryColor = item.categoryColor?.startsWith('#') ? item.categoryColor : `#${item.categoryColor || '9E9E9E'}`;
                   
                   return (
                     <View key={index}>
@@ -323,7 +324,7 @@ export default function ReportsScreen({ navigation }: any) {
                               {isExpanded ? '▼' : '▶'}
                             </Text>
                           )}
-                          <View style={[styles.categoryIcon, { backgroundColor: item.categoryColor }]}>
+                          <View style={[styles.categoryIcon, { backgroundColor: categoryColor }]}>
                             <Text style={styles.categoryEmoji}>{item.categoryIcon}</Text>
                           </View>
                           <View style={[styles.categoryInfo, !hasSubcategories && styles.categoryInfoNoToggle]}>
@@ -356,7 +357,7 @@ export default function ReportsScreen({ navigation }: any) {
                               styles.progressFill,
                               {
                                 width: `${item.percentage}%`,
-                                backgroundColor: item.categoryColor,
+                                backgroundColor: categoryColor,
                               },
                             ]}
                           />
@@ -366,10 +367,12 @@ export default function ReportsScreen({ navigation }: any) {
                       {/* Subcategorias (se expandido) */}
                       {hasSubcategories && isExpanded && (
                         <View style={[styles.subcategoriesContainer, { backgroundColor: theme.colors.background }]}>
-                          {item.subcategories.map((sub: any, subIndex: number) => (
-                            <View key={subIndex} style={[styles.subcategoryItem, { borderLeftColor: item.categoryColor }]}>
+                          {item.subcategories.map((sub: any, subIndex: number) => {
+                            const subColor = sub.categoryColor?.startsWith('#') ? sub.categoryColor : `#${sub.categoryColor || '9E9E9E'}`;
+                            return (
+                            <View key={subIndex} style={[styles.subcategoryItem, { borderLeftColor: categoryColor }]}>
                               <View style={styles.subcategoryHeader}>
-                                <View style={[styles.subcategoryIcon, { backgroundColor: sub.categoryColor }]}>
+                                <View style={[styles.subcategoryIcon, { backgroundColor: subColor }]}>
                                   <Text style={styles.subcategoryEmoji}>{sub.categoryIcon}</Text>
                                 </View>
                                 <View style={styles.subcategoryInfo}>
@@ -398,13 +401,14 @@ export default function ReportsScreen({ navigation }: any) {
                                     styles.subcategoryProgressFill,
                                     {
                                       width: `${sub.percentage}%`,
-                                      backgroundColor: sub.categoryColor,
+                                      backgroundColor: subColor,
                                     },
                                   ]}
                                 />
                               </View>
                             </View>
-                          ))}
+                          );
+                          })}
                         </View>
                       )}
                     </View>

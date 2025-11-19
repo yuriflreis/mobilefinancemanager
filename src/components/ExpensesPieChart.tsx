@@ -16,18 +16,40 @@ interface ExpenseData {
 }
 
 interface Props {
-  month: number;
-  year: number;
+  month?: number;
+  year?: number;
+  data?: any[];
 }
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-function ExpensesPieChart({ month, year }: Props) {
+function ExpensesPieChart({ month, year, data: externalData }: Props) {
   const { theme } = useTheme();
   const [data, setData] = useState<ExpenseData[]>([]);
   const [loading, setLoading] = useState(true);
 
   const loadExpenses = async () => {
+    if (externalData) {
+      const expenseData: ExpenseData[] = externalData.map(item => ({
+        categoryName: item.categoryName,
+        categoryColor: item.categoryColor?.startsWith('#') ? item.categoryColor : `#${item.categoryColor || '9E9E9E'}`,
+        categoryIcon: item.categoryIcon,
+        amount: item.amount,
+        percentage: item.percentage,
+      }));
+
+      expenseData.sort((a, b) => b.amount - a.amount);
+      setData(expenseData);
+      setLoading(false);
+      return;
+    }
+
+    if (!month || !year) {
+      setData([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       
@@ -70,7 +92,8 @@ function ExpensesPieChart({ month, year }: Props) {
 
         const key = category?.id || 'no-category';
         const name = category?.name || 'Sem Categoria';
-        const color = category?.color || '#9E9E9E';
+        const rawColor = category?.color || '9E9E9E';
+        const color = rawColor.startsWith('#') ? rawColor : `#${rawColor}`;
         const icon = category?.icon || '📦';
 
         if (!categoryMap.has(key)) {
@@ -104,9 +127,17 @@ function ExpensesPieChart({ month, year }: Props) {
 
   useFocusEffect(
     React.useCallback(() => {
-      loadExpenses();
-    }, [month, year])
+      if (!externalData) {
+        loadExpenses();
+      }
+    }, [month, year, externalData])
   );
+
+  React.useEffect(() => {
+    if (externalData) {
+      loadExpenses();
+    }
+  }, [externalData]);
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -131,7 +162,7 @@ function ExpensesPieChart({ month, year }: Props) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
         <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-          Nenhuma despesa registrada neste mês
+          Nenhuma despesa registrada neste período
         </Text>
       </View>
     );
@@ -166,11 +197,16 @@ function ExpensesPieChart({ month, year }: Props) {
           <View key={index} style={styles.legendItem}>
             <View style={[styles.legendColor, { backgroundColor: item.categoryColor }]} />
             <View style={styles.legendTextContainer}>
-              <Text style={[styles.legendText, { color: theme.colors.text }]} numberOfLines={1}>
-                {item.categoryIcon} {item.categoryName}
-              </Text>
-              <Text style={[styles.legendValue, { color: theme.colors.textSecondary }]}>
-                {formatCurrency(item.amount)} ({item.percentage.toFixed(0)}%)
+              <View style={styles.legendHeader}>
+                <Text style={[styles.legendText, { color: theme.colors.text }]} numberOfLines={1}>
+                  {item.categoryIcon} {item.categoryName}
+                </Text>
+                <Text style={[styles.legendPercentage, { color: theme.colors.textSecondary }]}>
+                  {item.percentage.toFixed(1)}%
+                </Text>
+              </View>
+              <Text style={[styles.legendValue, { color: theme.colors.error }]}>
+                {formatCurrency(item.amount)}
               </Text>
             </View>
           </View>
@@ -202,26 +238,42 @@ const styles = StyleSheet.create({
   },
   legendItem: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
+    alignItems: 'flex-start',
+    marginBottom: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   legendColor: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    marginRight: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    marginRight: 12,
+    marginTop: 2,
     flexShrink: 0,
   },
   legendTextContainer: {
     flex: 1,
   },
+  legendHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
   legendText: {
+    fontSize: 15,
+    fontWeight: '600',
+    flex: 1,
+  },
+  legendPercentage: {
     fontSize: 14,
     fontWeight: '600',
-    marginBottom: 2,
+    marginLeft: 8,
   },
   legendValue: {
-    fontSize: 13,
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

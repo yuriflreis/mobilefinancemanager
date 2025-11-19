@@ -5,8 +5,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
-  Modal,
-  TouchableOpacity,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
@@ -15,14 +13,11 @@ import { useTheme } from '../hooks/useTheme';
 import { AccountsBalanceSummary } from '../components/common';
 import FloatingActionButton from '../components/FloatingActionButton';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
+import CreateTransactionModal from '../components/CreateTransactionModal';
 import CardBillAlerts from '../components/CardBillAlerts';
 import RecurrenceAlerts from '../components/RecurrenceAlerts';
 import ExpensesPieChart from '../components/ExpensesPieChart';
-import AccountDropdown from '../components/common/AccountDropdown';
-import { CategoryDropdown } from '../components/common';
-import MoneyInput from '../components/common/MoneyInput';
-import FormInput from '../components/common/FormInput';
-import { TransactionType, CategoryType } from '../constants/enums';
+import { TransactionType } from '../constants/enums';
 
 export default function HomeScreen({ navigation }: any) {
   const { theme } = useTheme();
@@ -32,10 +27,6 @@ export default function HomeScreen({ navigation }: any) {
   const [cardExpenseModalVisible, setCardExpenseModalVisible] = useState(false);
   const [categories, setCategories] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
-  const [selectedAccount, setSelectedAccount] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [amount, setAmount] = useState<number>(0);
-  const [description, setDescription] = useState('');
 
   useEffect(() => {
     loadSummary();
@@ -83,11 +74,6 @@ export default function HomeScreen({ navigation }: any) {
         const userAccounts = await DatabaseService.getUserAccounts(user.id);
         const userCategories = await DatabaseService.getUserCategories(user.id);
         setCategories(userCategories);
-        
-        if (userAccounts.length > 0 && !selectedAccount) {
-          setSelectedAccount(userAccounts[0].id);
-        }
-
         setAccounts(userAccounts);
       } else {
         setAccounts([]);
@@ -154,104 +140,17 @@ export default function HomeScreen({ navigation }: any) {
         onSelectCard={() => setCardExpenseModalVisible(true)}
       />
 
-      <Modal
-        visible={transactionModalVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setTransactionModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Nova Despesa</Text>
-
-              <AccountDropdown
-                label="Conta"
-                accounts={accounts}
-                selectedAccountId={selectedAccount}
-                onSelect={setSelectedAccount}
-              />
-
-              {categories.filter((c: any) => c.type === CategoryType.EXPENSE).length > 0 && (
-                <CategoryDropdown
-                  label="Categoria (opcional)"
-                  categories={categories.filter((c: any) => c.type === CategoryType.EXPENSE)}
-                  selectedCategoryId={selectedCategory}
-                  onSelect={setSelectedCategory}
-                  allowEmpty={true}
-                  emptyLabel="Sem categoria"
-                />
-              )}
-
-              <MoneyInput
-                label="Valor"
-                value={amount}
-                onChangeText={setAmount}
-              />
-
-              <FormInput
-                label="Descrição"
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Ex: Mercado, Combustível, etc..."
-                multiline
-                numberOfLines={3}
-              />
-
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.cancelButton]}
-                  onPress={() => {
-                    setTransactionModalVisible(false);
-                    setAmount(0);
-                    setDescription('');
-                    setSelectedCategory('');
-                  }}
-                >
-                  <Text style={styles.cancelButtonText}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.saveButton]}
-                  onPress={async () => {
-                    if (!user || !selectedAccount) {
-                      ToastService.error('Selecione uma conta');
-                      return;
-                    }
-                    if (!amount || amount <= 0) {
-                      ToastService.error('Informe um valor válido');
-                      return;
-                    }
-                    if (!description.trim()) {
-                      ToastService.error('Informe uma descrição');
-                      return;
-                    }
-                    try {
-                      await DatabaseService.createTransaction({
-                        userId: user.id,
-                        accountId: selectedAccount,
-                        categoryId: selectedCategory || undefined,
-                        type: TransactionType.EXPENSE,
-                        amount: amount,
-                        description: description.trim(),
-                      });
-                      setTransactionModalVisible(false);
-                      setAmount(0);
-                      setDescription('');
-                      setSelectedCategory('');
-                      loadSummary();
-                      ToastService.success('Despesa criada!');
-                    } catch (error) {
-                      ToastService.error('Erro ao criar despesa');
-                    }
-                  }}
-                >
-                  <Text style={styles.saveButtonText}>Salvar</Text>
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      {user && (
+        <CreateTransactionModal
+          visible={transactionModalVisible}
+          onClose={() => setTransactionModalVisible(false)}
+          onSave={loadSummary}
+          accounts={accounts}
+          categories={categories}
+          userId={user.id}
+          initialType={TransactionType.EXPENSE}
+        />
+      )}
 
       {cardExpenseModalVisible && (
         <CreditCardExpenseModal
@@ -327,48 +226,5 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: '#9E9E9E',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '85%',
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 16,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#E0E0E0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#424242',
-  },
-  saveButton: {
-    backgroundColor: '#F57C00',
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
   },
 });
