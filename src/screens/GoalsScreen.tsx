@@ -26,6 +26,7 @@ export default function GoalsScreen({ navigation }: any) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active');
 
   useEffect(() => {
@@ -138,6 +139,16 @@ export default function GoalsScreen({ navigation }: any) {
     );
   };
 
+  const handleEditGoal = (goal: Goal) => {
+    setSelectedGoal(goal);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedGoal(null);
+  };
+
   const getFilteredGoals = () => {
     let filtered = goals;
 
@@ -165,6 +176,7 @@ export default function GoalsScreen({ navigation }: any) {
     return (
       <TouchableOpacity
         style={[styles.goalCard, { backgroundColor: theme.colors.card }]}
+        onPress={() => handleEditGoal(item)}
         onLongPress={() => handleDeleteGoal(item.id, item.name)}
         activeOpacity={0.7}
       >
@@ -326,18 +338,25 @@ export default function GoalsScreen({ navigation }: any) {
 
       {/* Botão adicionar */}
       {user && (
-        <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+        <TouchableOpacity 
+          style={styles.fab} 
+          onPress={() => {
+            setSelectedGoal(null);
+            setModalVisible(true);
+          }}
+        >
           <Text style={styles.fabText}>+</Text>
         </TouchableOpacity>
       )}
 
-      {/* Modal de nova meta */}
+      {/* Modal de nova/editar meta */}
       {user && (
         <GoalModal
           visible={modalVisible}
           userId={user.id}
+          goal={selectedGoal}
           categories={categories}
-          onClose={() => setModalVisible(false)}
+          onClose={handleCloseModal}
           onSuccess={loadData}
         />
       )}

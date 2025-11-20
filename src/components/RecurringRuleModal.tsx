@@ -338,47 +338,44 @@ export default function RecurringRuleModal({
           maxLength={200}
         />
 
-        {!rule && (
-          <>
-            <Text style={[styles.label, { color: theme.colors.text }]}>Lançar em *</Text>
-            <View style={[styles.typeContainer, { gap: Spacing.md }]}>
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  { borderColor: theme.colors.border },
-                  !isCardRecurrence && styles.typeButtonAccount,
-                ]}
-                onPress={() => setIsCardRecurrence(false)}
-              >
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    !isCardRecurrence && styles.typeButtonTextActive,
-                  ]}
-                >
-                  🏦 Conta
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.typeButton,
-                  { borderColor: theme.colors.border },
-                  isCardRecurrence && styles.typeButtonCard,
-                ]}
-                onPress={() => setIsCardRecurrence(true)}
-              >
-                <Text
-                  style={[
-                    styles.typeButtonText,
-                    isCardRecurrence && styles.typeButtonTextActive,
-                  ]}
-                >
-                  💳 Cartão
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
+        {/* SEMPRE mostrar toggle Conta/Cartão */}
+        <Text style={[styles.label, { color: theme.colors.text }]}>Lançar em *</Text>
+        <View style={[styles.typeContainer, { gap: Spacing.md }]}>
+          <TouchableOpacity
+            style={[
+              styles.typeButton,
+              { borderColor: theme.colors.border },
+              !isCardRecurrence && styles.typeButtonAccount,
+            ]}
+            onPress={() => setIsCardRecurrence(false)}
+          >
+            <Text
+              style={[
+                styles.typeButtonText,
+                !isCardRecurrence && styles.typeButtonTextActive,
+              ]}
+            >
+              🏦 Conta
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.typeButton,
+              { borderColor: theme.colors.border },
+              isCardRecurrence && styles.typeButtonCard,
+            ]}
+            onPress={() => setIsCardRecurrence(true)}
+          >
+            <Text
+              style={[
+                styles.typeButtonText,
+                isCardRecurrence && styles.typeButtonTextActive,
+              ]}
+            >
+              💳 Cartão
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Tipo apenas na criação */}
         {!rule && (

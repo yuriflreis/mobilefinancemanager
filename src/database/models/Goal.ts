@@ -18,6 +18,7 @@ export default class Goal extends Model {
   @field('type') type!: number;
   @field('target_amount') targetAmount!: number;
   @field('current_amount') currentAmount!: number;
+  @field('alert_threshold') alertThreshold?: number;
   @field('category_id') categoryId?: string;
   @field('start_date') startDate!: number;
   @field('end_date') endDate!: number;
@@ -52,6 +53,14 @@ export default class Goal extends Model {
       style: 'currency',
       currency: 'BRL',
     }).format(this.currentAmount);
+  }
+
+  get formattedAlert(): string | null {
+    if (!this.alertThreshold) return null;
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(this.alertThreshold);
   }
 
   get progress(): number {

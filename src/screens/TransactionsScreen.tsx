@@ -65,6 +65,8 @@ export default function TransactionsScreen({ navigation }: any) {
   const [periodModalVisible, setPeriodModalVisible] = useState(false);
   const [tempStartDate, setTempStartDate] = useState<Date>(startDate);
   const [tempEndDate, setTempEndDate] = useState<Date>(endDate);
+  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
 
   // Form states - MUDANÇA: amount agora é number
   const [selectedAccount, setSelectedAccount] = useState<string>('');
@@ -276,6 +278,24 @@ export default function TransactionsScreen({ navigation }: any) {
     setTempEndDate(end);
   };
 
+  const handleCurrentMonth = () => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+
+    setTempStartDate(start);
+    setTempEndDate(end);
+  };
+
+  const handleClosedMonth = () => {
+    const start = new Date(selectedYear, selectedMonth, 1, 0, 0, 0, 0);
+    const end = new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999);
+
+    setTempStartDate(start);
+    setTempEndDate(end);
+  };
+
   const handleApplyPeriod = () => {
     const daysDiff = getDaysDifference(tempStartDate, tempEndDate);
 
@@ -310,32 +330,6 @@ export default function TransactionsScreen({ navigation }: any) {
       filtered = filtered.filter(t => t.type === TransactionType.EXPENSE);
     }
 
-    // Filtro por período
-    if (appliedFilters.period !== 'all') {
-      const now = new Date();
-      let startDate: Date;
-
-      switch (appliedFilters.period) {
-        case 'today':
-          startDate = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-          );
-          break;
-        case 'week':
-          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          break;
-        case 'month':
-          startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-          break;
-        default:
-          startDate = new Date(0);
-      }
-
-      filtered = filtered.filter(t => t.transactionDate >= startDate.getTime());
-    }
-
     // Filtro por categoria
     if (appliedFilters.categoryId) {
       filtered = filtered.filter(
@@ -343,9 +337,12 @@ export default function TransactionsScreen({ navigation }: any) {
       );
     }
 
-    // Filtro por conta
+    // Filtro por conta (inclui transferências)
     if (appliedFilters.accountId) {
-      filtered = filtered.filter(t => t.accountId === appliedFilters.accountId);
+      filtered = filtered.filter(t => 
+        t.accountId === appliedFilters.accountId ||
+        t.transferToAccountId === appliedFilters.accountId
+      );
     }
 
     // Filtro por texto
@@ -381,7 +378,6 @@ export default function TransactionsScreen({ navigation }: any) {
 
   const getActiveFiltersCount = () => {
     let count = 0;
-    if (appliedFilters.period !== 'all') count++;
     if (appliedFilters.categoryId) count++;
     if (appliedFilters.accountId) count++;
     if (appliedFilters.searchText) count++;
@@ -729,6 +725,78 @@ export default function TransactionsScreen({ navigation }: any) {
                 onPress={() => handleQuickPeriod(30)}
               >
                 <Text style={styles.quickButtonText}>Últimos 30 dias</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.quickButton, styles.quickButtonFull]}
+                onPress={handleCurrentMonth}
+              >
+                <Text style={styles.quickButtonText}>Mês Atual</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Mês Fechado */}
+            <Text style={[styles.label, { color: theme.colors.text }]}>Mês Fechado</Text>
+            <View style={styles.monthSelector}>
+              <View style={styles.monthSelectorRow}>
+                <View style={styles.selectGroup}>
+                  <Text style={[styles.selectLabel, { color: theme.colors.textSecondary }]}>Mês</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll}>
+                    {[
+                      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+                      'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
+                    ].map((month, index) => (
+                      <TouchableOpacity
+                        key={index}
+                        style={[
+                          styles.monthChip,
+                          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+                          selectedMonth === index && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                        ]}
+                        onPress={() => setSelectedMonth(index)}
+                      >
+                        <Text style={[
+                          styles.monthChipText,
+                          { color: theme.colors.text },
+                          selectedMonth === index && { color: theme.colors.primary, fontWeight: 'bold' }
+                        ]}>
+                          {month}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+                
+                <View style={styles.selectGroup}>
+                  <Text style={[styles.selectLabel, { color: theme.colors.textSecondary }]}>Ano</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
+                    {[2022, 2023, 2024, 2025].map((year) => (
+                      <TouchableOpacity
+                        key={year}
+                        style={[
+                          styles.yearChip,
+                          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+                          selectedYear === year && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                        ]}
+                        onPress={() => setSelectedYear(year)}
+                      >
+                        <Text style={[
+                          styles.yearChipText,
+                          { color: theme.colors.text },
+                          selectedYear === year && { color: theme.colors.primary, fontWeight: 'bold' }
+                        ]}>
+                          {year}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              </View>
+              
+              <TouchableOpacity
+                style={[styles.applyMonthButton, { backgroundColor: theme.colors.primary }]}
+                onPress={handleClosedMonth}
+              >
+                <Text style={styles.applyMonthButtonText}>Aplicar Mês</Text>
               </TouchableOpacity>
             </View>
 
@@ -1419,20 +1487,81 @@ const styles = StyleSheet.create({
   },
   quickPeriodButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 8,
   },
   quickButton: {
     flex: 1,
+    minWidth: '30%',
     paddingVertical: 12,
     backgroundColor: '#F5F5F5',
     borderRadius: 8,
     alignItems: 'center',
   },
+  quickButtonFull: {
+    flex: 1,
+    minWidth: '100%',
+  },
   quickButtonText: {
     fontSize: 13,
     fontWeight: '600',
     color: '#424242',
+  },
+  monthSelector: {
+    backgroundColor: '#F5F5F5',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  monthSelectorRow: {
+    gap: 16,
+    marginBottom: 12,
+  },
+  selectGroup: {
+    gap: 8,
+  },
+  selectLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  monthScroll: {
+    marginBottom: 4,
+  },
+  monthChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 2,
+    marginRight: 8,
+  },
+  monthChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  yearScroll: {
+    marginBottom: 4,
+  },
+  yearChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 2,
+    marginRight: 8,
+  },
+  yearChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  applyMonthButton: {
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  applyMonthButtonText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#FFF',
   },
   dateInputs: {
     gap: 16,

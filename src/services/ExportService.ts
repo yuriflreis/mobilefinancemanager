@@ -332,6 +332,7 @@ export const ExportService = {
             type: g.type,
             targetAmount: g.targetAmount,
             currentAmount: g.currentAmount,
+            alertThreshold: g.alertThreshold,
             categoryId: g.categoryId,
             startDate: g.startDate,
             endDate: g.endDate,

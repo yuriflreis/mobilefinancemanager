@@ -10,11 +10,12 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Category } from '../database/models/Category';
+import type { Goal } from '../database/models/Goal';
 import { GoalType, CategoryType } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
 import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
-import ChipSelector from './common/ChipSelector';
+import CategoryDropdown from './common/CategoryDropdown';
 import MoneyInput from './common/MoneyInput';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
@@ -22,6 +23,7 @@ import FormButtons from './common/FormButtons';
 interface GoalModalProps {
   visible: boolean;
   userId: string;
+  goal?: Goal | null;
   categories: Category[];
   onClose: () => void;
   onSuccess: () => void;
@@ -30,6 +32,7 @@ interface GoalModalProps {
 export default function GoalModal({
   visible,
   userId,
+  goal,
   categories,
   onClose,
   onSuccess,
@@ -38,21 +41,41 @@ export default function GoalModal({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [targetAmount, setTargetAmount] = useState<number>(0); // CORRIGIDO: number
+  const [alertThreshold, setAlertThreshold] = useState<number>(0);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [durationMonths, setDurationMonths] = useState('6');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      resetForm();
+      if (goal) {
+        // Carregar dados da meta para edição
+        setGoalType(goal.type);
+        setName(goal.name);
+        setDescription(goal.description || '');
+        setTargetAmount(goal.targetAmount);
+        setAlertThreshold(goal.alertThreshold || 0);
+        setSelectedCategory(goal.categoryId || '');
+        
+        // Calcular duração em meses
+        const start = new Date(goal.startDate);
+        const end = new Date(goal.endDate);
+        const months = Math.round(
+          (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 30)
+        );
+        setDurationMonths(String(Math.max(1, months)));
+      } else {
+        resetForm();
+      }
     }
-  }, [visible]);
+  }, [visible, goal]);
 
   const resetForm = useCallback(() => {
     setGoalType(GoalType.SAVINGS);
     setName('');
     setDescription('');
     setTargetAmount(0); // CORRIGIDO: 0
+    setAlertThreshold(0);
     setSelectedCategory('');
     setDurationMonths('6');
   }, []);
@@ -80,49 +103,77 @@ export default function GoalModal({
       return false;
     }
 
-    return true;
-  }, [name, targetAmount, goalType, selectedCategory, durationMonths]);
+    // Validar alertThreshold
+    if (alertThreshold > 0 && alertThreshold >= targetAmount) {
+      Alert.alert('Erro', 'O valor de alerta deve ser menor que o valor alvo');
+      return false;
+    }
 
-  const handleCreate = useCallback(async () => {
+    return true;
+  }, [name, targetAmount, alertThreshold, goalType, selectedCategory, durationMonths]);
+
+  const handleSave = useCallback(async () => {
     if (!validateForm()) return;
 
-    // CORRIGIDO: targetAmount já é number
     const months = parseInt(durationMonths);
 
     try {
       setLoading(true);
 
-      const startDate = new Date();
-      const endDate = new Date();
-      endDate.setMonth(endDate.getMonth() + months);
+      if (goal) {
+        // EDITAR meta existente
+        const endDate = new Date();
+        endDate.setMonth(endDate.getMonth() + months);
 
-      await DatabaseService.createGoal({
-        userId,
-        name: name.trim(),
-        description: description.trim() || undefined,
-        type: goalType,
-        targetAmount: targetAmount, // CORRIGIDO: usar direto
-        categoryId: goalType === GoalType.CATEGORY_LIMIT ? selectedCategory : undefined,
-        startDate,
-        endDate,
-        color: goalType === GoalType.SAVINGS ? Colors.success : Colors.warning,
-        icon: goalType === GoalType.SAVINGS ? '💰' : '🎯',
-      });
+        await DatabaseService.updateGoal(goal.id, {
+          name: name.trim(),
+          description: description.trim() || undefined,
+          targetAmount: targetAmount,
+          alertThreshold: alertThreshold > 0 ? alertThreshold : undefined,
+          categoryId: goalType === GoalType.CATEGORY_LIMIT ? selectedCategory : undefined,
+          endDate,
+        });
 
-      // Atualizar progresso inicial
-      await DatabaseService.updateAllGoalsProgress(userId);
+        // Atualizar progresso
+        await DatabaseService.updateGoalProgress(goal.id);
 
-      ToastService.success('Meta criada com sucesso!');
+        ToastService.success('Meta atualizada!');
+      } else {
+        // CRIAR nova meta
+        const startDate = new Date();
+        const endDate = new Date();
+        endDate.setMonth(endDate.getMonth() + months);
+
+        await DatabaseService.createGoal({
+          userId,
+          name: name.trim(),
+          description: description.trim() || undefined,
+          type: goalType,
+          targetAmount: targetAmount,
+          alertThreshold: alertThreshold > 0 ? alertThreshold : undefined,
+          categoryId: goalType === GoalType.CATEGORY_LIMIT ? selectedCategory : undefined,
+          startDate,
+          endDate,
+          color: goalType === GoalType.SAVINGS ? Colors.success : Colors.warning,
+          icon: goalType === GoalType.SAVINGS ? '💰' : '🎯',
+        });
+
+        // Atualizar progresso inicial
+        await DatabaseService.updateAllGoalsProgress(userId);
+
+        ToastService.success('Meta criada com sucesso!');
+      }
+
       resetForm();
       onSuccess();
       onClose();
     } catch (error) {
-      console.error('❌ Erro ao criar meta:', error);
-      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível criar a meta');
+      console.error('❌ Erro ao salvar meta:', error);
+      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível salvar a meta');
     } finally {
       setLoading(false);
     }
-  }, [userId, name, description, targetAmount, goalType, selectedCategory, durationMonths, validateForm, onSuccess, onClose, resetForm]);
+  }, [goal, userId, name, description, targetAmount, alertThreshold, goalType, selectedCategory, durationMonths, validateForm, onSuccess, onClose, resetForm]);
 
   const handleCancel = useCallback(() => {
     resetForm();
@@ -132,6 +183,7 @@ export default function GoalModal({
   const handleTypeChange = useCallback((type: number) => {
     setGoalType(type);
     setSelectedCategory('');
+    setAlertThreshold(0);
   }, []);
 
   const incrementDuration = useCallback(() => {
@@ -163,8 +215,8 @@ export default function GoalModal({
   return (
     <BaseModal
       visible={visible}
-      title="🎯 Nova Meta Financeira"
-      subtitle="Defina um objetivo e acompanhe seu progresso"
+      title={goal ? "🎯 Editar Meta" : "🎯 Nova Meta Financeira"}
+      subtitle={goal ? "Atualize sua meta financeira" : "Defina um objetivo e acompanhe seu progresso"}
       onClose={onClose}
     >
       <Text style={styles.label}>Tipo de Meta</Text>
@@ -173,8 +225,10 @@ export default function GoalModal({
           style={[
             styles.typeButton,
             goalType === GoalType.SAVINGS && styles.typeButtonActive,
+            goal && styles.typeButtonDisabled,
           ]}
-          onPress={() => handleTypeChange(GoalType.SAVINGS)}
+          onPress={() => !goal && handleTypeChange(GoalType.SAVINGS)}
+          disabled={!!goal}
         >
           <Text style={styles.typeIcon}>💰</Text>
           <Text
@@ -192,8 +246,10 @@ export default function GoalModal({
           style={[
             styles.typeButton,
             goalType === GoalType.CATEGORY_LIMIT && styles.typeButtonActive,
+            goal && styles.typeButtonDisabled,
           ]}
-          onPress={() => handleTypeChange(GoalType.CATEGORY_LIMIT)}
+          onPress={() => !goal && handleTypeChange(GoalType.CATEGORY_LIMIT)}
+          disabled={!!goal}
         >
           <Text style={styles.typeIcon}>🎯</Text>
           <Text
@@ -220,15 +276,10 @@ export default function GoalModal({
       />
 
       {goalType === GoalType.CATEGORY_LIMIT && (
-        <ChipSelector
+        <CategoryDropdown
           label="Categoria"
-          items={expenseCategories.map(cat => ({
-            id: cat.id,
-            label: cat.name,
-            icon: cat.icon,
-            color: cat.color,
-          }))}
-          selectedId={selectedCategory}
+          categories={expenseCategories}
+          selectedCategoryId={selectedCategory}
           onSelect={setSelectedCategory}
         />
       )}
@@ -238,6 +289,15 @@ export default function GoalModal({
         value={targetAmount}
         onChangeText={setTargetAmount}
       />
+
+      {goalType === GoalType.CATEGORY_LIMIT && (
+        <MoneyInput
+          label="Alerta ao atingir (opcional)"
+          placeholder="Ex: 800 (alerta quando chegar em R$ 800)"
+          value={alertThreshold}
+          onChangeText={setAlertThreshold}
+        />
+      )}
 
       <Text style={styles.label}>Duração (meses)</Text>
       <View style={styles.durationContainer}>
@@ -280,8 +340,8 @@ export default function GoalModal({
 
       <FormButtons
         onCancel={handleCancel}
-        onSave={handleCreate}
-        saveLabel="Criar Meta"
+        onSave={handleSave}
+        saveLabel={goal ? "Salvar Alterações" : "Criar Meta"}
         loading={loading}
       />
     </BaseModal>
@@ -314,6 +374,9 @@ const styles = StyleSheet.create({
   typeButtonActive: {
     borderColor: Colors.success,
     backgroundColor: Colors.white,
+  },
+  typeButtonDisabled: {
+    opacity: 0.5,
   },
   typeIcon: {
     fontSize: 32,

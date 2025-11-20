@@ -137,6 +137,13 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
       borderColor: '#00897B',
     },
     {
+      icon: '📈',
+      title: 'Projeção Financeira',
+      subtitle: 'Estimativa de saldos futuros',
+      route: 'Projection',
+      borderColor: '#3F51B5',
+    },
+    {
       icon: '⚙️',
       title: 'Configurações',
       subtitle: 'Backup e preferências',

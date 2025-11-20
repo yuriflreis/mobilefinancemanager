@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 12, // Incrementada para subcategorias (parentCategoryId)
+  version: 13, // Incrementada para alert_threshold em goals
   tables: [
     // Users table
     tableSchema({
@@ -106,6 +106,7 @@ export const schemas = appSchema({
         { name: 'type', type: 'number' }, // 1=savings, 2=category_limit
         { name: 'target_amount', type: 'number' },
         { name: 'current_amount', type: 'number' },
+        { name: 'alert_threshold', type: 'number', isOptional: true }, // NOVO: valor de alerta
         { name: 'category_id', type: 'string', isOptional: true, isIndexed: true },
         { name: 'start_date', type: 'number' },
         { name: 'end_date', type: 'number' },

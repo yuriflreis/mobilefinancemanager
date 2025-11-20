@@ -8,6 +8,7 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
+import { useTheme } from '../hooks/useTheme';
 import type { Category } from '../database/models/Category';
 import type { Account } from '../database/models/Account';
 
@@ -39,7 +40,7 @@ export default function FiltersModal({
   accounts,
   currentFilters,
 }: FiltersModalProps) {
-  const [period, setPeriod] = useState(currentFilters.period);
+  const { theme } = useTheme();
   const [categoryId, setCategoryId] = useState(currentFilters.categoryId || '');
   const [accountId, setAccountId] = useState(currentFilters.accountId || '');
   const [searchText, setSearchText] = useState(currentFilters.searchText || '');
@@ -48,7 +49,7 @@ export default function FiltersModal({
 
   const handleApply = () => {
     const filters: FilterValues = {
-      period,
+      period: 'all',
       categoryId: categoryId || undefined,
       accountId: accountId || undefined,
       searchText: searchText.trim() || undefined,
@@ -61,7 +62,6 @@ export default function FiltersModal({
   };
 
   const handleClear = () => {
-    setPeriod('all');
     setCategoryId('');
     setAccountId('');
     setSearchText('');
@@ -71,7 +71,6 @@ export default function FiltersModal({
 
   const getActiveFiltersCount = () => {
     let count = 0;
-    if (period !== 'all') count++;
     if (categoryId) count++;
     if (accountId) count++;
     if (searchText.trim()) count++;
@@ -83,57 +82,39 @@ export default function FiltersModal({
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
+        <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>🔍 Filtros</Text>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>🔍 Filtros</Text>
             {getActiveFiltersCount() > 0 && (
-              <View style={styles.badge}>
+              <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
                 <Text style={styles.badgeText}>{getActiveFiltersCount()}</Text>
               </View>
             )}
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Período */}
-            <Text style={styles.label}>Período</Text>
-            <View style={styles.periodContainer}>
-              {[
-                { value: 'all', label: 'Tudo' },
-                { value: 'today', label: 'Hoje' },
-                { value: 'week', label: 'Semana' },
-                { value: 'month', label: 'Mês' },
-              ].map(p => (
-                <TouchableOpacity
-                  key={p.value}
-                  style={[styles.periodChip, period === p.value && styles.periodChipActive]}
-                  onPress={() => setPeriod(p.value as any)}
-                >
-                  <Text style={[styles.periodText, period === p.value && styles.periodTextActive]}>
-                    {p.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Busca */}
-            <Text style={styles.label}>Buscar</Text>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Buscar</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
               placeholder="Buscar por descrição..."
+              placeholderTextColor={theme.colors.textSecondary}
               value={searchText}
               onChangeText={setSearchText}
             />
 
-            {/* Categoria */}
             {categories.length > 0 && (
               <>
-                <Text style={styles.label}>Categoria</Text>
+                <Text style={[styles.label, { color: theme.colors.text }]}>Categoria</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
                   <TouchableOpacity
-                    style={[styles.chip, !categoryId && styles.chipActive]}
+                    style={[
+                      styles.chip,
+                      { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                      !categoryId && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                    ]}
                     onPress={() => setCategoryId('')}
                   >
-                    <Text style={[styles.chipText, !categoryId && styles.chipTextActive]}>
+                    <Text style={[styles.chipText, { color: theme.colors.text }, !categoryId && { color: theme.colors.primary, fontWeight: 'bold' }]}>
                       Todas
                     </Text>
                   </TouchableOpacity>
@@ -142,12 +123,12 @@ export default function FiltersModal({
                       key={cat.id}
                       style={[
                         styles.chip,
-                        categoryId === cat.id && styles.chipActive,
-                        { borderColor: cat.color },
+                        { borderColor: cat.color, backgroundColor: theme.colors.background },
+                        categoryId === cat.id && { borderColor: cat.color, backgroundColor: cat.color + '20' },
                       ]}
                       onPress={() => setCategoryId(cat.id)}
                     >
-                      <Text style={[styles.chipText, categoryId === cat.id && styles.chipTextActive]}>
+                      <Text style={[styles.chipText, { color: theme.colors.text }]}>
                         {cat.icon} {cat.name}
                       </Text>
                     </TouchableOpacity>
@@ -156,16 +137,19 @@ export default function FiltersModal({
               </>
             )}
 
-            {/* Conta */}
             {accounts.length > 0 && (
               <>
-                <Text style={styles.label}>Conta</Text>
+                <Text style={[styles.label, { color: theme.colors.text }]}>Conta</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
                   <TouchableOpacity
-                    style={[styles.chip, !accountId && styles.chipActive]}
+                    style={[
+                      styles.chip,
+                      { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                      !accountId && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                    ]}
                     onPress={() => setAccountId('')}
                   >
-                    <Text style={[styles.chipText, !accountId && styles.chipTextActive]}>
+                    <Text style={[styles.chipText, { color: theme.colors.text }, !accountId && { color: theme.colors.primary, fontWeight: 'bold' }]}>
                       Todas
                     </Text>
                   </TouchableOpacity>
@@ -174,12 +158,12 @@ export default function FiltersModal({
                       key={acc.id}
                       style={[
                         styles.chip,
-                        accountId === acc.id && styles.chipActive,
-                        { borderColor: acc.color },
+                        { borderColor: acc.color, backgroundColor: theme.colors.background },
+                        accountId === acc.id && { borderColor: acc.color, backgroundColor: acc.color + '20' },
                       ]}
                       onPress={() => setAccountId(acc.id)}
                     >
-                      <Text style={[styles.chipText, accountId === acc.id && styles.chipTextActive]}>
+                      <Text style={[styles.chipText, { color: theme.colors.text }]}>
                         {acc.name}
                       </Text>
                     </TouchableOpacity>
@@ -188,35 +172,35 @@ export default function FiltersModal({
               </>
             )}
 
-            {/* Valor */}
-            <Text style={styles.label}>Valor (R$)</Text>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Valor (R$)</Text>
             <View style={styles.rangeContainer}>
               <TextInput
-                style={[styles.input, styles.rangeInput]}
+                style={[styles.input, styles.rangeInput, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
                 placeholder="Mínimo"
+                placeholderTextColor={theme.colors.textSecondary}
                 keyboardType="decimal-pad"
                 value={minAmount}
                 onChangeText={setMinAmount}
               />
-              <Text style={styles.rangeSeparator}>até</Text>
+              <Text style={[styles.rangeSeparator, { color: theme.colors.textSecondary }]}>até</Text>
               <TextInput
-                style={[styles.input, styles.rangeInput]}
+                style={[styles.input, styles.rangeInput, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
                 placeholder="Máximo"
+                placeholderTextColor={theme.colors.textSecondary}
                 keyboardType="decimal-pad"
                 value={maxAmount}
                 onChangeText={setMaxAmount}
               />
             </View>
 
-            {/* Botões */}
             <View style={styles.modalButtons}>
               <TouchableOpacity style={[styles.modalButton, styles.clearButton]} onPress={handleClear}>
                 <Text style={styles.clearButtonText}>Limpar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={onClose}>
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
+              <TouchableOpacity style={[styles.modalButton, styles.cancelButton, { backgroundColor: theme.colors.border }]} onPress={onClose}>
+                <Text style={[styles.cancelButtonText, { color: theme.colors.text }]}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalButton, styles.applyButton]} onPress={handleApply}>
+              <TouchableOpacity style={[styles.modalButton, styles.applyButton, { backgroundColor: theme.colors.primary }]} onPress={handleApply}>
                 <Text style={styles.applyButtonText}>Aplicar</Text>
               </TouchableOpacity>
             </View>
@@ -271,34 +255,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginTop: 16,
   },
-  periodContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  periodChip: {
-    flex: 1,
-    minWidth: '22%',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#E0E0E0',
-    backgroundColor: '#F5F5F5',
-    alignItems: 'center',
-  },
-  periodChipActive: {
-    borderColor: '#F57C00',
-    backgroundColor: '#FFF3E0',
-  },
-  periodText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#757575',
-  },
-  periodTextActive: {
-    color: '#F57C00',
-  },
   input: {
     borderWidth: 1,
     borderColor: '#E0E0E0',
@@ -319,17 +275,10 @@ const styles = StyleSheet.create({
     marginRight: 8,
     backgroundColor: '#F5F5F5',
   },
-  chipActive: {
-    backgroundColor: '#FFF',
-    borderColor: '#F57C00',
-  },
   chipText: {
     fontSize: 14,
     color: '#757575',
     fontWeight: '600',
-  },
-  chipTextActive: {
-    color: '#212121',
   },
   rangeContainer: {
     flexDirection: 'row',

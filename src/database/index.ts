@@ -1306,6 +1306,7 @@ export const DatabaseService = {
     description?: string;
     type: number;
     targetAmount: number;
+    alertThreshold?: number;
     categoryId?: string;
     startDate: Date;
     endDate: Date;
@@ -1329,6 +1330,7 @@ export const DatabaseService = {
         goal.type = goalData.type;
         goal.targetAmount = goalData.targetAmount;
         goal.currentAmount = 0;
+        goal.alertThreshold = goalData.alertThreshold;
         goal.categoryId = goalData.categoryId;
         goal.startDate = goalData.startDate.getTime();
         goal.endDate = goalData.endDate.getTime();
@@ -1376,13 +1378,12 @@ export const DatabaseService = {
 
         currentAmount = income - expense;
       } else if (goal.type === GoalType.CATEGORY_LIMIT) {
-        // Para limites de categoria: somar despesas da categoria
+        // Para limites de categoria: somar despesas da categoria (INCLUINDO cartões)
         currentAmount = transactions
           .filter(
             txn =>
               txn.type === TransactionType.EXPENSE &&
-              txn.categoryId === goal.categoryId &&
-              !txn.creditCardId, // Ignora cartão
+              txn.categoryId === goal.categoryId,
           )
           .reduce((sum, txn) => sum + txn.amount, 0);
       }
@@ -1420,6 +1421,48 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Error updating all goals:', error);
     }
+  },
+
+  async updateGoal(
+    goalId: string,
+    updates: {
+      name?: string;
+      description?: string;
+      targetAmount?: number;
+      alertThreshold?: number;
+      categoryId?: string;
+      endDate?: Date;
+      color?: string;
+      icon?: string;
+    },
+  ): Promise<Goal> {
+    if (
+      updates.targetAmount !== undefined &&
+      !Validations.isPositiveAmount(updates.targetAmount)
+    ) {
+      throw new Error('Valor da meta deve ser positivo');
+    }
+
+    return await database.write(async () => {
+      const goal = await database.get<Goal>('goals').find(goalId);
+      await goal.update(() => {
+        if (updates.name !== undefined) goal.name = updates.name;
+        if (updates.description !== undefined)
+          goal.description = updates.description;
+        if (updates.targetAmount !== undefined)
+          goal.targetAmount = updates.targetAmount;
+        if (updates.alertThreshold !== undefined)
+          goal.alertThreshold = updates.alertThreshold;
+        if (updates.categoryId !== undefined)
+          goal.categoryId = updates.categoryId;
+        if (updates.endDate !== undefined)
+          goal.endDate = updates.endDate.getTime();
+        if (updates.color !== undefined) goal.color = updates.color;
+        if (updates.icon !== undefined) goal.icon = updates.icon;
+        goal.syncStatus = 1;
+      });
+      return goal;
+    });
   },
 
   async deleteGoal(goalId: string): Promise<void> {
@@ -3437,6 +3480,7 @@ export const DatabaseService = {
             goal.type = goalData.type;
             goal.targetAmount = goalData.targetAmount;
             goal.currentAmount = goalData.currentAmount;
+            goal.alertThreshold = goalData.alertThreshold;
             goal.categoryId = newCategoryId;
             goal.startDate = goalData.startDate;
             goal.endDate = goalData.endDate;
@@ -3613,6 +3657,302 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Erro ao restaurar backup:', error);
       throw error;
+    }
+  },
+
+  // ============= PROJEÇÃO FINANCEIRA =============
+
+  /**
+   * Calcula projeção financeira para os próximos meses
+   * @param userId - ID do usuário
+   * @param monthsCount - Número de meses a projetar (6 ou 12)
+   * @returns Array com dados de projeção mensal
+   */
+  async getProjectionData(userId: string, monthsCount: number = 6): Promise<any[]> {
+    try {
+      console.log(`📊 Calculando projeção para ${monthsCount} meses...`);
+
+      // 1. Buscar saldo inicial (soma de todas as contas ativas)
+      const accounts = await this.getUserAccounts(userId, true);
+      const initialBalance = accounts.reduce(
+        (sum, acc) => sum + acc.currentBalance,
+        0,
+      );
+      console.log(`💰 Saldo inicial: R$ ${initialBalance.toFixed(2)}`);
+
+      // 2. Buscar recorrências ativas
+      const recurrences = await this.getUserRecurringRules(userId, true);
+      console.log(`🔄 ${recurrences.length} recorrências ativas`);
+
+      // 3. Buscar limites estimados (Goals tipo CATEGORY_LIMIT)
+      const limitGoals = await this.getUserGoals(userId, true);
+      const categoryLimits = limitGoals.filter(g => g.type === GoalType.CATEGORY_LIMIT);
+      const totalEstimatedLimits = categoryLimits.reduce(
+        (sum, goal) => sum + goal.targetAmount,
+        0,
+      );
+      console.log(`💸 Total de limites estimados (Goals): R$ ${totalEstimatedLimits.toFixed(2)}`);
+
+      // 4. Calcular projeção mês a mês
+      const projections = [];
+      let currentBalance = initialBalance;
+      const today = new Date();
+
+      for (let i = 0; i < monthsCount; i++) {
+        const projectionDate = new Date(
+          today.getFullYear(),
+          today.getMonth() + i,
+          1,
+        );
+        const year = projectionDate.getFullYear();
+        const month = projectionDate.getMonth() + 1;
+
+        const monthData = await this.calculateMonthlyProjection(
+          userId,
+          year,
+          month,
+          currentBalance,
+          recurrences,
+          categoryLimits,
+        );
+
+        projections.push(monthData);
+        currentBalance = monthData.projectedBalance;
+      }
+
+      console.log(`✅ Projeção calculada: ${projections.length} meses`);
+      return projections;
+    } catch (error) {
+      console.error('❌ Erro ao calcular projeção:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Calcula quantas ocorrências de uma recorrência acontecem em um mês específico
+   * Considera endDate e maxOccurrences para limitar
+   */
+  calculateRecurrenceOccurrencesInMonth(
+    rule: RecurringRule,
+    year: number,
+    month: number,
+  ): { count: number; totalAmount: number } {
+    const firstDay = new Date(year, month - 1, 1);
+    const lastDay = new Date(year, month, 0);
+    const firstDayTimestamp = firstDay.getTime();
+    const lastDayTimestamp = lastDay.getTime();
+
+    // Verificar se a recorrência já começou
+    if (rule.startDate > lastDayTimestamp) {
+      return { count: 0, totalAmount: 0 };
+    }
+
+    // Verificar se a recorrência já terminou (por data)
+    if (rule.endDate && rule.endDate < firstDayTimestamp) {
+      return { count: 0, totalAmount: 0 };
+    }
+
+    // Calcular quantas ocorrências já aconteceram (para verificar maxOccurrences)
+    let occurrencesSoFar = 0;
+    if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+      // Calcular desde startDate até o início do mês atual
+      let checkDate = new Date(rule.startDate);
+      while (checkDate.getTime() < firstDayTimestamp) {
+        occurrencesSoFar++;
+        
+        // Calcular próxima data
+        const nextTimestamp = this.calculateNextOccurrence(
+          checkDate,
+          rule.frequency,
+          rule.intervalValue,
+        ).getTime();
+        
+        // Evitar loop infinito
+        if (nextTimestamp <= checkDate.getTime()) {
+          break;
+        }
+        
+        checkDate = new Date(nextTimestamp);
+      }
+
+      // Se já atingiu o máximo, não há mais ocorrências
+      if (occurrencesSoFar >= rule.maxOccurrences) {
+        return { count: 0, totalAmount: 0 };
+      }
+    }
+
+    // Calcular ocorrências neste mês
+    let count = 0;
+    let currentDate = new Date(
+      Math.max(rule.startDate, firstDayTimestamp),
+    );
+
+    // Se a recorrência começou antes deste mês, ajustar para a próxima ocorrência no mês
+    if (rule.startDate < firstDayTimestamp) {
+      // Começar da primeira ocorrência deste mês
+      while (currentDate.getTime() < firstDayTimestamp) {
+        const nextTimestamp = this.calculateNextOccurrence(
+          currentDate,
+          rule.frequency,
+          rule.intervalValue,
+        ).getTime();
+        
+        // Evitar loop infinito
+        if (nextTimestamp <= currentDate.getTime()) {
+          return { count: 0, totalAmount: 0 };
+        }
+        
+        currentDate = new Date(nextTimestamp);
+      }
+    }
+
+    // Contar ocorrências dentro do mês
+    const maxIterations = 100; // Segurança contra loops infinitos
+    let iterations = 0;
+    
+    while (currentDate.getTime() <= lastDayTimestamp && iterations < maxIterations) {
+      iterations++;
+      
+      // Verificar se não ultrapassou endDate
+      if (rule.endDate && currentDate.getTime() > rule.endDate) {
+        break;
+      }
+
+      // Verificar se não ultrapassou maxOccurrences
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        if (occurrencesSoFar + count >= rule.maxOccurrences) {
+          break;
+        }
+      }
+
+      count++;
+      
+      const nextTimestamp = this.calculateNextOccurrence(
+        currentDate,
+        rule.frequency,
+        rule.intervalValue,
+      ).getTime();
+      
+      // Evitar loop infinito
+      if (nextTimestamp <= currentDate.getTime()) {
+        break;
+      }
+      
+      currentDate = new Date(nextTimestamp);
+    }
+
+    return {
+      count,
+      totalAmount: count * rule.amount,
+    };
+  },
+
+  /**
+   * Calcula projeção para um mês específico
+   */
+  async calculateMonthlyProjection(
+    userId: string,
+    year: number,
+    month: number,
+    initialBalance: number,
+    recurrences: RecurringRule[],
+    categoryLimits: Goal[],
+  ): Promise<any> {
+    try {
+      // Período do mês
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDay = new Date(year, month, 0);
+      const firstDayTimestamp = firstDay.getTime();
+      const lastDayTimestamp = lastDay.getTime();
+
+      // Calcular receitas e despesas recorrentes do mês
+      let revenues = 0;
+      let expenses = 0;
+
+      recurrences.forEach(rule => {
+        const { totalAmount } = this.calculateRecurrenceOccurrencesInMonth(
+          rule,
+          year,
+          month,
+        );
+
+        if (totalAmount > 0) {
+          if (rule.type === TransactionType.INCOME) {
+            revenues += totalAmount;
+          } else if (rule.type === TransactionType.EXPENSE) {
+            expenses += totalAmount;
+          }
+        }
+      });
+
+      // Adicionar limites das metas ativas no período
+      const limitsInMonth = categoryLimits.filter(goal => {
+        return (
+          goal.startDate <= lastDayTimestamp &&
+          goal.endDate >= firstDayTimestamp
+        );
+      });
+      const estimatedLimits = limitsInMonth.reduce(
+        (sum, goal) => sum + goal.targetAmount,
+        0,
+      );
+      expenses += estimatedLimits;
+
+      // Buscar faturas de cartão com vencimento neste mês
+      const allBills = await this.getAllCreditCardBills(userId);
+      const billsInMonth = allBills.filter(bill => {
+        const dueDate = new Date(bill.dueDate);
+        return (
+          dueDate.getFullYear() === year &&
+          dueDate.getMonth() + 1 === month &&
+          bill.status !== 3 // Não considerar faturas já pagas
+        );
+      });
+
+      const billsTotal = billsInMonth.reduce(
+        (sum, bill) => sum + bill.totalAmount,
+        0,
+      );
+      expenses += billsTotal;
+
+      // Calcular saldo projetado
+      const projectedBalance = initialBalance + revenues - expenses;
+      const isPositive = projectedBalance >= 0;
+
+      // Calcular sobra (se houver)
+      const surplus = projectedBalance > initialBalance
+        ? projectedBalance - initialBalance
+        : 0;
+
+      // Nome do mês em português
+      const monthNames = [
+        'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+        'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
+      ];
+      const monthName = monthNames[month - 1];
+
+      return {
+        month,
+        year,
+        monthName,
+        revenues: Math.round(revenues * 100) / 100,
+        expenses: Math.round(expenses * 100) / 100,
+        projectedBalance: Math.round(projectedBalance * 100) / 100,
+        isPositive,
+        surplus: Math.round(surplus * 100) / 100,
+      };
+    } catch (error) {
+      console.error('❌ Erro ao calcular projeção mensal:', error);
+      return {
+        month,
+        year,
+        monthName: 'Erro',
+        revenues: 0,
+        expenses: 0,
+        projectedBalance: 0,
+        isPositive: false,
+        surplus: 0,
+      };
     }
   },
 };

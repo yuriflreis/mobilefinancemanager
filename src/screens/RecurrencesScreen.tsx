@@ -16,6 +16,7 @@ import NotificationService from '../services/NotificationService';
 import PreferencesService from '../services/PreferencesService';
 import { ToastService } from '../services/ToastService';
 import RecurringRuleModal from '../components/RecurringRuleModal';
+import RecurrenceFiltersModal, { RecurrenceFilterValues } from '../components/RecurrenceFiltersModal';
 import { parseMoneyToNumber, formatNumberToCurrency, formatNumberToMoney } from '../utils/currency';
 import MoneyInput from '../components/common/MoneyInput';
 import type RecurringRule from '../database/models/RecurringRule';
@@ -45,6 +46,8 @@ export default function RecurrencesScreen({ navigation }: any) {
   const [ruleToProcessEarly, setRuleToProcessEarly] = useState<RecurringRule | null>(null);
   const [earlyProcessDate, setEarlyProcessDate] = useState('');
   const [earlyProcessAmount, setEarlyProcessAmount] = useState(0);
+  const [filtersModalVisible, setFiltersModalVisible] = useState(false);
+  const [activeFilters, setActiveFilters] = useState<RecurrenceFilterValues>({});
 
   useEffect(() => {
     loadData();
@@ -337,6 +340,23 @@ export default function RecurrencesScreen({ navigation }: any) {
     );
   };
 
+  const handleApplyFilters = (filters: RecurrenceFilterValues) => {
+    setActiveFilters(filters);
+  };
+
+  const handleClearFilters = () => {
+    setActiveFilters({});
+  };
+
+  const getActiveFiltersCount = () => {
+    let count = 0;
+    if (activeFilters.searchText) count++;
+    if (activeFilters.categoryId) count++;
+    if (activeFilters.accountId) count++;
+    if (activeFilters.creditCardId) count++;
+    return count;
+  };
+
   const getFilteredRules = () => {
     let filtered = rules;
 
@@ -344,6 +364,26 @@ export default function RecurrencesScreen({ navigation }: any) {
       filtered = filtered.filter(r => r.isActive);
     } else if (filter === 'inactive') {
       filtered = filtered.filter(r => !r.isActive);
+    }
+
+    if (activeFilters.searchText) {
+      const searchLower = activeFilters.searchText.toLowerCase();
+      filtered = filtered.filter(r => 
+        r.name.toLowerCase().includes(searchLower) ||
+        (r.description && r.description.toLowerCase().includes(searchLower))
+      );
+    }
+
+    if (activeFilters.categoryId) {
+      filtered = filtered.filter(r => r.categoryId === activeFilters.categoryId);
+    }
+
+    if (activeFilters.accountId) {
+      filtered = filtered.filter(r => r.accountId === activeFilters.accountId);
+    }
+
+    if (activeFilters.creditCardId) {
+      filtered = filtered.filter(r => r.creditCardId === activeFilters.creditCardId);
     }
 
     return filtered;
@@ -497,6 +537,17 @@ export default function RecurrencesScreen({ navigation }: any) {
         </View>
       </View>
 
+      {getActiveFiltersCount() > 0 && (
+        <View style={[styles.activeFiltersBar, { backgroundColor: theme.colors.primary + '20', borderBottomColor: theme.colors.border }]}>
+          <Text style={[styles.activeFiltersText, { color: theme.colors.primary }]}>
+            🔍 {getActiveFiltersCount()} {getActiveFiltersCount() === 1 ? 'filtro ativo' : 'filtros ativos'}
+          </Text>
+          <TouchableOpacity onPress={handleClearFilters}>
+            <Text style={[styles.clearFiltersText, { color: theme.colors.primary }]}>Limpar</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {pendingRules.length > 0 && (
         <View style={[styles.confirmationSection, { backgroundColor: theme.colors.warningLight, borderBottomColor: theme.colors.border }]}>
           <Text style={styles.confirmationTitle}>
@@ -530,7 +581,8 @@ export default function RecurrencesScreen({ navigation }: any) {
       )}
 
       <View style={[styles.filterContainer, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }]}>
-        <View style={styles.filterButtons}>
+        <View style={styles.filterRow}>
+          <View style={styles.filterButtons}>
           <TouchableOpacity
             style={[styles.filterButton, { backgroundColor: theme.colors.background }, filter === 'all' && styles.filterButtonActive]}
             onPress={() => setFilter('all')}
@@ -554,6 +606,19 @@ export default function RecurrencesScreen({ navigation }: any) {
             <Text style={[styles.filterText, { color: theme.colors.textSecondary }, filter === 'inactive' && styles.filterTextActive]}>
               Inativas
             </Text>
+          </TouchableOpacity>
+          </View>
+          
+          <TouchableOpacity 
+            style={[styles.filterIconButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+            onPress={() => setFiltersModalVisible(true)}
+          >
+            <Text style={styles.filterIcon}>🔍</Text>
+            {getActiveFiltersCount() > 0 && (
+              <View style={[styles.filterBadge, { backgroundColor: theme.colors.primary }]}>
+                <Text style={styles.filterBadgeText}>{getActiveFiltersCount()}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -607,6 +672,16 @@ export default function RecurrencesScreen({ navigation }: any) {
           onSave={loadData}
         />
       )}
+
+      <RecurrenceFiltersModal
+        visible={filtersModalVisible}
+        onClose={() => setFiltersModalVisible(false)}
+        onApply={handleApplyFilters}
+        categories={categories}
+        accounts={accounts}
+        creditCards={creditCards}
+        currentFilters={activeFilters}
+      />
 
       <Modal
         visible={confirmModalVisible}
@@ -778,6 +853,23 @@ const styles = StyleSheet.create({
     color: '#757575',
     fontWeight: '600',
   },
+  activeFiltersBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  activeFiltersText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  clearFiltersText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    textDecorationLine: 'underline',
+  },
   filterContainer: {
     padding: 16,
     backgroundColor: '#FFF',
@@ -785,9 +877,44 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E0E0E0',
     gap: 12,
   },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   filterButtons: {
+    flex: 1,
     flexDirection: 'row',
     gap: 8,
+  },
+  filterIconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  filterIcon: {
+    fontSize: 20,
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#9C27B0',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#FFF',
   },
   filterButton: {
     flex: 1,
