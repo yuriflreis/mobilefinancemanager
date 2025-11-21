@@ -9,6 +9,7 @@ import {
   Dimensions,
   ScrollView,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { DatabaseService } from '../database';
@@ -189,8 +190,12 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
         >
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.headerEmoji}>💰</Text>
-              <Text style={styles.headerTitle}>Finance Manager</Text>
+              <Image 
+                source={require('../assets/images/logo.png')} 
+                style={styles.headerLogo}
+                resizeMode="contain"
+              />
+              <Text style={styles.headerTitle}>Ta no Bolso</Text>
               <Text style={styles.headerSubtitle}>Gestão Financeira</Text>
             </View>
 
@@ -232,7 +237,7 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
 
             <View style={styles.footer}>
               <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-                v1.6.0
+                v2.0
               </Text>
             </View>
           </ScrollView>
@@ -268,9 +273,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  headerEmoji: {
-    fontSize: 48,
-    marginBottom: 8,
+  headerLogo: {
+    width: 80,
+    height: 80,
+    marginBottom: 12,
   },
   headerTitle: {
     fontSize: 20,

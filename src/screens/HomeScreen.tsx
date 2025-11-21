@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
+  Image,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
@@ -48,11 +49,12 @@ export default function HomeScreen({ navigation }: any) {
 
       if (user) {
         try {
-          const processedTransactions = await DatabaseService.processAllRecurringRules(user.id);
+          const processedTransactions =
+            await DatabaseService.processAllRecurringRules(user.id);
           if (processedTransactions.length > 0) {
             ToastService.success(
               `${processedTransactions.length} transação(ões) recorrente(s) criada(s)`,
-              '🔄 Recorrências'
+              '🔄 Recorrências',
             );
           }
         } catch (error) {
@@ -60,11 +62,13 @@ export default function HomeScreen({ navigation }: any) {
         }
 
         try {
-          const processedBills = await DatabaseService.processCreditCardBills(user.id);
+          const processedBills = await DatabaseService.processCreditCardBills(
+            user.id,
+          );
           if (processedBills > 0) {
             ToastService.info(
               `${processedBills} fatura(s) fechada(s)/vencida(s)`,
-              '💳 Faturas'
+              '💳 Faturas',
             );
           }
         } catch (error) {
@@ -89,16 +93,27 @@ export default function HomeScreen({ navigation }: any) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
         <View style={styles.header}>
-          <Text style={styles.emoji}>🏠</Text>
-          <Text style={styles.title}>Finance Manager</Text>
+          <Image
+            source={require('../assets/images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.title}>Ta no Bolso</Text>
           <Text style={styles.subtitle}>Bem-vindo!</Text>
         </View>
 
         {loading ? (
-          <View style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}>
+          <View
+            style={[styles.summaryCard, { backgroundColor: theme.colors.card }]}
+          >
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
         ) : (
@@ -129,8 +144,10 @@ export default function HomeScreen({ navigation }: any) {
         )}
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-            Mobile Finance Manager v1.6
+          <Text
+            style={[styles.footerText, { color: theme.colors.textTertiary }]}
+          >
+            Ta no Bolso v2.0
           </Text>
         </View>
       </ScrollView>
@@ -178,16 +195,17 @@ const styles = StyleSheet.create({
     paddingBottom: 80,
   },
   header: {
-    backgroundColor: '#2E7D32',
-    paddingVertical: 40,
+    backgroundColor: '#0fc473',
+    paddingVertical: 10,
     paddingHorizontal: 20,
     alignItems: 'center',
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
   },
-  emoji: {
-    fontSize: 60,
-    marginBottom: 10,
+  logo: {
+    width: 80,
+    height: 80,
+    marginBottom: 12,
   },
   title: {
     fontSize: 28,

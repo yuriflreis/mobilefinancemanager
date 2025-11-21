@@ -36,7 +36,7 @@ export const lightTheme: Theme = {
     text: '#212121',
     textSecondary: '#757575',
     textTertiary: '#9E9E9E',
-    primary: '#00897B',
+    primary: '#0fc473',
     primaryDark: '#00695C',
     success: '#4CAF50',
     danger: '#F44336',

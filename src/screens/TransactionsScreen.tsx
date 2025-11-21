@@ -703,7 +703,11 @@ export default function TransactionsScreen({ navigation }: any) {
           <View style={[styles.periodModalContent, { backgroundColor: theme.colors.card }]}>
             <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Selecionar Período</Text>
 
-            <Text style={styles.periodWarning}>⚠️ Período máximo: 31 dias</Text>
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 10 }}
+            >
+              <Text style={styles.periodWarning}>⚠️ Período máximo: 31 dias</Text>
 
             {/* Botões rápidos */}
             <Text style={[styles.label, { color: theme.colors.text }]}>Períodos Rápidos</Text>
@@ -800,39 +804,24 @@ export default function TransactionsScreen({ navigation }: any) {
               </TouchableOpacity>
             </View>
 
-            {/* Seleção personalizada */}
+            {/* Seleção personalizada - SIMPLIFICADA */}
             <Text style={[styles.label, { color: theme.colors.text }]}>Período Personalizado</Text>
-
-            <View style={styles.dateInputs}>
-              <View style={styles.dateInputGroup}>
-                <Text style={[styles.dateLabel, { color: theme.colors.text }]}>Data Inicial</Text>
-                <View style={[styles.dateInput, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-                  <Text style={[styles.dateInputText, { color: theme.colors.text }]}>
-                    {formatDateFull(tempStartDate)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.dateInputGroup}>
-                <Text style={[styles.dateLabel, { color: theme.colors.text }]}>Data Final</Text>
-                <View style={[styles.dateInput, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-                  <Text style={[styles.dateInputText, { color: theme.colors.text }]}>
-                    {formatDateFull(tempEndDate)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.periodSummary}>
-              <Text style={styles.periodSummaryText}>
-                Total: {getDaysDifference(tempStartDate, tempEndDate)} dias
+            <View style={[
+              styles.customPeriodInfo,
+              getDaysDifference(tempStartDate, tempEndDate) > 31 && styles.customPeriodInfoError
+            ]}>
+              <Text style={[styles.customPeriodText, { color: theme.colors.textSecondary }]}>
+                {formatDateFull(tempStartDate)} até {formatDateFull(tempEndDate)}
               </Text>
-              {getDaysDifference(tempStartDate, tempEndDate) > 31 && (
-                <Text style={styles.periodError}>
-                  ❌ Excede o limite de 31 dias
-                </Text>
-              )}
+              <Text style={[
+                styles.customPeriodDays,
+                { color: getDaysDifference(tempStartDate, tempEndDate) > 31 ? '#F44336' : theme.colors.primary }
+              ]}>
+                {getDaysDifference(tempStartDate, tempEndDate)} dias
+                {getDaysDifference(tempStartDate, tempEndDate) > 31 && ' ❌'}
+              </Text>
             </View>
+            </ScrollView>
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
@@ -1327,14 +1316,15 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
   },
   modalTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: 'bold',
+    marginBottom: 12,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
     marginBottom: 8,
-    marginTop: 16,
+    marginTop: 12,
   },
   typeContainer: {
     flexDirection: 'row',
@@ -1473,16 +1463,16 @@ const styles = StyleSheet.create({
   periodModalContent: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    padding: 24,
-    maxHeight: '80%',
+    padding: 20,
+    maxHeight: '90%',
   },
   periodWarning: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#FF9800',
     backgroundColor: '#FFF3E0',
-    padding: 12,
+    padding: 10,
     borderRadius: 8,
-    marginBottom: 8,
+    marginBottom: 12,
     textAlign: 'center',
   },
   quickPeriodButtons: {
@@ -1510,13 +1500,13 @@ const styles = StyleSheet.create({
   },
   monthSelector: {
     backgroundColor: '#F5F5F5',
-    padding: 16,
+    padding: 12,
     borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   monthSelectorRow: {
-    gap: 16,
-    marginBottom: 12,
+    gap: 12,
+    marginBottom: 10,
   },
   selectGroup: {
     gap: 8,
@@ -1563,42 +1553,23 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#FFF',
   },
-  dateInputs: {
-    gap: 16,
-    marginBottom: 16,
-  },
-  dateInputGroup: {
-    gap: 8,
-  },
-  dateLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  dateInput: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 14,
-  },
-  dateInputText: {
-    fontSize: 16,
-  },
-  periodSummary: {
+  customPeriodInfo: {
     backgroundColor: '#F3E5F5',
-    padding: 12,
+    padding: 10,
     borderRadius: 8,
-    marginBottom: 6,
+    marginBottom: 12,
+    alignItems: 'center',
   },
-  periodSummaryText: {
+  customPeriodInfoError: {
+    backgroundColor: '#FFEBEE',
+  },
+  customPeriodText: {
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  customPeriodDays: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#9C27B0',
-    textAlign: 'center',
-  },
-  periodError: {
-    fontSize: 12,
-    color: '#F44336',
-    marginTop: 4,
-    textAlign: 'center',
+    fontWeight: 'bold',
   },
   impactBox: {
     marginTop: 16,

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Animated,
   Easing,
+  Image,
 } from 'react-native';
 
 interface SplashScreenProps {
@@ -74,8 +75,12 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
       >
         {/* Logo/Ícone principal */}
         <View style={styles.logoContainer}>
-          <Text style={styles.logoIcon}>💰</Text>
-          <Text style={styles.appName}>Finance Manager</Text>
+          <Image 
+            source={require('../assets/images/logo.png')} 
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
+          <Text style={styles.appName}>Ta no Bolso</Text>
           <Text style={styles.appSubtitle}>Controle suas finanças</Text>
         </View>
 
@@ -96,7 +101,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
 
       {/* Footer */}
       <Animated.View style={[styles.footer, { opacity: fadeAnim }]}>
-        <Text style={styles.footerText}>v1.0.0</Text>
+        <Text style={styles.footerText}>v2.0</Text>
       </Animated.View>
     </View>
   );
@@ -116,8 +121,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 60,
   },
-  logoIcon: {
-    fontSize: 100,
+  logoImage: {
+    width: 120,
+    height: 120,
     marginBottom: 20,
   },
   appName: {

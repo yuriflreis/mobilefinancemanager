@@ -35,7 +35,10 @@ export default function CustomDrawerContent(props: any) {
         const accounts = await DatabaseService.getUserAccounts(user.id);
         const categories = await DatabaseService.getUserCategories(user.id);
         const cards = await DatabaseService.getUserCreditCards(user.id);
-        const recurrences = await DatabaseService.getUserRecurringRules(user.id, true);
+        const recurrences = await DatabaseService.getUserRecurringRules(
+          user.id,
+          true,
+        );
         const goals = await DatabaseService.getUserGoals(user.id, true);
 
         setAccountsCount(accounts.length);
@@ -53,7 +56,9 @@ export default function CustomDrawerContent(props: any) {
     {
       icon: '💼',
       title: 'Minhas Contas',
-      subtitle: `${accountsCount} ${accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}`,
+      subtitle: `${accountsCount} ${
+        accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'
+      }`,
       route: 'Accounts',
       borderColor: '#1976D2',
     },
@@ -67,28 +72,36 @@ export default function CustomDrawerContent(props: any) {
     {
       icon: '📂',
       title: 'Categorias',
-      subtitle: `${categoriesCount} ${categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}`,
+      subtitle: `${categoriesCount} ${
+        categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'
+      }`,
       route: 'Categories',
       borderColor: '#9C27B0',
     },
     {
       icon: '💳',
       title: 'Cartões de Crédito',
-      subtitle: `${creditCardsCount} ${creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}`,
+      subtitle: `${creditCardsCount} ${
+        creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'
+      }`,
       route: 'CreditCards',
       borderColor: '#E91E63',
     },
     {
       icon: '🔄',
       title: 'Recorrências',
-      subtitle: `${recurrencesCount} ${recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}`,
+      subtitle: `${recurrencesCount} ${
+        recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'
+      }`,
       route: 'Recurrences',
       borderColor: '#9C27B0',
     },
     {
       icon: '🎯',
       title: 'Metas',
-      subtitle: `${goalsCount} ${goalsCount === 1 ? 'meta ativa' : 'metas ativas'}`,
+      subtitle: `${goalsCount} ${
+        goalsCount === 1 ? 'meta ativa' : 'metas ativas'
+      }`,
       route: 'Goals',
       borderColor: '#FF9800',
     },
@@ -109,7 +122,10 @@ export default function CustomDrawerContent(props: any) {
   ];
 
   return (
-    <DrawerContentScrollView {...props} style={{ backgroundColor: theme.colors.background }}>
+    <DrawerContentScrollView
+      {...props}
+      style={{ backgroundColor: theme.colors.background }}
+    >
       <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
         <Text style={styles.headerEmoji}>💰</Text>
         <Text style={styles.headerTitle}>Finance Manager</Text>
@@ -122,7 +138,7 @@ export default function CustomDrawerContent(props: any) {
             key={index}
             style={[
               styles.menuCard,
-              { 
+              {
                 backgroundColor: theme.colors.card,
                 borderLeftColor: item.borderColor,
               },
@@ -138,7 +154,12 @@ export default function CustomDrawerContent(props: any) {
               <Text style={[styles.menuTitle, { color: theme.colors.text }]}>
                 {item.title}
               </Text>
-              <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+              <Text
+                style={[
+                  styles.menuSubtitle,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 {item.subtitle}
               </Text>
             </View>
@@ -148,7 +169,7 @@ export default function CustomDrawerContent(props: any) {
 
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-          v1.6.0
+          v2.0.0
         </Text>
       </View>
     </DrawerContentScrollView>

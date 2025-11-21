@@ -3869,7 +3869,21 @@ export const DatabaseService = {
       let revenues = 0;
       let expenses = 0;
 
+      // 🔴 CORREÇÃO: Filtrar recorrências que já foram processadas
+      // Se nextOccurrenceDate está APÓS o final do mês, a recorrência já foi processada neste mês
+      const today = new Date();
+      const isPastOrCurrentMonth = year < today.getFullYear() || 
+        (year === today.getFullYear() && month <= today.getMonth() + 1);
+
       recurrences.forEach(rule => {
+        // Se estamos projetando um mês passado ou atual
+        // E a próxima ocorrência já está no futuro (após este mês)
+        // Significa que a recorrência deste mês já foi processada
+        if (isPastOrCurrentMonth && rule.nextOccurrenceDate > lastDayTimestamp) {
+          // Já foi processada neste mês, não contar
+          return;
+        }
+
         const { totalAmount } = this.calculateRecurrenceOccurrencesInMonth(
           rule,
           year,
