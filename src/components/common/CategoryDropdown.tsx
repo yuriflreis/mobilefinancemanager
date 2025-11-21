@@ -18,6 +18,7 @@ interface CategoryDropdownProps {
   onSelect: (categoryId: string) => void;
   allowEmpty?: boolean;
   emptyLabel?: string;
+  onAddCategory?: () => void;
 }
 
 function CategoryDropdownComponent({
@@ -27,6 +28,7 @@ function CategoryDropdownComponent({
   onSelect,
   allowEmpty = true,
   emptyLabel = 'Sem categoria',
+  onAddCategory,
 }: CategoryDropdownProps) {
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
@@ -146,9 +148,22 @@ function CategoryDropdownComponent({
               <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
                 Selecionar Categoria
               </Text>
-              <TouchableOpacity onPress={() => setIsOpen(false)}>
-                <Text style={[styles.closeButton, { color: theme.colors.textSecondary }]}>✕</Text>
-              </TouchableOpacity>
+              <View style={styles.headerButtons}>
+                {onAddCategory && (
+                  <TouchableOpacity 
+                    onPress={() => {
+                      setIsOpen(false);
+                      onAddCategory();
+                    }}
+                    style={styles.addButton}
+                  >
+                    <Text style={styles.addButtonText}>+</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={() => setIsOpen(false)}>
+                  <Text style={[styles.closeButton, { color: theme.colors.textSecondary }]}>✕</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             
             <FlatList
@@ -255,6 +270,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
     borderBottomWidth: 1,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  addButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  addButtonText: {
+    fontSize: 24,
+    color: '#FFFFFF',
+    fontWeight: FontWeights.bold,
+    lineHeight: 28,
   },
   modalTitle: {
     fontSize: FontSizes.lg,

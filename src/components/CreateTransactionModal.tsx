@@ -18,6 +18,7 @@ import { AccountDropdown, CategoryDropdown } from './common';
 import MoneyInput from './common/MoneyInput';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
+import CategoryModal from './CategoryModal';
 
 interface CreateTransactionModalProps {
   visible: boolean;
@@ -45,6 +46,7 @@ export default function CreateTransactionModal({
   const [amount, setAmount] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   useEffect(() => {
     if (visible && accounts.length > 0 && !selectedAccount) {
@@ -150,6 +152,18 @@ export default function CreateTransactionModal({
     setSelectedCategory('');
   }, []);
 
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback((categoryId: string) => {
+    setSelectedCategory(categoryId);
+  }, []);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
+
   const balanceImpact = calculateBalanceImpact();
   const filteredCategories = getFilteredCategories();
 
@@ -210,6 +224,7 @@ export default function CreateTransactionModal({
           onSelect={setSelectedCategory}
           allowEmpty={true}
           emptyLabel="Sem categoria"
+          onAddCategory={handleAddCategory}
         />
       )}
 
@@ -287,6 +302,15 @@ export default function CreateTransactionModal({
         onSave={handleSave}
         saveLabel="Salvar"
         loading={loading}
+      />
+
+      <CategoryModal
+        visible={showCategoryModal}
+        category={null}
+        categories={categories}
+        onClose={handleCategoryModalClose}
+        onSave={onSave}
+        onCategoryCreated={handleCategoryCreated}
       />
     </BaseModal>
   );

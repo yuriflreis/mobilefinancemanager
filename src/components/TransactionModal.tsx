@@ -21,6 +21,7 @@ import AccountDropdown from './common/AccountDropdown';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
+import CategoryModal from './CategoryModal';
 
 interface TransactionModalProps {
   visible: boolean;
@@ -46,6 +47,7 @@ export default function TransactionModal({
   const [amount, setAmount] = useState<number>(0); // CORRIGIDO: number em vez de string
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   React.useEffect(() => {
     if (transaction) {
@@ -160,6 +162,18 @@ export default function TransactionModal({
     setSelectedCategory(''); // Limpar categoria ao mudar tipo
   }, []);
 
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback((categoryId: string) => {
+    setSelectedCategory(categoryId);
+  }, []);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
+
   // ✅ NOVO: Calcular impacto no saldo
   const calculateBalanceImpact = useCallback(() => {
     const account = accounts.find(a => a.id === selectedAccount);
@@ -257,6 +271,7 @@ export default function TransactionModal({
           onSelect={setSelectedCategory}
           allowEmpty={true}
           emptyLabel="Sem categoria"
+          onAddCategory={handleAddCategory}
         />
       )}
 
@@ -338,6 +353,15 @@ export default function TransactionModal({
         saveLabel="Salvar"
         deleteLabel="Excluir"
         loading={loading}
+      />
+
+      <CategoryModal
+        visible={showCategoryModal}
+        category={null}
+        categories={categories}
+        onClose={handleCategoryModalClose}
+        onSave={onSave}
+        onCategoryCreated={handleCategoryCreated}
       />
     </BaseModal>
   );

@@ -24,6 +24,7 @@ interface CategoryModalProps {
   categories: Category[];
   onClose: () => void;
   onSave: () => void;
+  onCategoryCreated?: (categoryId: string) => void;
 }
 
 const COLORS = [
@@ -39,7 +40,7 @@ const ICONS = [
   '🎵', '🏋️', '🐶', '🌟', '💡', '📦',
 ];
 
-export default function CategoryModal({ visible, category, categories, onClose, onSave }: CategoryModalProps) {
+export default function CategoryModal({ visible, category, categories, onClose, onSave, onCategoryCreated }: CategoryModalProps) {
   const { theme } = useTheme();
   const [name, setName] = useState('');
   const [type, setType] = useState(CategoryType.EXPENSE);
@@ -106,7 +107,7 @@ export default function CategoryModal({ visible, category, categories, onClose, 
           return;
         }
 
-        await DatabaseService.createCategory({
+        const newCategory = await DatabaseService.createCategory({
           userId: user.id,
           name: name.trim(),
           type,
@@ -116,6 +117,11 @@ export default function CategoryModal({ visible, category, categories, onClose, 
         });
 
         ToastService.success('Categoria criada!');
+        
+        // Notificar o pai sobre a nova categoria criada
+        if (onCategoryCreated && newCategory) {
+          onCategoryCreated(newCategory.id);
+        }
       }
 
       onSave();

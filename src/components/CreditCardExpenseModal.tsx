@@ -26,6 +26,7 @@ import FormButtons from './common/FormButtons';
 import { CategoryDropdown, CreditCardDropdown, LimitProgressBox } from './common';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
+import CategoryModal from './CategoryModal';
 
 interface CreditCardExpenseModalProps {
   visible: boolean;
@@ -52,6 +53,7 @@ export default function CreditCardExpenseModal({
   const [numberOfInstallments, setNumberOfInstallments] = useState<number>(1);
   const [availableLimit, setAvailableLimit] = useState<number | null>(null);
   const [totalLimit, setTotalLimit] = useState<number>(0);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -365,6 +367,18 @@ export default function CreditCardExpenseModal({
     setTransactionDate(newDate);
   }, []);
 
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback((categoryId: string) => {
+    setSelectedCategoryId(categoryId);
+  }, []);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
+
 
   return (
     <BaseModal
@@ -396,6 +410,7 @@ export default function CreditCardExpenseModal({
           onSelect={setSelectedCategoryId}
           allowEmpty={true}
           emptyLabel="Sem categoria"
+          onAddCategory={handleAddCategory}
         />
       )}
 
@@ -603,6 +618,15 @@ export default function CreditCardExpenseModal({
         onSave={handleSave}
         saveLabel="Lançar Gasto"
         loading={loading}
+      />
+
+      <CategoryModal
+        visible={showCategoryModal}
+        category={null}
+        categories={categories}
+        onClose={handleCategoryModalClose}
+        onSave={loadData}
+        onCategoryCreated={handleCategoryCreated}
       />
     </BaseModal>
   );

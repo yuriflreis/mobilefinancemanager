@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
@@ -27,6 +27,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
   const { theme } = useTheme();
   const [data, setData] = useState<ExpenseData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false); // ✅ NOVO: Estado para controlar expansão
 
   const loadExpenses = async () => {
     if (externalData) {
@@ -78,8 +79,21 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       }
 
       const categoryMap = new Map<string, { name: string; color: string; icon: string; total: number }>();
+      let billPayments = 0; // ✅ NOVO: Acumular pagamentos de fatura
 
       for (const transaction of expenseTransactions) {
+        // ✅ NOVO: Detectar pagamentos de fatura
+        const description = transaction.description.toLowerCase();
+        const isBillPayment = 
+          (description.includes('pagamento') && description.includes('fatura')) ||
+          (description.includes('pgto') && description.includes('fatura'));
+
+        if (isBillPayment) {
+          // Agrupar em categoria virtual de pagamento de fatura
+          billPayments += transaction.amount;
+          continue; // Pular para próxima transação
+        }
+
         let category = null;
         
         if (transaction.categoryId) {
@@ -104,7 +118,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
         item.total += transaction.amount;
       }
 
-      const totalAmount = Array.from(categoryMap.values()).reduce((sum, item) => sum + item.total, 0);
+      const totalAmount = Array.from(categoryMap.values()).reduce((sum, item) => sum + item.total, 0) + billPayments; // ✅ INCLUIR billPayments no total
 
       const expenseData: ExpenseData[] = Array.from(categoryMap.entries()).map(([_, item]) => ({
         categoryName: item.name,
@@ -113,6 +127,17 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
         amount: item.total,
         percentage: (item.total / totalAmount) * 100,
       }));
+
+      // ✅ NOVO: Adicionar categoria virtual de pagamento de fatura
+      if (billPayments > 0) {
+        expenseData.push({
+          categoryName: 'Pagto Fatura Cartão',
+          categoryColor: '#9C27B0',
+          categoryIcon: '💳',
+          amount: billPayments,
+          percentage: (billPayments / totalAmount) * 100,
+        });
+      }
 
       expenseData.sort((a, b) => b.amount - a.amount);
 
@@ -148,6 +173,34 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
     }).format(value);
   };
 
+  // ✅ NOVO: Processar dados para Top 4 + Outros quando recolhido
+  const processedData = useMemo(() => {
+    if (expanded || data.length <= 5) {
+      return data; // Mostrar todas
+    }
+    
+    // Recolhido: Top 4 + "Outros"
+    const top4 = data.slice(0, 4);
+    const others = data.slice(4);
+    
+    if (others.length === 0) return top4;
+    
+    const othersTotal = others.reduce((sum, item) => sum + item.amount, 0);
+    const totalAmount = data.reduce((sum, item) => sum + item.amount, 0);
+    const othersPercentage = totalAmount > 0 ? (othersTotal / totalAmount) * 100 : 0;
+    
+    return [
+      ...top4,
+      {
+        categoryName: 'Outros',
+        categoryColor: '#9E9E9E',
+        categoryIcon: '📦',
+        amount: othersTotal,
+        percentage: othersPercentage,
+      }
+    ];
+  }, [data, expanded]);
+
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
@@ -168,7 +221,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
     );
   }
 
-  const chartData = data.map((item) => ({
+  const chartData = processedData.map((item) => ({ // ✅ USAR processedData ao invés de data
     name: item.categoryIcon,
     amount: item.amount,
     color: item.categoryColor,
@@ -193,7 +246,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       />
 
       <View style={styles.legend}>
-        {data.map((item, index) => (
+        {processedData.map((item, index) => ( // ✅ USAR processedData
           <View key={index} style={styles.legendItem}>
             <View style={[styles.legendColor, { backgroundColor: item.categoryColor }]} />
             <View style={styles.legendTextContainer}>
@@ -211,6 +264,19 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
             </View>
           </View>
         ))}
+
+        {/* ✅ NOVO: Botão de toggle se tiver mais de 5 categorias */}
+        {data.length > 5 && (
+          <TouchableOpacity 
+            style={[styles.toggleButton, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}
+            onPress={() => setExpanded(!expanded)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.toggleButtonText, { color: theme.colors.primary }]}>
+              {expanded ? '▲ Ver menos' : '▼ Ver todas as categorias'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -274,6 +340,18 @@ const styles = StyleSheet.create({
   legendValue: {
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  toggleButton: {
+    marginTop: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  toggleButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 
