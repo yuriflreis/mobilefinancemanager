@@ -9,13 +9,19 @@ import {
   Alert,
   Modal,
   ScrollView,
+  Platform,
+  TextInput,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { DatabaseService } from '../database';
 import { ToastService } from '../services/ToastService';
 import NotificationService from '../services/NotificationService';
 import PreferencesService from '../services/PreferencesService';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import InstallmentDetailsModal from '../components/InstallmentDetailsModal';
+import CategoryDropdown from '../components/common/CategoryDropdown';
+import MoneyInput from '../components/common/MoneyInput';
+import FormButtons from '../components/common/FormButtons';
 import type CreditCardBill from '../database/models/CreditCardBill';
 import type CreditCard from '../database/models/CreditCard';
 import type Transaction from '../database/models/Transaction';
@@ -57,6 +63,17 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
   // ✨ NOVO: Estado para controlar expansão do box de impacto (Correção UX)
   const [limitImpactExpanded, setLimitImpactExpanded] = useState(false);
+
+  // 📅 NOVO: Estados para alterar data de fechamento
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedClosingDate, setSelectedClosingDate] = useState(new Date());
+
+  // ✏️ NOVO: Estados para editar despesa
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null);
+  const [editAmount, setEditAmount] = useState<number>(0);
+  const [editCategoryId, setEditCategoryId] = useState<string | undefined>();
+  const [editLoading, setEditLoading] = useState(false);
 
   // 🔔 FASE 12: Agendar notificações para faturas
   const scheduleNotificationsForBills = async (
@@ -293,6 +310,46 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     setBillTransactions([]);
     setLimitImpact(null);
     setLimitImpactExpanded(false);
+    setShowDatePicker(false);
+  };
+
+  // 📅 NOVO: Abrir DatePicker para alterar data de fechamento
+  const handleOpenDatePicker = () => {
+    if (!selectedBill) return;
+    setSelectedClosingDate(new Date(selectedBill.closingDate));
+    setShowDatePicker(true);
+  };
+
+  // 📅 NOVO: Salvar nova data de fechamento
+  const handleSaveClosingDate = async (event: any, date?: Date) => {
+    // Android: sempre fecha o picker
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+
+    // Se cancelou, retorna
+    if (event.type === 'dismissed' || !date) {
+      return;
+    }
+
+    if (!selectedBill) return;
+
+    try {
+      await DatabaseService.updateBillClosingDate(selectedBill.id, date);
+      ToastService.success('Data de fechamento atualizada!');
+      
+      // iOS: fecha o picker após salvar
+      if (Platform.OS === 'ios') {
+        setShowDatePicker(false);
+      }
+      
+      // Recarregar dados
+      loadData();
+      handleCloseDetails();
+    } catch (error: any) {
+      console.error('❌ Erro ao atualizar data:', error);
+      ToastService.error(error.message || 'Erro ao atualizar data');
+    }
   };
 
   const handleOpenInstallmentDetails = (transaction: Transaction) => {
@@ -314,6 +371,78 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       );
     }
     loadData();
+  };
+
+  // ✏️ NOVO: Abrir modal para editar despesa
+  const handleEditTransaction = (transaction: Transaction) => {
+    if (!selectedBill) return;
+
+    // Validar status da fatura
+    if (selectedBill.status !== 1 && selectedBill.status !== 2) {
+      ToastService.error('Não é possível editar despesas de faturas pagas ou vencidas');
+      return;
+    }
+
+    // Validar se é parcela
+    if (transaction.isInstallment) {
+      Alert.alert(
+        'Transação Parcelada',
+        'Para editar parcelas, cancele a compra parcelada e recrie.',
+        [{ text: 'OK' }],
+      );
+      return;
+    }
+
+    setTransactionToEdit(transaction);
+    setEditAmount(transaction.amount);
+    setEditCategoryId(transaction.categoryId);
+    setEditModalVisible(true);
+  };
+
+  // ✏️ NOVO: Salvar edição da despesa
+  const handleSaveEditTransaction = async () => {
+    if (!transactionToEdit) {
+      ToastService.error('Transação não encontrada');
+      return;
+    }
+
+    if (isNaN(editAmount) || editAmount <= 0) {
+      ToastService.error('Valor inválido');
+      return;
+    }
+
+    setEditLoading(true);
+
+    try {
+      // Atualizar transação
+      await DatabaseService.updateCreditCardTransaction(transactionToEdit.id, {
+        amount: editAmount,
+        categoryId: editCategoryId,
+      });
+      
+      // Fechar modal de edição
+      setEditModalVisible(false);
+      setTransactionToEdit(null);
+      
+      // Fechar modal de detalhes
+      setDetailsModalVisible(false);
+      setSelectedBill(null);
+      setBillTransactions([]);
+      setLimitImpact(null);
+      
+      // Mostrar sucesso
+      ToastService.success('Despesa atualizada!');
+      
+      // Aguardar um pouco e recarregar
+      setTimeout(() => {
+        loadData();
+      }, 300);
+    } catch (error: any) {
+      console.error('❌ Erro ao editar despesa:', error);
+      ToastService.error(error.message || 'Erro ao editar despesa');
+    } finally {
+      setEditLoading(false);
+    }
   };
 
   const handleDeleteTransaction = (transaction: Transaction) => {
@@ -568,6 +697,16 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
         <View style={styles.transactionActions}>
           <Text style={styles.transactionAmount}>{item.formattedAmount}</Text>
+          {/* ✏️ NOVO: Botão de editar (só aparece se fatura ABERTA ou FECHADA) */}
+          {selectedBill && (selectedBill.status === 1 || selectedBill.status === 2) && (
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={() => handleEditTransaction(item)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.editButtonText}>✏️</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.deleteButton}
             onPress={() => handleDeleteTransaction(item)}
@@ -852,6 +991,18 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               </View>
             )}
 
+            {/* 📅 NOVO: Botão para alterar data de fechamento (só aparece se ABERTA) */}
+            {selectedBill && selectedBill.status === 1 && (
+              <TouchableOpacity
+                style={styles.changeClosingDateButton}
+                onPress={handleOpenDatePicker}
+              >
+                <Text style={styles.changeClosingDateButtonText}>
+                  ✏️ Alterar Data de Fechamento
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {selectedBill && (selectedBill.status === 2 || selectedBill.status === 4) && (
               <TouchableOpacity
                 style={[
@@ -882,6 +1033,19 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         </View>
       </Modal>
 
+      {/* 📅 NOVO: DatePicker para alterar data de fechamento */}
+      {showDatePicker && (
+        <DateTimePicker
+          value={selectedClosingDate}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={handleSaveClosingDate}
+          minimumDate={new Date(2020, 0, 1)}
+          maximumDate={new Date(2030, 11, 31)}
+          locale="pt-BR"
+        />
+      )}
+
       <CreditCardExpenseModal
         visible={expenseModalVisible}
         onClose={handleCloseExpenseModal}
@@ -895,6 +1059,60 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         transaction={selectedInstallmentTransaction}
         onUpdate={handleInstallmentsUpdated}
       />
+
+      {/* ✏️ NOVO: Modal de Edição de Despesa - PADRÃO DO SISTEMA */}
+      <Modal
+        visible={editModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.editModalContent, { backgroundColor: theme.colors.card }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.editModalTitle, { color: theme.colors.text }]}>
+                Editar Despesa
+              </Text>
+
+              {/* Descrição (somente leitura) */}
+              <View style={styles.editFieldContainer}>
+                <Text style={[styles.editFieldLabel, { color: theme.colors.textSecondary }]}>
+                  Descrição
+                </Text>
+                <Text style={[styles.editFieldReadOnly, { color: theme.colors.text }]}>
+                  {transactionToEdit?.description}
+                </Text>
+              </View>
+
+              {/* Valor (editável) - COMPONENTE PADRÃO */}
+              <MoneyInput
+                label="Valor (R$)"
+                value={editAmount}
+                onChangeText={setEditAmount}
+              />
+
+              {/* Categoria (editável) - COMPONENTE PADRÃO */}
+              <CategoryDropdown
+                label="Categoria"
+                categories={categories.filter(c => c.type === 2)}
+                selectedCategoryId={editCategoryId}
+                onSelect={setEditCategoryId}
+                allowEmpty={true}
+                emptyLabel="Sem categoria"
+              />
+            </ScrollView>
+
+            {/* Botões - COMPONENTE PADRÃO */}
+            <FormButtons
+              onCancel={() => setEditModalVisible(false)}
+              onSave={handleSaveEditTransaction}
+              saveLabel="Salvar Alterações"
+              cancelLabel="Cancelar"
+              loading={editLoading}
+            />
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={paymentModalVisible}
@@ -1488,5 +1706,62 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  // 📅 NOVO: Estilos para botão de alterar data
+  changeClosingDateButton: {
+    backgroundColor: '#2196F3',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  changeClosingDateButtonText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // ✏️ Estilos do modal de edição - PADRÃO DO SISTEMA
+  editModalContent: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
+    maxHeight: '80%',
+  },
+  editModalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#212121',
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  editFieldContainer: {
+    marginBottom: 20,
+  },
+  editFieldLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#757575',
+    marginBottom: 8,
+  },
+  editFieldReadOnly: {
+    fontSize: 16,
+    color: '#212121',
+    backgroundColor: '#F5F5F5',
+    padding: 16,
+    borderRadius: 12,
+  },
+  editButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E3F2FD',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editButtonText: {
+    fontSize: 16,
   },
 });

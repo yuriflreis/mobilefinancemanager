@@ -2634,6 +2634,146 @@ export const DatabaseService = {
   },
 
   /**
+   * Atualiza data de fechamento de uma fatura
+   * Só permite alterar se fatura estiver ABERTA (status = 1)
+   */
+  async updateBillClosingDate(
+    billId: string,
+    newClosingDate: Date,
+  ): Promise<void> {
+    await database.write(async () => {
+      const bill = await database
+        .get<CreditCardBill>('credit_card_bills')
+        .find(billId);
+
+      // Validar status: só permite alterar fatura ABERTA
+      if (bill.status !== 1) {
+        throw new Error('Só é possível alterar a data de fechamento de faturas com status ABERTO');
+      }
+
+      // Validar data
+      if (!Validations.isValidDate(newClosingDate)) {
+        throw new Error('Data de fechamento inválida');
+      }
+
+      await bill.update(() => {
+        bill.closingDate = newClosingDate.getTime();
+        bill.syncStatus = 1;
+      });
+
+      console.log(`✅ Data de fechamento atualizada: ${newClosingDate.toLocaleDateString('pt-BR')}`);
+    });
+  },
+
+  /**
+   * Atualiza despesa de cartão de crédito
+   * Só permite editar se fatura estiver ABERTA (1) ou FECHADA (2)
+   */
+  async updateCreditCardTransaction(
+    transactionId: string,
+    updates: {
+      amount?: number;
+      categoryId?: string;
+    },
+  ): Promise<void> {
+    // Validar valor
+    if (updates.amount !== undefined && !Validations.isPositiveAmount(updates.amount)) {
+      throw new Error('Valor deve ser positivo');
+    }
+
+    // Buscar dados FORA do write para evitar conflitos
+    const transaction = await database
+      .get<Transaction>('transactions')
+      .find(transactionId);
+
+    // Validar que é transação de cartão
+    if (!transaction.creditCardId) {
+      throw new Error('Esta não é uma transação de cartão de crédito');
+    }
+
+    // Validar que não é parcela
+    if (transaction.installmentNumber) {
+      throw new Error('Para editar parcelas, cancele a compra parcelada e recrie');
+    }
+
+    // Buscar fatura para validar status
+    const card = await database
+      .get<CreditCard>('credit_cards')
+      .find(transaction.creditCardId);
+    
+    const { referenceMonth } = this.calculateBillPeriod(
+      new Date(transaction.transactionDate),
+      card,
+    );
+
+    const bills = await database
+      .get<CreditCardBill>('credit_card_bills')
+      .query(
+        Q.where('credit_card_id', transaction.creditCardId),
+        Q.where('reference_month', referenceMonth),
+      )
+      .fetch();
+
+    if (bills.length === 0) {
+      throw new Error('Fatura não encontrada');
+    }
+
+    const bill = bills[0];
+
+    // Validar status da fatura (só ABERTA ou FECHADA)
+    if (bill.status !== 1 && bill.status !== 2) {
+      throw new Error('Não é possível editar despesas de faturas pagas ou vencidas');
+    }
+
+    // Buscar todas as transações da fatura FORA do write
+    const closingDate = new Date(bill.closingDate);
+    const previousClosingDate = new Date(closingDate);
+    previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
+    const periodStart = previousClosingDate.getTime();
+    const periodEnd = bill.closingDate;
+
+    const allTransactions = await database
+      .get<Transaction>('transactions')
+      .query(Q.where('credit_card_id', bill.creditCardId))
+      .fetch();
+
+    // Fazer TUDO em uma única transação de escrita
+    await database.write(async () => {
+      // Atualizar transação
+      await transaction.update(() => {
+        if (updates.amount !== undefined) {
+          transaction.amount = updates.amount;
+        }
+        if (updates.categoryId !== undefined) {
+          transaction.categoryId = updates.categoryId || undefined;
+        }
+        transaction.syncStatus = 1;
+      });
+
+      // Recalcular total da fatura manualmente (SEM chamar updateBillTotal)
+      const transactions = allTransactions.filter(
+        txn => txn.transactionDate > periodStart && txn.transactionDate <= periodEnd,
+      );
+      
+      const total = transactions.reduce((sum, txn) => {
+        // Se for a transação editada, usar o novo valor
+        if (txn.id === transactionId && updates.amount !== undefined) {
+          return sum + updates.amount;
+        }
+        return sum + txn.amount;
+      }, 0);
+
+      // Atualizar total da fatura
+      await bill.update(() => {
+        bill.totalAmount = total;
+        bill.syncStatus = 1;
+      });
+
+      console.log(`✅ Despesa atualizada: ${transaction.description}`);
+    });
+  },
+
+  /**
    * Cria transação vinculada a cartão de crédito
    */
   async createCreditCardTransaction(transactionData: {
@@ -2792,60 +2932,36 @@ export const DatabaseService = {
 
       // Calcular qual é a fatura atual baseado na data de hoje
       const today = new Date();
-      const { referenceMonth } = this.calculateBillPeriod(today, card.closingDay);
+      const { referenceMonth } = this.calculateBillPeriod(today, card);
 
       console.log(`💳 Buscando fatura atual - referenceMonth: ${referenceMonth}`);
 
-      // Buscar a fatura do mês atual (ABERTA - status = 1)
+      // Buscar a fatura do mês atual (ABERTA, FECHADA ou VENCIDA - não pagas)
       const openBills = await database
         .get<CreditCardBill>('credit_card_bills')
         .query(
           Q.where('credit_card_id', creditCardId),
-          Q.where('status', 1),
           Q.where('reference_month', referenceMonth),
+          Q.or(
+            Q.where('status', 1), // Aberta
+            Q.where('status', 2), // Fechada
+            Q.where('status', 4), // Vencida
+          ),
         )
         .fetch();
 
       if (openBills.length === 0) {
-        console.log('💳 Nenhuma fatura aberta encontrada para o mês atual');
+        console.log('💳 Nenhuma fatura encontrada para o mês atual');
         return 0;
       }
 
       const currentBill = openBills[0];
 
-      // Buscar TODAS as transações do cartão
-      const allTransactions = await database
-        .get<Transaction>('transactions')
-        .query(Q.where('credit_card_id', creditCardId))
-        .fetch();
-
-      // Filtrar transações que pertencem a esta fatura baseado na data
-      // Período: do último fechamento até este fechamento
-      const closingDate = new Date(currentBill.closingDate);
-
-      // Calcular data de fechamento anterior
-      const previousClosingDate = new Date(closingDate);
-      previousClosingDate.setMonth(previousClosingDate.getMonth() - 1);
-
-      const periodStart = previousClosingDate.getTime();
-      const periodEnd = currentBill.closingDate;
-
-      const billTransactions = allTransactions.filter(
-        txn =>
-          txn.transactionDate > periodStart && txn.transactionDate <= periodEnd,
-      );
-
-      // Somar todos os valores
-      let total = 0;
-      billTransactions.forEach(transaction => {
-        total += transaction.amount;
-      });
-
+      // Retornar o total já calculado da fatura
       console.log(`💳 Fatura atual: ${currentBill.monthYearLabel}`);
-      console.log(`📊 Transações na fatura: ${billTransactions.length}`);
-      console.log(`💰 Total da fatura: R$ ${total.toFixed(2)}`);
+      console.log(`💰 Total da fatura: R$ ${currentBill.totalAmount.toFixed(2)}`);
 
-      return total;
+      return currentBill.totalAmount;
     } catch (error) {
       console.error('❌ Erro ao calcular total da fatura:', error);
       return 0;

@@ -1,10 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, StatusBar, StyleSheet, PermissionsAndroid, Platform } from 'react-native';
+import { SafeAreaView, StatusBar, StyleSheet, PermissionsAndroid, Platform, NativeModules } from 'react-native';
 import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
 import NotificationService from './src/services/NotificationService';
 import { ThemeProvider } from './src/contexts/ThemeContext';
+
+// Forçar locale pt-BR
+if (Platform.OS === 'android') {
+  try {
+    const I18nManager = NativeModules.I18nManager;
+    // Não precisa fazer nada, o Android usa o locale do sistema
+  } catch (e) {
+    console.log('Locale já configurado');
+  }
+}
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
