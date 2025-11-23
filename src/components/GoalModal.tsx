@@ -19,6 +19,7 @@ import CategoryDropdown from './common/CategoryDropdown';
 import MoneyInput from './common/MoneyInput';
 import FormInput from './common/FormInput';
 import FormButtons from './common/FormButtons';
+import CategoryModal from './CategoryModal';
 
 interface GoalModalProps {
   visible: boolean;
@@ -45,6 +46,12 @@ export default function GoalModal({
   const [selectedCategory, setSelectedCategory] = useState('');
   const [durationMonths, setDurationMonths] = useState('6');
   const [loading, setLoading] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categoriesState, setCategoriesState] = useState<Category[]>(categories);
+
+  useEffect(() => {
+    setCategoriesState(categories);
+  }, [categories]);
 
   useEffect(() => {
     if (visible) {
@@ -194,7 +201,21 @@ export default function GoalModal({
     setDurationMonths(String(Math.max(1, parseInt(durationMonths || '1') - 1)));
   }, [durationMonths]);
 
-  const expenseCategories = categories.filter(c => c.type === CategoryType.EXPENSE);
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback(async (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    const updatedCategories = await DatabaseService.getUserCategories(userId);
+    setCategoriesState(updatedCategories);
+  }, [userId]);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
+
+  const expenseCategories = categoriesState.filter(c => c.type === CategoryType.EXPENSE);
 
   const getPreviewText = () => {
     if (!targetAmount || !durationMonths) return '';
@@ -281,6 +302,7 @@ export default function GoalModal({
           categories={expenseCategories}
           selectedCategoryId={selectedCategory}
           onSelect={setSelectedCategory}
+          onAddCategory={handleAddCategory}
         />
       )}
 
@@ -343,6 +365,18 @@ export default function GoalModal({
         onSave={handleSave}
         saveLabel={goal ? "Salvar Alterações" : "Criar Meta"}
         loading={loading}
+      />
+
+      <CategoryModal
+        visible={showCategoryModal}
+        category={null}
+        categories={categoriesState}
+        onClose={handleCategoryModalClose}
+        onSave={async () => {
+          const updatedCategories = await DatabaseService.getUserCategories(userId);
+          setCategoriesState(updatedCategories);
+        }}
+        onCategoryCreated={handleCategoryCreated}
       />
     </BaseModal>
   );

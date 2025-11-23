@@ -16,6 +16,7 @@ import { ToastService } from '../services/ToastService';
 import TransactionModal from '../components/TransactionModal';
 import FiltersModal, { FilterValues } from '../components/FiltersModal';
 import TransferModal from '../components/TransferModal';
+import CategoryModal from '../components/CategoryModal';
 import MoneyInput from '../components/common/MoneyInput';
 import FormInput from '../components/common/FormInput';
 import AccountDropdown from '../components/common/AccountDropdown';
@@ -76,6 +77,7 @@ export default function TransactionsScreen({ navigation }: any) {
   );
   const [amount, setAmount] = useState<number>(0); // MUDANÇA: de string para number
   const [description, setDescription] = useState('');
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -244,6 +246,18 @@ export default function TransactionsScreen({ navigation }: any) {
     setSelectedCategory('');
     setTransactionType(TransactionType.EXPENSE);
   };
+
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback((categoryId: string) => {
+    setSelectedCategory(categoryId);
+  }, []);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
 
   // 📅 Funções de formatação e controle de período
   const formatDateShort = (date: Date) => {
@@ -914,6 +928,7 @@ export default function TransactionsScreen({ navigation }: any) {
                   onSelect={setSelectedCategory}
                   allowEmpty={true}
                   emptyLabel="Sem categoria"
+                  onAddCategory={handleAddCategory}
                 />
               )}
 
@@ -1048,6 +1063,18 @@ export default function TransactionsScreen({ navigation }: any) {
           transfer={selectedTransaction} // ✅ Passa a transferência selecionada
           onClose={handleCloseEditModal}
           onSuccess={loadData}
+        />
+      )}
+
+      {/* Modal de criação rápida de categoria */}
+      {user && (
+        <CategoryModal
+          visible={showCategoryModal}
+          category={null}
+          categories={categories}
+          onClose={handleCategoryModalClose}
+          onSave={loadData}
+          onCategoryCreated={handleCategoryCreated}
         />
       )}
     </View>

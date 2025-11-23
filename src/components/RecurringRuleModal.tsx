@@ -22,6 +22,7 @@ import { AccountDropdown, CategoryDropdown, CreditCardDropdown } from './common'
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
+import CategoryModal from './CategoryModal';
 
 interface RecurringRuleModalProps {
   visible: boolean;
@@ -68,6 +69,12 @@ export default function RecurringRuleModal({
   const [maxOccurrences, setMaxOccurrences] = useState('');
   const [requireConfirmation, setRequireConfirmation] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categoriesState, setCategoriesState] = useState<Category[]>(categories);
+
+  React.useEffect(() => {
+    setCategoriesState(categories);
+  }, [categories]);
 
   React.useEffect(() => {
     if (rule) {
@@ -110,10 +117,24 @@ export default function RecurringRuleModal({
   }, [accounts, creditCards]);
 
   const getFilteredCategories = useCallback(() => {
-    return categories.filter(c => 
+    return categoriesState.filter(c => 
       c.type === (transactionType === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE)
     );
-  }, [categories, transactionType]);
+  }, [categoriesState, transactionType]);
+
+  const handleAddCategory = useCallback(() => {
+    setShowCategoryModal(true);
+  }, []);
+
+  const handleCategoryCreated = useCallback(async (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    const updatedCategories = await DatabaseService.getUserCategories(userId);
+    setCategoriesState(updatedCategories);
+  }, [userId]);
+
+  const handleCategoryModalClose = useCallback(() => {
+    setShowCategoryModal(false);
+  }, []);
 
   const validateForm = useCallback(() => {
     if (!name.trim()) {
@@ -450,6 +471,7 @@ export default function RecurringRuleModal({
             onSelect={setSelectedCategory}
             allowEmpty={true}
             emptyLabel="Sem categoria"
+            onAddCategory={handleAddCategory}
           />
         )}
 
@@ -609,6 +631,18 @@ export default function RecurringRuleModal({
           loading={loading}
         />
       </ScrollView>
+
+      <CategoryModal
+        visible={showCategoryModal}
+        category={null}
+        categories={categoriesState}
+        onClose={handleCategoryModalClose}
+        onSave={async () => {
+          const updatedCategories = await DatabaseService.getUserCategories(userId);
+          setCategoriesState(updatedCategories);
+        }}
+        onCategoryCreated={handleCategoryCreated}
+      />
     </BaseModal>
   );
 }
