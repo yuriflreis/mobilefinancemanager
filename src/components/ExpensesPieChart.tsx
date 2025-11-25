@@ -4,8 +4,6 @@ import { PieChart } from 'react-native-chart-kit';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
 import { DatabaseService } from '../database';
-import { TransactionType } from '../constants/enums';
-import type { Transaction } from '../database/models/Transaction';
 
 interface ExpenseData {
   categoryName: string;
@@ -61,83 +59,27 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
         return;
       }
 
-      const transactions = await DatabaseService.getUserTransactions(user.id);
-      
-      const expenseTransactions = transactions.filter((t: Transaction) => {
-        const transactionDate = new Date(t.transactionDate);
-        return (
-          t.type === TransactionType.EXPENSE &&
-          transactionDate.getMonth() + 1 === month &&
-          transactionDate.getFullYear() === year
-        );
-      });
+      // ✅ USAR método corrigido getExpensesByCategory
+      const expensesByCategory = await DatabaseService.getExpensesByCategory(
+        user.id,
+        year,
+        month
+      );
 
-      if (expenseTransactions.length === 0) {
+      if (expensesByCategory.length === 0) {
         setData([]);
         setLoading(false);
         return;
       }
 
-      const categoryMap = new Map<string, { name: string; color: string; icon: string; total: number }>();
-      let billPayments = 0; // ✅ NOVO: Acumular pagamentos de fatura
-
-      for (const transaction of expenseTransactions) {
-        // ✅ NOVO: Detectar pagamentos de fatura
-        const description = transaction.description.toLowerCase();
-        const isBillPayment = 
-          (description.includes('pagamento') && description.includes('fatura')) ||
-          (description.includes('pgto') && description.includes('fatura'));
-
-        if (isBillPayment) {
-          // Agrupar em categoria virtual de pagamento de fatura
-          billPayments += transaction.amount;
-          continue; // Pular para próxima transação
-        }
-
-        let category = null;
-        
-        if (transaction.categoryId) {
-          try {
-            category = await DatabaseService.database.get('categories').find(transaction.categoryId);
-          } catch (error) {
-            console.warn('Categoria não encontrada:', transaction.categoryId);
-          }
-        }
-
-        const key = category?.id || 'no-category';
-        const name = category?.name || 'Sem Categoria';
-        const rawColor = category?.color || '9E9E9E';
-        const color = rawColor.startsWith('#') ? rawColor : `#${rawColor}`;
-        const icon = category?.icon || '📦';
-
-        if (!categoryMap.has(key)) {
-          categoryMap.set(key, { name, color, icon, total: 0 });
-        }
-
-        const item = categoryMap.get(key)!;
-        item.total += transaction.amount;
-      }
-
-      const totalAmount = Array.from(categoryMap.values()).reduce((sum, item) => sum + item.total, 0) + billPayments; // ✅ INCLUIR billPayments no total
-
-      const expenseData: ExpenseData[] = Array.from(categoryMap.entries()).map(([_, item]) => ({
-        categoryName: item.name,
-        categoryColor: item.color,
-        categoryIcon: item.icon,
-        amount: item.total,
-        percentage: (item.total / totalAmount) * 100,
+      // ✅ Mapear para formato do PieChart (apenas categorias principais)
+      const expenseData: ExpenseData[] = expensesByCategory.map(item => ({
+        categoryName: item.categoryName,
+        categoryColor: item.categoryColor?.startsWith('#') ? item.categoryColor : `#${item.categoryColor || '9E9E9E'}`,
+        categoryIcon: item.categoryIcon,
+        amount: item.amount,
+        percentage: item.percentage,
       }));
-
-      // ✅ NOVO: Adicionar categoria virtual de pagamento de fatura
-      if (billPayments > 0) {
-        expenseData.push({
-          categoryName: 'Pagto Fatura Cartão',
-          categoryColor: '#9C27B0',
-          categoryIcon: '💳',
-          amount: billPayments,
-          percentage: (billPayments / totalAmount) * 100,
-        });
-      }
 
       expenseData.sort((a, b) => b.amount - a.amount);
 

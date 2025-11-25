@@ -224,26 +224,36 @@ export default function SettingsScreen({ navigation }: any) {
     );
   };
 
-  const handleRecalculateBalances = async () => {
+
+
+  const handleRescheduleNotifications = async () => {
     Alert.alert(
-      'Recalcular Saldos',
-      'Isso irá recalcular o saldo de todas as suas contas baseado no histórico de transações. Continuar?',
+      '🔔 Re-agendar Notificações',
+      'Isso irá re-agendar todas as notificações de faturas, metas e recorrências.\n\nÚtil se você acabou de ativar as notificações ou quer garantir que todos os lembretes estão configurados.\n\nContinuar?',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Recalcular',
+          text: 'Re-agendar',
           onPress: async () => {
             try {
               setLoading(true);
               const user = await DatabaseService.getCurrentUser();
               if (user) {
-                await DatabaseService.recalculateAllAccountBalances(user.id);
-                ToastService.success('Saldos recalculados com sucesso!');
-                loadData();
+                const result = await DatabaseService.rescheduleAllNotifications(user.id);
+                
+                const total = result.bills + result.goals + result.recurrences;
+                
+                if (total > 0) {
+                  ToastService.success(
+                    `${total} notificações agendadas!\n${result.bills} faturas, ${result.goals} metas, ${result.recurrences} recorrências`
+                  );
+                } else {
+                  ToastService.info('Nenhuma notificação para agendar no momento');
+                }
               }
             } catch (error) {
               console.error('Erro:', error);
-              Alert.alert('Erro', 'Não foi possível recalcular os saldos');
+              Alert.alert('Erro', 'Não foi possível re-agendar as notificações');
             } finally {
               setLoading(false);
             }
@@ -403,6 +413,30 @@ export default function SettingsScreen({ navigation }: any) {
             />
           </View>
         </View>
+        
+        {/* Botão Re-agendar Notificações */}
+        <TouchableOpacity
+          style={[
+            styles.button,
+            { backgroundColor: theme.colors.card, marginTop: 12 },
+          ]}
+          onPress={handleRescheduleNotifications}
+        >
+          <Text style={styles.buttonIcon}>🔔</Text>
+          <View style={styles.buttonContent}>
+            <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>
+              Re-agendar Notificações
+            </Text>
+            <Text
+              style={[
+                styles.buttonSubtitle,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Agendar lembretes para registros existentes
+            </Text>
+          </View>
+        </TouchableOpacity>
       </View>
 
       {/* Backup e Restauração */}
@@ -527,31 +561,7 @@ export default function SettingsScreen({ navigation }: any) {
         )}
       </View>
 
-      <TouchableOpacity
-        style={[
-          styles.menuItem,
-          {
-            backgroundColor: theme.colors.card,
-            borderBottomColor: theme.colors.border,
-          },
-        ]}
-        onPress={handleRecalculateBalances}
-      >
-        <Text style={styles.menuIcon}>🔄</Text>
-        <View style={styles.menuContent}>
-          <Text style={[styles.menuTitle, { color: theme.colors.text }]}>
-            Recalcular Saldos
-          </Text>
-          <Text
-            style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}
-          >
-            Corrige inconsistências nos saldos das contas
-          </Text>
-        </View>
-        <Text style={[styles.menuArrow, { color: theme.colors.textSecondary }]}>
-          ›
-        </Text>
-      </TouchableOpacity>
+
 
       {/* Notificações */}
       <View style={styles.section}>

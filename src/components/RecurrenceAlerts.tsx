@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
-import DatabaseService from '../database';
+import { DatabaseService } from '../database';
 
 interface RecurrenceItem {
   id: string;
@@ -22,48 +22,15 @@ export default function RecurrenceAlerts() {
   const navigation = useNavigation();
   const [alerts, setAlerts] = useState<RecurrenceAlert[]>([]);
 
-  const calculateNextOccurrence = (rule: any): Date | null => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const startDate = new Date(rule.startDate);
-    startDate.setHours(0, 0, 0, 0);
-
-    if (startDate > today) {
-      return startDate;
-    }
-
-    if (rule.endDate) {
-      const endDate = new Date(rule.endDate);
-      endDate.setHours(0, 0, 0, 0);
-      if (today > endDate) {
-        return null;
-      }
-    }
-
-    const dayOfMonth = startDate.getDate();
-    let nextDate = new Date(today);
-    nextDate.setDate(dayOfMonth);
-
-    if (nextDate < today) {
-      nextDate.setMonth(nextDate.getMonth() + 1);
-      nextDate.setDate(dayOfMonth);
-    }
-
-    if (rule.endDate) {
-      const endDate = new Date(rule.endDate);
-      endDate.setHours(0, 0, 0, 0);
-      if (nextDate > endDate) {
-        return null;
-      }
-    }
-
-    return nextDate;
-  };
-
   const loadAlerts = async () => {
     try {
-      const rules = await DatabaseService.getRecurringRules();
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) {
+        setAlerts([]);
+        return;
+      }
+
+      const rules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
       const activeRules = rules.filter(rule => rule.isActive);
 
       const today = new Date();
@@ -76,9 +43,8 @@ export default function RecurrenceAlerts() {
       const tomorrowItems: RecurrenceItem[] = [];
 
       for (const rule of activeRules) {
-        const nextOccurrence = calculateNextOccurrence(rule);
-        
-        if (!nextOccurrence) continue;
+        const nextOccurrence = new Date(rule.nextOccurrenceDate);
+        nextOccurrence.setHours(0, 0, 0, 0);
 
         const occurrenceTime = nextOccurrence.getTime();
         const todayTime = today.getTime();
@@ -86,7 +52,7 @@ export default function RecurrenceAlerts() {
 
         const item: RecurrenceItem = {
           id: rule.id,
-          description: rule.description,
+          description: rule.name,
           amount: rule.amount,
         };
 
@@ -222,7 +188,9 @@ export default function RecurrenceAlerts() {
         onPress={handleViewRecurrences}
         activeOpacity={0.7}
       >
-        <Text style={styles.buttonText}>Ver Recorrências</Text>
+        <Text style={[styles.buttonText, { color: theme.background }]}>
+          Ver Recorrências
+        </Text>
       </TouchableOpacity>
     </View>
   );

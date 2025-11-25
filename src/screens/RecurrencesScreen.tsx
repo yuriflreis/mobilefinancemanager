@@ -420,6 +420,7 @@ export default function RecurrencesScreen({ navigation }: any) {
 
   const renderRule = ({ item }: { item: RecurringRule }) => {
     const account = accounts.find(a => a.id === item.accountId);
+    const creditCard = item.creditCardId ? creditCards.find(c => c.id === item.creditCardId) : null;
     const category = item.categoryId ? categories.find(c => c.id === item.categoryId) : null;
     const typeColor = getTypeColor(item.type);
     const nextDate = formatNextDate(item.nextOccurrenceDate);
@@ -460,14 +461,21 @@ export default function RecurrencesScreen({ navigation }: any) {
         )}
 
         <View style={styles.detailsRow}>
-          {account && (
+          {creditCard ? (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Cartão:</Text>
+              <Text style={styles.detailValue} numberOfLines={1}>
+                {creditCard.name}
+              </Text>
+            </View>
+          ) : account ? (
             <View style={styles.detailItem}>
               <Text style={styles.detailLabel}>Conta:</Text>
               <Text style={styles.detailValue} numberOfLines={1}>
                 {account.name}
               </Text>
             </View>
-          )}
+          ) : null}
           {category && (
             <View style={styles.detailItem}>
               <Text style={styles.detailLabel}>Categoria:</Text>

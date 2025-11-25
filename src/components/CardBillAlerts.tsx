@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
-import DatabaseService from '../database';
+import { DatabaseService, database } from '../database';
+import { Q } from '@nozbe/watermelondb';
+import CreditCard from '../database/models/CreditCard';
+import CreditCardBill from '../database/models/CreditCardBill';
 
 interface BillAlert {
   id: string;
@@ -20,7 +23,21 @@ export default function CardBillAlerts() {
 
   const loadAlerts = async () => {
     try {
-      const bills = await DatabaseService.getCreditCardBills();
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) {
+        setAlerts([]);
+        return;
+      }
+
+      // Buscar cartões ativos do usuário
+      const cards = await database
+        .get<CreditCard>('credit_cards')
+        .query(
+          Q.where('user_id', currentUser.id),
+          Q.where('is_active', true)
+        )
+        .fetch();
+
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
@@ -29,32 +46,43 @@ export default function CardBillAlerts() {
 
       const billAlerts: BillAlert[] = [];
 
-      for (const bill of bills) {
-        if (bill.status !== 'CLOSED' && bill.status !== 'OVERDUE') continue;
+      // Para cada cartão, buscar bills fechadas ou vencidas
+      for (const card of cards) {
+        const bills = await database
+          .get<CreditCardBill>('credit_card_bills')
+          .query(
+            Q.where('credit_card_id', card.id),
+            Q.or(
+              Q.where('status', 2), // CLOSED
+              Q.where('status', 4)  // OVERDUE
+            )
+          )
+          .fetch();
 
-        const dueDate = new Date(bill.dueDate);
-        dueDate.setHours(0, 0, 0, 0);
+        for (const bill of bills) {
+          const dueDate = new Date(bill.dueDate);
+          dueDate.setHours(0, 0, 0, 0);
 
-        let urgency: 'overdue' | 'today' | 'tomorrow' | null = null;
+          let urgency: 'overdue' | 'today' | 'tomorrow' | null = null;
 
-        if (dueDate < today && bill.status === 'OVERDUE') {
-          urgency = 'overdue';
-        } else if (dueDate.getTime() === today.getTime()) {
-          urgency = 'today';
-        } else if (dueDate.getTime() === tomorrow.getTime()) {
-          urgency = 'tomorrow';
-        }
+          if (dueDate < today && bill.status === 4) {
+            urgency = 'overdue';
+          } else if (dueDate.getTime() === today.getTime()) {
+            urgency = 'today';
+          } else if (dueDate.getTime() === tomorrow.getTime()) {
+            urgency = 'tomorrow';
+          }
 
-        if (urgency) {
-          const card = await bill.creditCard.fetch();
-          billAlerts.push({
-            id: bill.id,
-            cardId: card.id,
-            cardName: card.name,
-            amount: bill.totalAmount,
-            dueDate: new Date(bill.dueDate),
-            urgency,
-          });
+          if (urgency) {
+            billAlerts.push({
+              id: bill.id,
+              cardId: card.id,
+              cardName: card.name,
+              amount: bill.totalAmount,
+              dueDate: new Date(bill.dueDate),
+              urgency,
+            });
+          }
         }
       }
 
