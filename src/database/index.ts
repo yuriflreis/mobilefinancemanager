@@ -10,6 +10,7 @@ import Goal from './models/Goal';
 import RecurringRule from './models/RecurringRule';
 import CreditCard from './models/CreditCard';
 import CreditCardBill from './models/CreditCardBill';
+import Budget from './models/Budget';
 import {
   AccountType,
   TransactionType,
@@ -40,6 +41,7 @@ export const database = new Database({
     RecurringRule,
     CreditCard,
     CreditCardBill,
+    Budget,
   ],
 });
 
@@ -3663,6 +3665,16 @@ export const DatabaseService = {
         }
         console.log(`✅ ${accounts.length} contas removidas`);
 
+        // Limpar orçamentos
+        const budgets = await database
+          .get<Budget>('budgets')
+          .query()
+          .fetch();
+        for (const budget of budgets) {
+          await budget.destroyPermanently();
+        }
+        console.log(`✅ ${budgets.length} orçamentos removidos`);
+
         console.log('✅ Base limpa com sucesso!\n');
 
         // PASSO 2: RESTAURAR DADOS DO BACKUP
@@ -3994,6 +4006,32 @@ export const DatabaseService = {
             txn.syncStatus = 1;
           });
         }
+
+        // Restaurar orçamentos (se existir no backup)
+        if (backup.data.budgets && backup.data.budgets.length > 0) {
+          console.log(
+            `📥 Restaurando ${backup.data.budgets.length} orçamentos...`,
+          );
+          for (const budgetData of backup.data.budgets) {
+            const newCategoryId = categoryIdMap.get(budgetData.categoryId);
+            if (!newCategoryId) {
+              console.warn(
+                `⚠️ Categoria não encontrada para orçamento, pulando...`,
+              );
+              continue;
+            }
+
+            await database.get<Budget>('budgets').create(budget => {
+              budget.userId = userId;
+              budget.categoryId = newCategoryId;
+              budget.budgetedAmount = budgetData.budgetedAmount;
+              budget.alertAmount = budgetData.alertAmount;
+              budget.isActive = budgetData.isActive !== false;
+              budget.syncStatus = 1;
+            });
+          }
+          console.log('✅ Orçamentos restaurados');
+        }
       });
 
       console.log('✅ Backup restaurado com sucesso');
@@ -4263,15 +4301,44 @@ export const DatabaseService = {
           goal.endDate >= firstDayTimestamp
         );
       });
+      // Verificar se estamos projetando o mês atual ou passado (reutilizar variável today)
+      const todayYear = today.getFullYear();
+      const todayMonth = today.getMonth() + 1; // 1-12
+      const isCurrentOrPastMonth = (year < todayYear) || (year === todayYear && month <= todayMonth);
+
       const estimatedLimits = limitsInMonth.reduce(
         (sum, goal) => {
-          // Calcular valor restante do goal (total - já gasto)
-          const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+          let remaining;
+          
+          if (isCurrentOrPastMonth) {
+            // Mês atual ou passado: usar o que ainda resta (descontar o já gasto)
+            remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+          } else {
+            // Mês futuro: usar valor total (ainda não gastou nada neste mês)
+            remaining = goal.targetAmount;
+          }
+          
           return sum + remaining;
         },
         0,
       );
       expenses += estimatedLimits;
+
+      // Buscar orçamentos ativos e adicionar à projeção
+      const budgets = await this.getUserBudgets(userId, true);
+      let budgetExpenses = 0;
+
+      for (const budget of budgets) {
+        if (isCurrentOrPastMonth) {
+          // Mês atual ou passado: usar o que ainda resta (orçamento - consumido)
+          const consumption = await this.getBudgetConsumption(budget.id, year, month);
+          budgetExpenses += consumption.remaining;
+        } else {
+          // Mês futuro: usar valor total do orçamento
+          budgetExpenses += budget.budgetedAmount;
+        }
+      }
+      expenses += budgetExpenses;
 
       // Buscar faturas de cartão com vencimento neste mês
       const allBills = await this.getAllCreditCardBills(userId);
@@ -4466,6 +4533,333 @@ export const DatabaseService = {
     } catch (error) {
       console.error('❌ Erro ao re-agendar notificações:', error);
       throw error;
+    }
+  },
+
+  // ============= ORÇAMENTOS MENSAIS =============
+
+  /**
+   * Busca orçamentos do usuário
+   */
+  async getUserBudgets(userId: string, activeOnly: boolean = true): Promise<Budget[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+
+      if (activeOnly) {
+        conditions.push(Q.where('is_active', true));
+      }
+
+      return await database
+        .get<Budget>('budgets')
+        .query(...conditions)
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting budgets:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Busca orçamento por categoria
+   */
+  async getBudgetByCategory(userId: string, categoryId: string): Promise<Budget | null> {
+    try {
+      const budgets = await database
+        .get<Budget>('budgets')
+        .query(
+          Q.where('user_id', userId),
+          Q.where('category_id', categoryId),
+          Q.where('is_active', true),
+        )
+        .fetch();
+
+      return budgets.length > 0 ? budgets[0] : null;
+    } catch (error) {
+      console.error('❌ Error getting budget by category:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Cria novo orçamento
+   * Validações:
+   * - budgetedAmount deve ser positivo
+   * - alertAmount deve ser positivo e menor que budgetedAmount
+   * - Não pode ter dois orçamentos ativos para mesma categoria
+   */
+  async createBudget(budgetData: {
+    userId: string;
+    categoryId: string;
+    budgetedAmount: number;
+    alertAmount?: number;
+  }): Promise<Budget> {
+    // Validações
+    if (!Validations.isPositiveAmount(budgetData.budgetedAmount)) {
+      throw new Error('Valor do orçamento deve ser positivo');
+    }
+
+    if (budgetData.alertAmount !== undefined) {
+      if (!Validations.isPositiveAmount(budgetData.alertAmount)) {
+        throw new Error('Valor de alerta deve ser positivo');
+      }
+      if (budgetData.alertAmount >= budgetData.budgetedAmount) {
+        throw new Error('Valor de alerta deve ser menor que o valor do orçamento');
+      }
+    }
+
+    // Verificar se já existe orçamento ativo para esta categoria
+    const existingBudget = await this.getBudgetByCategory(
+      budgetData.userId,
+      budgetData.categoryId,
+    );
+
+    if (existingBudget) {
+      throw new Error('Já existe um orçamento ativo para esta categoria');
+    }
+
+    return await database.write(async () => {
+      return await database.get<Budget>('budgets').create(budget => {
+        budget.userId = budgetData.userId;
+        budget.categoryId = budgetData.categoryId;
+        budget.budgetedAmount = budgetData.budgetedAmount;
+        budget.alertAmount = budgetData.alertAmount;
+        budget.isActive = true;
+        budget.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Atualiza orçamento existente
+   */
+  async updateBudget(
+    budgetId: string,
+    updates: {
+      budgetedAmount?: number;
+      alertAmount?: number | null;
+    },
+  ): Promise<Budget> {
+    // Validações
+    if (
+      updates.budgetedAmount !== undefined &&
+      !Validations.isPositiveAmount(updates.budgetedAmount)
+    ) {
+      throw new Error('Valor do orçamento deve ser positivo');
+    }
+
+    return await database.write(async () => {
+      const budget = await database.get<Budget>('budgets').find(budgetId);
+
+      // Validar alertAmount
+      const finalBudgetedAmount = updates.budgetedAmount ?? budget.budgetedAmount;
+      if (updates.alertAmount !== undefined && updates.alertAmount !== null) {
+        if (!Validations.isPositiveAmount(updates.alertAmount)) {
+          throw new Error('Valor de alerta deve ser positivo');
+        }
+        if (updates.alertAmount >= finalBudgetedAmount) {
+          throw new Error('Valor de alerta deve ser menor que o valor do orçamento');
+        }
+      }
+
+      await budget.update(() => {
+        if (updates.budgetedAmount !== undefined) {
+          budget.budgetedAmount = updates.budgetedAmount;
+        }
+        if (updates.alertAmount !== undefined) {
+          budget.alertAmount = updates.alertAmount === null ? undefined : updates.alertAmount;
+        }
+        budget.syncStatus = 1;
+      });
+
+      return budget;
+    });
+  },
+
+  /**
+   * Desativa orçamento (soft delete)
+   */
+  async deleteBudget(budgetId: string): Promise<void> {
+    await database.write(async () => {
+      const budget = await database.get<Budget>('budgets').find(budgetId);
+      await budget.update(() => {
+        budget.isActive = false;
+        budget.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Calcula consumo do orçamento em um mês específico
+   * Considera:
+   * - Despesas em conta pela transactionDate
+   * - Despesas no cartão pela competência da fatura (referenceMonth)
+   */
+  async getBudgetConsumption(
+    budgetId: string,
+    year: number,
+    month: number,
+  ): Promise<{
+    budgetedAmount: number;
+    alertAmount?: number;
+    consumed: number;
+    remaining: number;
+    percentage: number;
+    status: 'ok' | 'alert' | 'exceeded';
+    transactions: Transaction[];
+  }> {
+    try {
+      const budget = await database.get<Budget>('budgets').find(budgetId);
+      const referenceMonth = year * 100 + month;
+
+      // 1. Buscar despesas em CONTA no mês (pela transactionDate)
+      const firstDay = new Date(year, month - 1, 1).getTime();
+      const lastDay = new Date(year, month, 0, 23, 59, 59).getTime();
+
+      const accountExpenses = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('user_id', budget.userId),
+          Q.where('category_id', budget.categoryId),
+          Q.where('type', TransactionType.EXPENSE),
+          Q.where('credit_card_id', null),
+          Q.where('transaction_date', Q.gte(firstDay)),
+          Q.where('transaction_date', Q.lte(lastDay)),
+        )
+        .fetch();
+
+      // 2. Buscar despesas em CARTÃO pela competência da fatura
+      const cardExpenses = await database
+        .get<Transaction>('transactions')
+        .query(
+          Q.where('user_id', budget.userId),
+          Q.where('category_id', budget.categoryId),
+          Q.where('type', TransactionType.EXPENSE),
+          Q.where('credit_card_id', Q.notEq(null)),
+        )
+        .fetch();
+
+      // Filtrar despesas de cartão pela competência da fatura
+      const filteredCardExpenses: Transaction[] = [];
+      for (const txn of cardExpenses) {
+        if (!txn.creditCardId) continue;
+        try {
+          const card = await database
+            .get<CreditCard>('credit_cards')
+            .find(txn.creditCardId);
+          const { referenceMonth: txnRefMonth } = this.calculateBillPeriod(
+            new Date(txn.transactionDate),
+            card,
+          );
+          if (txnRefMonth === referenceMonth) {
+            filteredCardExpenses.push(txn);
+          }
+        } catch (e) {
+          // Cartão não encontrado, ignorar transação
+        }
+      }
+
+      // 3. Calcular totais
+      const allTransactions = [...accountExpenses, ...filteredCardExpenses];
+      const consumed = allTransactions.reduce((sum, txn) => sum + txn.amount, 0);
+      const remaining = Math.max(0, budget.budgetedAmount - consumed);
+      const percentage =
+        budget.budgetedAmount > 0 ? (consumed / budget.budgetedAmount) * 100 : 0;
+
+      // 4. Determinar status
+      let status: 'ok' | 'alert' | 'exceeded' = 'ok';
+      if (consumed >= budget.budgetedAmount) {
+        status = 'exceeded';
+      } else if (budget.alertAmount && consumed >= budget.alertAmount) {
+        status = 'alert';
+      }
+
+      return {
+        budgetedAmount: budget.budgetedAmount,
+        alertAmount: budget.alertAmount,
+        consumed: Math.round(consumed * 100) / 100,
+        remaining: Math.round(remaining * 100) / 100,
+        percentage: Math.round(percentage * 100) / 100,
+        status,
+        transactions: allTransactions,
+      };
+    } catch (error) {
+      console.error('❌ Error getting budget consumption:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Valida se um novo lançamento ultrapassa orçamento
+   * Retorna status e mensagens de alerta
+   */
+  async validateBudgetForTransaction(
+    userId: string,
+    categoryId: string,
+    amount: number,
+    competenceYear: number,
+    competenceMonth: number,
+  ): Promise<{
+    hasBudget: boolean;
+    currentConsumed: number;
+    newTotal: number;
+    budgetedAmount: number;
+    alertAmount?: number;
+    status: 'ok' | 'alert' | 'exceeded';
+    message?: string;
+  }> {
+    try {
+      // Buscar orçamento para a categoria
+      const budget = await this.getBudgetByCategory(userId, categoryId);
+
+      if (!budget) {
+        return {
+          hasBudget: false,
+          currentConsumed: 0,
+          newTotal: amount,
+          budgetedAmount: 0,
+          status: 'ok',
+        };
+      }
+
+      // Calcular consumo atual
+      const consumption = await this.getBudgetConsumption(
+        budget.id,
+        competenceYear,
+        competenceMonth,
+      );
+
+      const newTotal = consumption.consumed + amount;
+
+      // Determinar status após o lançamento
+      let status: 'ok' | 'alert' | 'exceeded' = 'ok';
+      let message: string | undefined;
+
+      if (newTotal >= budget.budgetedAmount) {
+        status = 'exceeded';
+        message = `Orçamento será ultrapassado! Limite: R$ ${budget.budgetedAmount.toFixed(2)}, Total após lançamento: R$ ${newTotal.toFixed(2)}`;
+      } else if (budget.alertAmount && newTotal >= budget.alertAmount) {
+        status = 'alert';
+        message = `Alerta de orçamento! Alerta em: R$ ${budget.alertAmount.toFixed(2)}, Total após lançamento: R$ ${newTotal.toFixed(2)}`;
+      }
+
+      return {
+        hasBudget: true,
+        currentConsumed: consumption.consumed,
+        newTotal: Math.round(newTotal * 100) / 100,
+        budgetedAmount: budget.budgetedAmount,
+        alertAmount: budget.alertAmount,
+        status,
+        message,
+      };
+    } catch (error) {
+      console.error('❌ Error validating budget for transaction:', error);
+      return {
+        hasBudget: false,
+        currentConsumed: 0,
+        newTotal: amount,
+        budgetedAmount: 0,
+        status: 'ok',
+      };
     }
   },
 };

@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 13, // Incrementada para alert_threshold em goals
+  version: 14, // Incrementada para tabela budgets (orçamentos mensais)
   tables: [
     // Users table
     tableSchema({
@@ -168,6 +168,21 @@ export const schemas = appSchema({
           type: 'number',
           isOptional: true,
         },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
+    // Budgets table (Orçamentos Mensais)
+    tableSchema({
+      name: 'budgets',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'category_id', type: 'string', isIndexed: true },
+        { name: 'budgeted_amount', type: 'number' },
+        { name: 'alert_amount', type: 'number', isOptional: true },
+        { name: 'is_active', type: 'boolean' },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },

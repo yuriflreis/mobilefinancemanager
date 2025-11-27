@@ -277,13 +277,14 @@ export const ExportService = {
     categories: Category[],
     transactions: Transaction[],
     goals: any[],
-    recurrenceRules: any[] = [], // NOVO
-    creditCards: any[] = [], // NOVO
-    creditCardBills: any[] = [], // NOVO
+    recurrenceRules: any[] = [],
+    creditCards: any[] = [],
+    creditCardBills: any[] = [],
+    budgets: any[] = [], // NOVO: Orçamentos mensais
   ): Promise<void> {
     try {
       const backup = {
-        version: '2.0', // Incrementado para incluir novas tabelas
+        version: '2.1', // Incrementado para incluir orçamentos mensais
         timestamp: new Date().toISOString(),
         data: {
           user: {
@@ -377,7 +378,7 @@ export const ExportService = {
             color: cc.color,
             isActive: cc.isActive,
           })),
-          // NOVO: Faturas de Cartão
+          // Faturas de Cartão
           creditCardBills: creditCardBills.map(bill => ({
             id: bill.id,
             creditCardId: bill.creditCardId,
@@ -388,6 +389,14 @@ export const ExportService = {
             paidAmount: bill.paidAmount,
             status: bill.status,
             paidDate: bill.paidDate,
+          })),
+          // NOVO: Orçamentos Mensais
+          budgets: budgets.map(b => ({
+            id: b.id,
+            categoryId: b.categoryId,
+            budgetedAmount: b.budgetedAmount,
+            alertAmount: b.alertAmount,
+            isActive: b.isActive,
           })),
         },
       };
@@ -421,6 +430,7 @@ export const ExportService = {
 • ${recurrenceRules.length} recorrências
 • ${creditCards.length} cartões de crédito
 • ${creditCardBills.length} faturas
+• ${budgets.length} orçamentos
       `.trim();
 
       // Mostrar sucesso

@@ -279,6 +279,75 @@ export default function CreditCardExpenseModal({
         }
       }
 
+      // Validar orçamento da categoria (se houver)
+      if (selectedCategoryId) {
+        const selectedCard = creditCards.find(c => c.id === selectedCardId);
+        if (selectedCard) {
+          // Calcular competência baseada na fatura
+          const { referenceMonth } = DatabaseService.calculateBillPeriod(
+            transactionDate,
+            selectedCard,
+          );
+          const competenceYear = Math.floor(referenceMonth / 100);
+          const competenceMonth = referenceMonth % 100;
+
+          const budgetValidation = await DatabaseService.validateBudgetForTransaction(
+            user.id,
+            selectedCategoryId,
+            amount,
+            competenceYear,
+            competenceMonth,
+          );
+
+          if (budgetValidation.hasBudget) {
+            const categoryName = categories.find(c => c.id === selectedCategoryId)?.name || 'categoria';
+
+            if (budgetValidation.status === 'exceeded') {
+              const shouldContinue = await new Promise<boolean>(resolve => {
+                Alert.alert(
+                  '🔴 Orçamento Ultrapassado',
+                  `Esta despesa fará o orçamento de "${categoryName}" ultrapassar o limite!\n\n` +
+                    `Orçamento: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.budgetedAmount)}\n` +
+                    `Já gasto: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.currentConsumed)}\n` +
+                    `Este lançamento: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amount)}\n` +
+                    `Total: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.newTotal)}`,
+                  [
+                    { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+                    { text: 'Lançar Mesmo Assim', onPress: () => resolve(true) },
+                  ],
+                );
+              });
+
+              if (!shouldContinue) {
+                setLoading(false);
+                return;
+              }
+            } else if (budgetValidation.status === 'alert') {
+              const shouldContinue = await new Promise<boolean>(resolve => {
+                Alert.alert(
+                  '🟡 Atenção: Alerta de Orçamento',
+                  `Esta despesa atingirá o alerta do orçamento de "${categoryName}"!\n\n` +
+                    `Orçamento: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.budgetedAmount)}\n` +
+                    `Alerta em: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.alertAmount || 0)}\n` +
+                    `Já gasto: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.currentConsumed)}\n` +
+                    `Este lançamento: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amount)}\n` +
+                    `Total: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(budgetValidation.newTotal)}`,
+                  [
+                    { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+                    { text: 'Continuar', onPress: () => resolve(true) },
+                  ],
+                );
+              });
+
+              if (!shouldContinue) {
+                setLoading(false);
+                return;
+              }
+            }
+          }
+        }
+      }
+
       // Decidir entre compra à vista ou parcelada
       if (numberOfInstallments > 1) {
         await DatabaseService.createInstallmentPurchase({

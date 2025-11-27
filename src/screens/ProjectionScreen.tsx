@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,27 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { User } from '../database/models/User';
+import type Budget from '../database/models/Budget';
+import type { Category } from '../database/models/Category';
 import { useTheme } from '../hooks/useTheme';
+import { ToastService } from '../services/ToastService';
 import ProjectionLineChart from '../components/ProjectionLineChart';
+import BudgetModal from '../components/BudgetModal';
+import BudgetDetailsModal from '../components/BudgetDetailsModal';
 import { GoalType } from '../constants/enums';
+
+interface BudgetWithConsumption {
+  budget: Budget;
+  category: Category;
+  consumption: {
+    budgetedAmount: number;
+    alertAmount?: number;
+    consumed: number;
+    remaining: number;
+    percentage: number;
+    status: 'ok' | 'alert' | 'exceeded';
+  };
+}
 
 export default function ProjectionScreen({ navigation }: any) {
   const { theme } = useTheme();
@@ -21,6 +39,14 @@ export default function ProjectionScreen({ navigation }: any) {
   const [monthsToShow, setMonthsToShow] = useState<6 | 12>(6);
   const [projectionData, setProjectionData] = useState<any[]>([]);
   const [categoryLimitsCount, setCategoryLimitsCount] = useState(0);
+
+  // Estados para Orçamentos
+  const [budgets, setBudgets] = useState<BudgetWithConsumption[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [selectedBudget, setSelectedBudget] = useState<Budget | null>(null);
+  const [showBudgetDetails, setShowBudgetDetails] = useState(false);
+  const [selectedBudgetItem, setSelectedBudgetItem] = useState<BudgetWithConsumption | null>(null);
 
   useEffect(() => {
     loadData();
@@ -32,7 +58,6 @@ export default function ProjectionScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
-  // Recarregar quando mudar o período
   useEffect(() => {
     if (user) {
       loadData();
@@ -55,10 +80,17 @@ export default function ProjectionScreen({ navigation }: any) {
 
       setUser(currentUser);
 
+      // Buscar categorias
+      const allCategories = await DatabaseService.getUserCategories(currentUser.id);
+      setCategories(allCategories);
+
       // Buscar Goals tipo CATEGORY_LIMIT
       const goals = await DatabaseService.getUserGoals(currentUser.id, true);
       const limitsCount = goals.filter(g => g.type === GoalType.CATEGORY_LIMIT).length;
       setCategoryLimitsCount(limitsCount);
+
+      // Buscar orçamentos e calcular consumo
+      await loadBudgets(currentUser.id, allCategories);
 
       // Calcular projeção financeira
       const projection = await DatabaseService.getProjectionData(
@@ -74,20 +106,210 @@ export default function ProjectionScreen({ navigation }: any) {
     }
   };
 
+  const loadBudgets = async (userId: string, allCategories: Category[]) => {
+    try {
+      const userBudgets = await DatabaseService.getUserBudgets(userId, true);
+      const today = new Date();
+      const currentYear = today.getFullYear();
+      const currentMonth = today.getMonth() + 1;
+
+      const budgetsWithConsumption: BudgetWithConsumption[] = [];
+
+      for (const budget of userBudgets) {
+        const category = allCategories.find(c => c.id === budget.categoryId);
+        if (!category) continue;
+
+        const consumption = await DatabaseService.getBudgetConsumption(
+          budget.id,
+          currentYear,
+          currentMonth,
+        );
+
+        budgetsWithConsumption.push({
+          budget,
+          category,
+          consumption: {
+            budgetedAmount: consumption.budgetedAmount,
+            alertAmount: consumption.alertAmount,
+            consumed: consumption.consumed,
+            remaining: consumption.remaining,
+            percentage: consumption.percentage,
+            status: consumption.status,
+          },
+        });
+      }
+
+      // Ordenar por percentual de consumo (maior primeiro)
+      budgetsWithConsumption.sort((a, b) => b.consumption.percentage - a.consumption.percentage);
+      setBudgets(budgetsWithConsumption);
+    } catch (error) {
+      console.error('Erro ao carregar orçamentos:', error);
+    }
+  };
+
   const handleConfigPress = () => {
     if (!user) {
       Alert.alert('Erro', 'Usuário não encontrado');
       return;
     }
-    // Redirecionar para tela de Metas (tipo CATEGORY_LIMIT)
     navigation.navigate('Goals');
   };
+
+  const handleAddBudget = useCallback(() => {
+    setSelectedBudget(null);
+    setShowBudgetModal(true);
+  }, []);
+
+  const handleBudgetPress = useCallback((item: BudgetWithConsumption) => {
+    setSelectedBudgetItem(item);
+    setShowBudgetDetails(true);
+  }, []);
+
+  const handleBudgetLongPress = useCallback((item: BudgetWithConsumption) => {
+    const { budget, category } = item;
+    Alert.alert(
+      `${category.icon} ${category.name}`,
+      'O que deseja fazer?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Editar',
+          onPress: () => {
+            setSelectedBudget(budget);
+            setShowBudgetModal(true);
+          },
+        },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: () => handleDeleteBudget(budget, category.name),
+        },
+      ],
+    );
+  }, []);
+
+  const handleDeleteBudget = async (budget: Budget, categoryName: string) => {
+    Alert.alert(
+      'Confirmar Exclusão',
+      `Deseja excluir o orçamento de "${categoryName}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await DatabaseService.deleteBudget(budget.id);
+              ToastService.success('Orçamento excluído!');
+              loadData();
+            } catch (error) {
+              ToastService.error('Erro ao excluir orçamento');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleBudgetSave = useCallback(() => {
+    loadData();
+  }, []);
+
+  const handleBudgetDetailsEdit = useCallback(() => {
+    if (selectedBudgetItem) {
+      setShowBudgetDetails(false);
+      setSelectedBudget(selectedBudgetItem.budget);
+      setShowBudgetModal(true);
+    }
+  }, [selectedBudgetItem]);
+
+  const handleBudgetDetailsDelete = useCallback(async () => {
+    if (selectedBudgetItem) {
+      try {
+        await DatabaseService.deleteBudget(selectedBudgetItem.budget.id);
+        ToastService.success('Orçamento excluído!');
+        setShowBudgetDetails(false);
+        setSelectedBudgetItem(null);
+        loadData();
+      } catch (error) {
+        ToastService.error('Erro ao excluir orçamento');
+      }
+    }
+  }, [selectedBudgetItem]);
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
       currency: 'BRL',
     }).format(value);
+  };
+
+  const getStatusColor = (status: 'ok' | 'alert' | 'exceeded') => {
+    switch (status) {
+      case 'exceeded':
+        return '#F44336';
+      case 'alert':
+        return '#FF9800';
+      default:
+        return '#4CAF50';
+    }
+  };
+
+  const renderBudgetItem = (item: BudgetWithConsumption) => {
+    const { budget, category, consumption } = item;
+    const barColor = getStatusColor(consumption.status);
+    const barWidth = Math.min(100, consumption.percentage);
+
+    return (
+      <TouchableOpacity
+        key={budget.id}
+        style={[styles.budgetItem, { backgroundColor: theme.card, borderColor: theme.border }]}
+        onPress={() => handleBudgetPress(item)}
+        onLongPress={() => handleBudgetLongPress(item)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.budgetHeader}>
+          <View style={styles.budgetCategoryInfo}>
+            <Text style={styles.budgetIcon}>{category.icon}</Text>
+            <Text style={[styles.budgetCategoryName, { color: theme.text }]} numberOfLines={1}>
+              {category.name}
+            </Text>
+          </View>
+          <View style={styles.budgetPercentContainer}>
+            {consumption.status !== 'ok' && (
+              <Text style={styles.budgetStatusIcon}>
+                {consumption.status === 'exceeded' ? '🔴' : '🟡'}
+              </Text>
+            )}
+            <Text style={[styles.budgetPercent, { color: barColor }]}>
+              {consumption.percentage.toFixed(0)}%
+            </Text>
+          </View>
+        </View>
+
+        {/* Barra de progresso */}
+        <View style={[styles.progressBarContainer, { backgroundColor: theme.border }]}>
+          <View
+            style={[
+              styles.progressBarFill,
+              {
+                width: `${barWidth}%`,
+                backgroundColor: barColor,
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.budgetFooter}>
+          <Text style={[styles.budgetConsumed, { color: theme.textSecondary }]}>
+            {formatCurrency(consumption.consumed)} / {formatCurrency(budget.budgetedAmount)}
+          </Text>
+          <Text style={[styles.budgetRemaining, { color: consumption.remaining > 0 ? '#4CAF50' : '#F44336' }]}>
+            {consumption.remaining > 0 ? `Restam ${formatCurrency(consumption.remaining)}` : 'Esgotado'}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
   };
 
   if (loading) {
@@ -162,9 +384,47 @@ export default function ProjectionScreen({ navigation }: any) {
           </TouchableOpacity>
         </View>
 
-        {/* Banner Informativo sobre Limites */}
+        {/* ===== SEÇÃO DE ORÇAMENTOS ===== */}
+        <View style={styles.budgetsSection}>
+          <View style={styles.budgetsSectionHeader}>
+            <Text style={[styles.budgetsSectionTitle, { color: theme.text }]}>
+              💰 Orçamentos do Mês
+            </Text>
+            <TouchableOpacity
+              style={[styles.addBudgetButton, { backgroundColor: '#4CAF50' }]}
+              onPress={handleAddBudget}
+            >
+              <Text style={styles.addBudgetButtonText}>+</Text>
+            </TouchableOpacity>
+          </View>
+
+          {budgets.length === 0 ? (
+            <View style={[styles.emptyBudgets, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={styles.emptyBudgetsIcon}>📋</Text>
+              <Text style={[styles.emptyBudgetsText, { color: theme.textSecondary }]}>
+                Nenhum orçamento configurado
+              </Text>
+              <Text style={[styles.emptyBudgetsHint, { color: theme.textSecondary }]}>
+                Defina limites mensais para suas categorias de despesa
+              </Text>
+              <TouchableOpacity
+                style={[styles.emptyBudgetsButton, { backgroundColor: theme.primary }]}
+                onPress={handleAddBudget}
+              >
+                <Text style={styles.emptyBudgetsButtonText}>Criar Orçamento</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.budgetsList}>
+              {budgets.map(renderBudgetItem)}
+            </View>
+          )}
+        </View>
+
+        {/* Banner Informativo sobre Limites (Goals) */}
         {categoryLimitsCount === 0 && (
-          <View style={[styles.infoBanner, { backgroundColor: '#FFF3E0', borderColor: '#FFE0B2' }]}>            <View style={styles.infoBannerHeader}>
+          <View style={[styles.infoBanner, { backgroundColor: '#FFF3E0', borderColor: '#FFE0B2' }]}>
+            <View style={styles.infoBannerHeader}>
               <Text style={styles.infoBannerIcon}>💡</Text>
               <Text style={styles.infoBannerTitle}>Dica: Configure Limites de Gastos</Text>
             </View>
@@ -286,6 +546,38 @@ export default function ProjectionScreen({ navigation }: any) {
           </View>
         )}
       </ScrollView>
+
+      {/* Modal de Orçamento */}
+      {user && (
+        <BudgetModal
+          visible={showBudgetModal}
+          budget={selectedBudget}
+          userId={user.id}
+          categories={categories}
+          onClose={() => {
+            setShowBudgetModal(false);
+            setSelectedBudget(null);
+          }}
+          onSave={handleBudgetSave}
+        />
+      )}
+
+      {/* Modal de Detalhes do Orçamento */}
+      {selectedBudgetItem && (
+        <BudgetDetailsModal
+          visible={showBudgetDetails}
+          budget={selectedBudgetItem.budget}
+          category={selectedBudgetItem.category}
+          year={new Date().getFullYear()}
+          month={new Date().getMonth() + 1}
+          onClose={() => {
+            setShowBudgetDetails(false);
+            setSelectedBudgetItem(null);
+          }}
+          onEdit={handleBudgetDetailsEdit}
+          onDelete={handleBudgetDetailsDelete}
+        />
+      )}
     </View>
   );
 }
@@ -346,6 +638,130 @@ const styles = StyleSheet.create({
   configIcon: {
     fontSize: 20,
   },
+
+  // ===== ESTILOS DA SEÇÃO DE ORÇAMENTOS =====
+  budgetsSection: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+  },
+  budgetsSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  budgetsSectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  addBudgetButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  addBudgetButtonText: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: 'bold',
+    lineHeight: 26,
+  },
+  budgetsList: {
+    gap: 10,
+  },
+  budgetItem: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+  },
+  budgetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  budgetCategoryInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 8,
+  },
+  budgetIcon: {
+    fontSize: 20,
+  },
+  budgetCategoryName: {
+    fontSize: 15,
+    fontWeight: '600',
+    flex: 1,
+  },
+  budgetPercentContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  budgetStatusIcon: {
+    fontSize: 12,
+  },
+  budgetPercent: {
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+  progressBarContainer: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  budgetFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  budgetConsumed: {
+    fontSize: 12,
+  },
+  budgetRemaining: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyBudgets: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    padding: 24,
+    alignItems: 'center',
+  },
+  emptyBudgetsIcon: {
+    fontSize: 40,
+    marginBottom: 12,
+  },
+  emptyBudgetsText: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  emptyBudgetsHint: {
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  emptyBudgetsButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  emptyBudgetsButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+
+  // ===== OUTROS ESTILOS =====
   infoBanner: {
     marginHorizontal: 20,
     marginBottom: 16,
