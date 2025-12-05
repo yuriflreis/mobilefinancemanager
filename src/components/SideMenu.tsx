@@ -31,7 +31,8 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
   const [categoriesCount, setCategoriesCount] = useState(0);
   const [creditCardsCount, setCreditCardsCount] = useState(0);
   const [recurrencesCount, setRecurrencesCount] = useState(0);
-  const [goalsCount, setGoalsCount] = useState(0);
+  
+  const [investmentsCount, setInvestmentsCount] = useState(0);
 
   useEffect(() => {
     if (visible) {
@@ -61,23 +62,24 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
         setCategoriesCount(0);
         setCreditCardsCount(0);
         setRecurrencesCount(0);
-        setGoalsCount(0);
+        
+        setInvestmentsCount(0);
         return;
       }
 
-      const [accounts, categories, cards, recurrences, goals] = await Promise.all([
+      const [accounts, categories, cards, recurrences, investments] = await Promise.all([
         DatabaseService.getUserAccounts(user.id),
         DatabaseService.getUserCategories(user.id),
         DatabaseService.getUserCreditCards(user.id),
         DatabaseService.getUserRecurringRules(user.id, true),
-        DatabaseService.getUserGoals(user.id, true),
+        DatabaseService.getUserInvestments(user.id, true),
       ]);
 
       setAccountsCount(accounts.length);
       setCategoriesCount(categories.length);
       setCreditCardsCount(cards.length);
       setRecurrencesCount(recurrences.length);
-      setGoalsCount(goals.length);
+      setInvestmentsCount(investments.length);
     } catch (error) {
       setAccountsCount(0);
       setCategoriesCount(0);
@@ -123,12 +125,13 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
       route: 'Recurrences',
       borderColor: '#9C27B0',
     },
+    
     {
-      icon: '🎯',
-      title: 'Metas',
-      subtitle: `${goalsCount} ${goalsCount === 1 ? 'meta ativa' : 'metas ativas'}`,
-      route: 'Goals',
-      borderColor: '#FF9800',
+      icon: '💰',
+      title: 'Investimentos',
+      subtitle: `${investmentsCount} ${investmentsCount === 1 ? 'investimento ativo' : 'investimentos ativos'}`,
+      route: 'Investments',
+      borderColor: '#4CAF50',
     },
     {
       icon: '📊',

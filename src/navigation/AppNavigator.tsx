@@ -14,6 +14,7 @@ import CreditCardBillsScreen from '../screens/CreditCardBillsScreen';
 import CreditCardDashboardScreen from '../screens/CreditCardDashboardScreen';
 import ReportsScreen from '../screens/ReportsScreen';
 import ProjectionScreen from '../screens/ProjectionScreen';
+import InvestmentsScreen from '../screens/InvestmentsScreen';
 import GoalsScreen from '../screens/GoalsScreen';
 import RecurrencesScreen from '../screens/RecurrencesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -116,6 +117,11 @@ function AppNavigatorContent() {
             name="Projection" 
             component={ProjectionScreen}
             options={{ title: '📈 Projeção Financeira' }}
+          />
+          <Stack.Screen 
+            name="Investments" 
+            component={InvestmentsScreen}
+            options={{ title: '📊 Investimentos' }}
           />
           <Stack.Screen 
             name="Goals" 

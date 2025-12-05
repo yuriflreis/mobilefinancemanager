@@ -11,11 +11,14 @@ import RecurringRule from './models/RecurringRule';
 import CreditCard from './models/CreditCard';
 import CreditCardBill from './models/CreditCardBill';
 import Budget from './models/Budget';
+import Investment from './models/Investment';
+import InvestmentTransaction from './models/InvestmentTransaction';
 import {
   AccountType,
   TransactionType,
   CategoryType,
   GoalType,
+  InvestmentTransactionType,
 } from '../constants/enums';
 import NotificationService from '../services/NotificationService';
 import PreferencesService from '../services/PreferencesService';
@@ -42,6 +45,8 @@ export const database = new Database({
     CreditCard,
     CreditCardBill,
     Budget,
+    Investment,
+    InvestmentTransaction,
   ],
 });
 
@@ -3328,11 +3333,13 @@ export const DatabaseService = {
   },
 
   /**
-   * Cancela parcelas futuras de uma compra parcelada
+   * Cancela parcelas de uma compra parcelada
+   * Regra: Só permite cancelar parcelas cuja fatura esteja ABERTA (status 1)
+   * Faturas FECHADAS (2), PAGAS (3) ou VENCIDAS (4) não permitem cancelamento
    * @param description - Descrição base da compra
    * @param creditCardId - ID do cartão
-   * @param fromInstallment - A partir de qual parcela cancelar (opcional, default: próxima)
-   * @param allowFirstIfOpen - Se true, permite cancelar primeira parcela se fatura estiver aberta
+   * @param fromInstallment - A partir de qual parcela cancelar (opcional, default: 1)
+   * @param allowFirstIfOpen - Deprecated, mantido por compatibilidade
    * @returns Número de parcelas canceladas
    */
   async cancelFutureInstallments(
@@ -3352,99 +3359,70 @@ export const DatabaseService = {
         return 0;
       }
 
-      const now = Date.now();
       let canceledCount = 0;
-
-      // Determinar a partir de qual parcela cancelar
-      const startFrom =
-        fromInstallment ||
-        installments.find(inst => inst.transactionDate > now)
-          ?.installmentNumber ||
-        installments.length + 1;
+      const startFrom = fromInstallment || 1;
 
       console.log(
-        `🔴 Cancelando parcelas a partir de ${startFrom}/${installments[0].totalInstallments}`,
+        `🔴 Verificando parcelas a partir de ${startFrom}/${installments[0].totalInstallments}`,
       );
 
+      // Buscar cartão uma vez só
+      const card = await database
+        .get<CreditCard>('credit_cards')
+        .find(creditCardId);
+
       for (const installment of installments) {
-        // Verificar se é a primeira parcela e se deve permitir cancelamento
-        const isFirstInstallment = installment.installmentNumber === 1;
-
-        // Se for a primeira parcela, verificar status da fatura
-        let canCancelFirst = false;
-        if (isFirstInstallment && allowFirstIfOpen) {
-          // Buscar fatura da primeira parcela
-          const card = await database
-            .get<CreditCard>('credit_cards')
-            .find(creditCardId);
-          const { referenceMonth } = this.calculateBillPeriod(
-            new Date(installment.transactionDate),
-            card,
-          );
-
-          const bills = await database
-            .get<CreditCardBill>('credit_card_bills')
-            .query(
-              Q.where('credit_card_id', creditCardId),
-              Q.where('reference_month', referenceMonth),
-            )
-            .fetch();
-
-          // Permite cancelar se fatura estiver aberta (status 1)
-          if (bills.length > 0 && bills[0].status === 1) {
-            canCancelFirst = true;
-          }
+        // Pular se não atingiu o número mínimo de parcela
+        if ((installment.installmentNumber || 0) < startFrom) {
+          continue;
         }
 
-        // Só cancela parcelas futuras OU primeira parcela se permitido e fatura aberta
-        const shouldCancel =
-          (installment.transactionDate > now ||
-            (isFirstInstallment && canCancelFirst)) &&
-          (installment.installmentNumber || 0) >= startFrom;
+        // Buscar fatura da parcela
+        const { referenceMonth } = this.calculateBillPeriod(
+          new Date(installment.transactionDate),
+          card,
+        );
 
-        if (shouldCancel) {
-          // Buscar fatura e subtrair o valor
-          const card = await database
-            .get<CreditCard>('credit_cards')
-            .find(creditCardId);
-          const { referenceMonth } = this.calculateBillPeriod(
-            new Date(installment.transactionDate),
-            card,
+        const bills = await database
+          .get<CreditCardBill>('credit_card_bills')
+          .query(
+            Q.where('credit_card_id', creditCardId),
+            Q.where('reference_month', referenceMonth),
+          )
+          .fetch();
+
+        // Verificar status da fatura
+        const bill = bills.length > 0 ? bills[0] : null;
+        const billStatus = bill ? bill.status : null;
+
+        // Só permite cancelar se fatura estiver ABERTA (status 1) ou não existir
+        const canCancel = !bill || billStatus === 1;
+
+        if (!canCancel) {
+          const statusName =
+            billStatus === 2 ? 'FECHADA' :
+            billStatus === 3 ? 'PAGA' :
+            billStatus === 4 ? 'VENCIDA' : 'DESCONHECIDO';
+          console.log(
+            `⏭️ Parcela ${installment.installmentNumber} - Fatura ${statusName}, não pode cancelar`,
           );
-
-          const bills = await database
-            .get<CreditCardBill>('credit_card_bills')
-            .query(
-              Q.where('credit_card_id', creditCardId),
-              Q.where('reference_month', referenceMonth),
-            )
-            .fetch();
-
-          if (bills.length > 0) {
-            const bill = bills[0];
-            // Deletar a transação primeiro
-            await database.write(async () => {
-              await installment.markAsDeleted();
-            });
-
-            // Depois recalcular o total da fatura
-            await this.updateBillTotal(bill.id);
-
-            canceledCount++;
-            console.log(
-              `✅ Parcela ${installment.installmentNumber} cancelada`,
-            );
-          } else {
-            // Se não encontrou fatura, apenas deletar a transação
-            await database.write(async () => {
-              await installment.markAsDeleted();
-            });
-            canceledCount++;
-            console.log(
-              `✅ Parcela ${installment.installmentNumber} cancelada (sem fatura)`,
-            );
-          }
+          continue;
         }
+
+        // Cancelar a parcela
+        await database.write(async () => {
+          await installment.markAsDeleted();
+        });
+
+        // Recalcular total da fatura se existir
+        if (bill) {
+          await this.updateBillTotal(bill.id);
+        }
+
+        canceledCount++;
+        console.log(
+          `✅ Parcela ${installment.installmentNumber} cancelada (fatura ${bill ? 'ABERTA' : 'inexistente'})`,
+        );
       }
 
       console.log(`✅ Total de ${canceledCount} parcelas canceladas`);
@@ -3674,6 +3652,26 @@ export const DatabaseService = {
           await budget.destroyPermanently();
         }
         console.log(`✅ ${budgets.length} orçamentos removidos`);
+
+        // NOVO v3.0: Limpar transações de investimento
+        const investmentTransactions = await database
+          .get<InvestmentTransaction>('investment_transactions')
+          .query()
+          .fetch();
+        for (const invTxn of investmentTransactions) {
+          await invTxn.destroyPermanently();
+        }
+        console.log(`✅ ${investmentTransactions.length} movimentações de investimento removidas`);
+
+        // NOVO v3.0: Limpar investimentos
+        const investments = await database
+          .get<Investment>('investments')
+          .query()
+          .fetch();
+        for (const inv of investments) {
+          await inv.destroyPermanently();
+        }
+        console.log(`✅ ${investments.length} investimentos removidos`);
 
         console.log('✅ Base limpa com sucesso!\n');
 
@@ -4031,6 +4029,68 @@ export const DatabaseService = {
             });
           }
           console.log('✅ Orçamentos restaurados');
+        }
+
+        // NOVO v3.0: Restaurar investimentos
+        const investmentIdMap = new Map();
+        if (backup.data.investments && backup.data.investments.length > 0) {
+          console.log(
+            `📥 Restaurando ${backup.data.investments.length} investimentos...`,
+          );
+          for (const invData of backup.data.investments) {
+            const newInvestment = await database.get<Investment>('investments').create(inv => {
+              inv.userId = userId;
+              inv.name = invData.name;
+              inv.description = invData.description || '';
+              inv.targetAmount = invData.targetAmount;
+              inv.monthlyTarget = invData.monthlyTarget;
+              inv.currentBalance = invData.currentBalance || 0;
+              inv.interestRate = invData.interestRate;
+              inv.startDate = invData.startDate;
+              inv.targetDate = invData.targetDate;
+              inv.isIndefinite = invData.isIndefinite || false;
+              inv.color = invData.color || '#4CAF50';
+              inv.icon = invData.icon || '💰';
+              inv.isActive = invData.isActive !== false;
+              inv.isCompleted = invData.isCompleted || false;
+              inv.syncStatus = 1;
+            });
+            investmentIdMap.set(invData.id, newInvestment.id);
+          }
+          console.log('✅ Investimentos restaurados');
+
+          // Restaurar transações de investimento
+          if (
+            backup.data.investmentTransactions &&
+            backup.data.investmentTransactions.length > 0
+          ) {
+            console.log(
+              `📥 Restaurando ${backup.data.investmentTransactions.length} movimentações de investimento...`,
+            );
+            for (const txnData of backup.data.investmentTransactions) {
+              const newInvestmentId = investmentIdMap.get(txnData.investmentId);
+              if (!newInvestmentId) {
+                console.warn(
+                  `⚠️ Investimento não encontrado para transação, pulando...`,
+                );
+                continue;
+              }
+
+              await database
+                .get<InvestmentTransaction>('investment_transactions')
+                .create(txn => {
+                  txn.userId = userId;
+                  txn.investmentId = newInvestmentId;
+                  txn.type = txnData.type;
+                  txn.amount = txnData.amount;
+                  txn.description = txnData.description || '';
+                  txn.transactionDate = txnData.transactionDate;
+                  txn.balanceAfter = txnData.balanceAfter;
+                  txn.syncStatus = 1;
+                });
+            }
+            console.log('✅ Movimentações de investimento restauradas');
+          }
         }
       });
 
@@ -4859,6 +4919,697 @@ export const DatabaseService = {
         newTotal: amount,
         budgetedAmount: 0,
         status: 'ok',
+      };
+    }
+  },
+
+  // ============= INVESTIMENTOS =============
+
+  /**
+   * Lista investimentos do usuário
+   */
+  async getUserInvestments(
+    userId: string,
+    includeInactive: boolean = false,
+  ): Promise<Investment[]> {
+    try {
+      const conditions = [Q.where('user_id', userId)];
+
+      if (!includeInactive) {
+        conditions.push(Q.where('is_active', true));
+      }
+
+      return await database
+        .get<Investment>('investments')
+        .query(...conditions, Q.sortBy('name', Q.asc))
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting investments:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Busca investimento por ID
+   */
+  async getInvestmentById(investmentId: string): Promise<Investment | null> {
+    try {
+      return await database.get<Investment>('investments').find(investmentId);
+    } catch (error) {
+      console.error('❌ Error getting investment:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Cria novo investimento
+   */
+  async createInvestment(investmentData: {
+    userId: string;
+    name: string;
+    description?: string;
+    targetAmount?: number;
+    monthlyTarget?: number;
+    interestRate?: number;
+    startDate?: Date;
+    targetDate?: Date;
+    isIndefinite?: boolean;
+    color?: string;
+    icon?: string;
+  }): Promise<Investment> {
+    // Validações
+    if (!investmentData.name || investmentData.name.trim() === '') {
+      throw new Error('Nome do investimento é obrigatório');
+    }
+
+    if (
+      investmentData.targetAmount !== undefined &&
+      investmentData.targetAmount <= 0
+    ) {
+      throw new Error('Valor alvo deve ser positivo');
+    }
+
+    if (
+      investmentData.monthlyTarget !== undefined &&
+      investmentData.monthlyTarget <= 0
+    ) {
+      throw new Error('Aporte mensal deve ser positivo');
+    }
+
+    if (
+      investmentData.interestRate !== undefined &&
+      investmentData.interestRate < 0
+    ) {
+      throw new Error('Taxa de juros não pode ser negativa');
+    }
+
+    const startDate = investmentData.startDate || new Date();
+
+    // Se tem data alvo, validar que é futura
+    if (investmentData.targetDate && investmentData.targetDate <= startDate) {
+      throw new Error('Data alvo deve ser posterior à data de início');
+    }
+
+    return await database.write(async () => {
+      return await database.get<Investment>('investments').create(inv => {
+        inv.userId = investmentData.userId;
+        inv.name = investmentData.name.trim();
+        inv.description = investmentData.description || '';
+        inv.targetAmount = investmentData.targetAmount;
+        inv.monthlyTarget = investmentData.monthlyTarget;
+        inv.currentBalance = 0;
+        inv.interestRate = investmentData.interestRate;
+        inv.startDate = startDate.getTime();
+        inv.targetDate = investmentData.targetDate?.getTime();
+        inv.isIndefinite = investmentData.isIndefinite ?? !investmentData.targetDate;
+        inv.color = investmentData.color || '#4CAF50';
+        inv.icon = investmentData.icon || '💰';
+        inv.isActive = true;
+        inv.isCompleted = false;
+        inv.syncStatus = 1;
+      });
+    });
+  },
+
+  /**
+   * Atualiza investimento
+   */
+  async updateInvestment(
+    investmentId: string,
+    updates: {
+      name?: string;
+      description?: string;
+      targetAmount?: number | null;
+      monthlyTarget?: number | null;
+      interestRate?: number | null;
+      targetDate?: Date | null;
+      isIndefinite?: boolean;
+      color?: string;
+      icon?: string;
+    },
+  ): Promise<Investment> {
+    // Validações
+    if (updates.name !== undefined && updates.name.trim() === '') {
+      throw new Error('Nome do investimento é obrigatório');
+    }
+
+    if (
+      updates.targetAmount !== undefined &&
+      updates.targetAmount !== null &&
+      updates.targetAmount <= 0
+    ) {
+      throw new Error('Valor alvo deve ser positivo');
+    }
+
+    if (
+      updates.monthlyTarget !== undefined &&
+      updates.monthlyTarget !== null &&
+      updates.monthlyTarget <= 0
+    ) {
+      throw new Error('Aporte mensal deve ser positivo');
+    }
+
+    if (
+      updates.interestRate !== undefined &&
+      updates.interestRate !== null &&
+      updates.interestRate < 0
+    ) {
+      throw new Error('Taxa de juros não pode ser negativa');
+    }
+
+    return await database.write(async () => {
+      const investment = await database
+        .get<Investment>('investments')
+        .find(investmentId);
+
+      await investment.update(() => {
+        if (updates.name !== undefined) investment.name = updates.name.trim();
+        if (updates.description !== undefined)
+          investment.description = updates.description;
+        if (updates.targetAmount !== undefined)
+          investment.targetAmount = updates.targetAmount ?? undefined;
+        if (updates.monthlyTarget !== undefined)
+          investment.monthlyTarget = updates.monthlyTarget ?? undefined;
+        if (updates.interestRate !== undefined)
+          investment.interestRate = updates.interestRate ?? undefined;
+        if (updates.targetDate !== undefined)
+          investment.targetDate = updates.targetDate?.getTime();
+        if (updates.isIndefinite !== undefined)
+          investment.isIndefinite = updates.isIndefinite;
+        if (updates.color !== undefined) investment.color = updates.color;
+        if (updates.icon !== undefined) investment.icon = updates.icon;
+        investment.syncStatus = 1;
+      });
+
+      return investment;
+    });
+  },
+
+  /**
+   * Desativa investimento (soft delete)
+   * Só permite se saldo for zero
+   */
+  async deleteInvestment(investmentId: string): Promise<void> {
+    const investment = await database
+      .get<Investment>('investments')
+      .find(investmentId);
+
+    if (investment.currentBalance > 0) {
+      throw new Error(
+        'Não é possível excluir investimento com saldo. Resgate o valor primeiro.',
+      );
+    }
+
+    await database.write(async () => {
+      await investment.update(() => {
+        investment.isActive = false;
+        investment.syncStatus = 1;
+      });
+    });
+  },
+
+  // ============= TRANSAÇÕES DE INVESTIMENTO =============
+
+  /**
+   * Lista transações de um investimento
+   */
+  async getInvestmentTransactions(
+    investmentId: string,
+  ): Promise<InvestmentTransaction[]> {
+    try {
+      return await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .query(
+          Q.where('investment_id', investmentId),
+          Q.sortBy('transaction_date', Q.desc),
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting investment transactions:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Lista transações de um investimento em um mês específico
+   */
+  async getInvestmentTransactionsByMonth(
+    investmentId: string,
+    year: number,
+    month: number,
+  ): Promise<InvestmentTransaction[]> {
+    try {
+      const firstDay = new Date(year, month - 1, 1).getTime();
+      const lastDay = new Date(year, month, 0, 23, 59, 59).getTime();
+
+      return await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .query(
+          Q.where('investment_id', investmentId),
+          Q.where('transaction_date', Q.gte(firstDay)),
+          Q.where('transaction_date', Q.lte(lastDay)),
+          Q.sortBy('transaction_date', Q.desc),
+        )
+        .fetch();
+    } catch (error) {
+      console.error('❌ Error getting investment transactions by month:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Cria aporte (contribution)
+   * Se accountId for informado, cria uma transação de DESPESA na conta (dinheiro sai da conta -> investimento)
+   */
+  async createContribution(
+    investmentId: string,
+    amount: number,
+    description?: string,
+    transactionDate?: Date,
+    accountId?: string,
+  ): Promise<InvestmentTransaction> {
+    if (!Validations.isPositiveAmount(amount)) {
+      throw new Error('Valor do aporte deve ser positivo');
+    }
+
+    const investment = await database
+      .get<Investment>('investments')
+      .find(investmentId);
+
+    // Se tiver conta, verificar saldo
+    let account: Account | null = null;
+    if (accountId) {
+      account = await database.get<Account>('accounts').find(accountId);
+      if (account.currentBalance < amount) {
+        throw new Error(`Saldo insuficiente na conta. Disponível: R$ ${account.currentBalance.toFixed(2)}`);
+      }
+    }
+
+    const txDate = transactionDate || new Date();
+    const newBalance = investment.currentBalance + amount;
+    const descText = description || `Aporte - ${investment.name}`;
+
+    return await database.write(async () => {
+      // Criar transação de investimento
+      const invTransaction = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .create(txn => {
+          txn.userId = investment.userId;
+          txn.investmentId = investmentId;
+          txn.type = InvestmentTransactionType.CONTRIBUTION;
+          txn.amount = amount;
+          txn.description = descText;
+          txn.transactionDate = txDate.getTime();
+          txn.balanceAfter = newBalance;
+          txn.syncStatus = 1;
+        });
+
+      // Se tiver conta, criar transação de DESPESA e atualizar saldo
+      if (account) {
+        // Criar transação na conta (DESPESA - dinheiro sai da conta)
+        await database.get<Transaction>('transactions').create(txn => {
+          txn.userId = investment.userId;
+          txn.accountId = accountId!;
+          txn.type = TransactionType.EXPENSE;
+          txn.amount = amount;
+          txn.description = descText;
+          txn.transactionDate = txDate.getTime();
+          txn.syncStatus = 1;
+        });
+
+        // Atualizar saldo da conta
+        await account.update(() => {
+          account!.currentBalance -= amount;
+          account!.syncStatus = 1;
+        });
+      }
+
+      // Atualizar saldo do investimento
+      await investment.update(() => {
+        investment.currentBalance = newBalance;
+        if (
+          investment.targetAmount &&
+          newBalance >= investment.targetAmount
+        ) {
+          investment.isCompleted = true;
+        }
+        investment.syncStatus = 1;
+      });
+
+      console.log(`✅ Aporte criado: R$ ${amount.toFixed(2)}${account ? ` (da conta ${account.name})` : ''}`);
+      return invTransaction;
+    });
+  },
+
+  /**
+   * Cria resgate (withdrawal)
+   * Se accountId for informado, cria uma transação de RECEITA na conta (dinheiro entra na conta <- investimento)
+   */
+  async createWithdrawal(
+    investmentId: string,
+    amount: number,
+    description?: string,
+    transactionDate?: Date,
+    accountId?: string,
+  ): Promise<InvestmentTransaction> {
+    if (!Validations.isPositiveAmount(amount)) {
+      throw new Error('Valor do resgate deve ser positivo');
+    }
+
+    const investment = await database
+      .get<Investment>('investments')
+      .find(investmentId);
+
+    if (amount > investment.currentBalance) {
+      throw new Error(
+        `Saldo insuficiente no investimento. Disponível: R$ ${investment.currentBalance.toFixed(2)}`,
+      );
+    }
+
+    // Se tiver conta, buscar para atualizar
+    let account: Account | null = null;
+    if (accountId) {
+      account = await database.get<Account>('accounts').find(accountId);
+    }
+
+    const txDate = transactionDate || new Date();
+    const newBalance = investment.currentBalance - amount;
+    const descText = description || `Resgate - ${investment.name}`;
+
+    return await database.write(async () => {
+      // Criar transação de investimento
+      const invTransaction = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .create(txn => {
+          txn.userId = investment.userId;
+          txn.investmentId = investmentId;
+          txn.type = InvestmentTransactionType.WITHDRAWAL;
+          txn.amount = amount;
+          txn.description = descText;
+          txn.transactionDate = txDate.getTime();
+          txn.balanceAfter = newBalance;
+          txn.syncStatus = 1;
+        });
+
+      // Se tiver conta, criar transação de RECEITA e atualizar saldo
+      if (account) {
+        // Criar transação na conta (RECEITA - dinheiro entra na conta)
+        await database.get<Transaction>('transactions').create(txn => {
+          txn.userId = investment.userId;
+          txn.accountId = accountId!;
+          txn.type = TransactionType.INCOME;
+          txn.amount = amount;
+          txn.description = descText;
+          txn.transactionDate = txDate.getTime();
+          txn.syncStatus = 1;
+        });
+
+        // Atualizar saldo da conta
+        await account.update(() => {
+          account!.currentBalance += amount;
+          account!.syncStatus = 1;
+        });
+      }
+
+      // Atualizar saldo do investimento
+      await investment.update(() => {
+        investment.currentBalance = newBalance;
+        if (investment.isCompleted && investment.targetAmount) {
+          if (newBalance < investment.targetAmount) {
+            investment.isCompleted = false;
+          }
+        }
+        investment.syncStatus = 1;
+      });
+
+      console.log(`✅ Resgate criado: R$ ${amount.toFixed(2)}${account ? ` (para conta ${account.name})` : ''}`);
+      return invTransaction;
+    });
+  },
+
+  /**
+   * Registra juros (interest)
+   */
+  async createInterest(
+    investmentId: string,
+    amount: number,
+    description?: string,
+    transactionDate?: Date,
+  ): Promise<InvestmentTransaction> {
+    if (!Validations.isPositiveAmount(amount)) {
+      throw new Error('Valor dos juros deve ser positivo');
+    }
+
+    const investment = await database
+      .get<Investment>('investments')
+      .find(investmentId);
+
+    const txDate = transactionDate || new Date();
+    const newBalance = investment.currentBalance + amount;
+
+    return await database.write(async () => {
+      // Criar transação
+      const transaction = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .create(txn => {
+          txn.userId = investment.userId;
+          txn.investmentId = investmentId;
+          txn.type = InvestmentTransactionType.INTEREST;
+          txn.amount = amount;
+          txn.description = description || 'Juros';
+          txn.transactionDate = txDate.getTime();
+          txn.balanceAfter = newBalance;
+          txn.syncStatus = 1;
+        });
+
+      // Atualizar saldo do investimento
+      await investment.update(() => {
+        investment.currentBalance = newBalance;
+        // Verificar se atingiu a meta
+        if (
+          investment.targetAmount &&
+          newBalance >= investment.targetAmount
+        ) {
+          investment.isCompleted = true;
+        }
+        investment.syncStatus = 1;
+      });
+
+      console.log(`✅ Juros registrado: R$ ${amount.toFixed(2)}`);
+      return transaction;
+    });
+  },
+
+  /**
+   * Registra correção monetária (adjustment)
+   * Pode ser positiva ou negativa
+   */
+  async createAdjustment(
+    investmentId: string,
+    amount: number,
+    description?: string,
+    transactionDate?: Date,
+  ): Promise<InvestmentTransaction> {
+    if (amount === 0) {
+      throw new Error('Valor da correção não pode ser zero');
+    }
+
+    const investment = await database
+      .get<Investment>('investments')
+      .find(investmentId);
+
+    const txDate = transactionDate || new Date();
+    const newBalance = investment.currentBalance + amount;
+
+    // Não permitir saldo negativo
+    if (newBalance < 0) {
+      throw new Error(
+        `Correção inválida. Saldo não pode ficar negativo. Atual: R$ ${investment.currentBalance.toFixed(2)}`,
+      );
+    }
+
+    return await database.write(async () => {
+      // Criar transação
+      const transaction = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .create(txn => {
+          txn.userId = investment.userId;
+          txn.investmentId = investmentId;
+          txn.type = InvestmentTransactionType.ADJUSTMENT;
+          txn.amount = amount;
+          txn.description = description || 'Correção monetária';
+          txn.transactionDate = txDate.getTime();
+          txn.balanceAfter = newBalance;
+          txn.syncStatus = 1;
+        });
+
+      // Atualizar saldo do investimento
+      await investment.update(() => {
+        investment.currentBalance = newBalance;
+        // Verificar se atingiu a meta
+        if (
+          investment.targetAmount &&
+          newBalance >= investment.targetAmount
+        ) {
+          investment.isCompleted = true;
+        } else if (investment.isCompleted && investment.targetAmount) {
+          if (newBalance < investment.targetAmount) {
+            investment.isCompleted = false;
+          }
+        }
+        investment.syncStatus = 1;
+      });
+
+      console.log(`✅ Correção registrada: R$ ${amount.toFixed(2)}`);
+      return transaction;
+    });
+  },
+
+  // ============= CÁLCULOS DE INVESTIMENTO =============
+
+  /**
+   * Calcula total de aportes de um investimento
+   */
+  async getTotalContributions(investmentId: string): Promise<number> {
+    try {
+      const transactions = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .query(
+          Q.where('investment_id', investmentId),
+          Q.where('type', InvestmentTransactionType.CONTRIBUTION),
+        )
+        .fetch();
+
+      return transactions.reduce((sum, txn) => sum + txn.amount, 0);
+    } catch (error) {
+      console.error('❌ Error calculating total contributions:', error);
+      return 0;
+    }
+  },
+
+  /**
+   * Calcula total de resgates de um investimento
+   */
+  async getTotalWithdrawals(investmentId: string): Promise<number> {
+    try {
+      const transactions = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .query(
+          Q.where('investment_id', investmentId),
+          Q.where('type', InvestmentTransactionType.WITHDRAWAL),
+        )
+        .fetch();
+
+      return transactions.reduce((sum, txn) => sum + txn.amount, 0);
+    } catch (error) {
+      console.error('❌ Error calculating total withdrawals:', error);
+      return 0;
+    }
+  },
+
+  /**
+   * Calcula total de juros de um investimento
+   */
+  async getTotalInterest(investmentId: string): Promise<number> {
+    try {
+      const transactions = await database
+        .get<InvestmentTransaction>('investment_transactions')
+        .query(
+          Q.where('investment_id', investmentId),
+          Q.where('type', InvestmentTransactionType.INTEREST),
+        )
+        .fetch();
+
+      return transactions.reduce((sum, txn) => sum + txn.amount, 0);
+    } catch (error) {
+      console.error('❌ Error calculating total interest:', error);
+      return 0;
+    }
+  },
+
+  /**
+   * Retorna resumo completo de um investimento
+   */
+  async getInvestmentSummary(investmentId: string): Promise<{
+    currentBalance: number;
+    totalContributions: number;
+    totalWithdrawals: number;
+    totalInterest: number;
+    totalAdjustments: number;
+    netContributions: number;
+    earnings: number;
+    progress: number;
+    daysRemaining: number | null;
+  }> {
+    try {
+      const investment = await database
+        .get<Investment>('investments')
+        .find(investmentId);
+
+      const transactions = await this.getInvestmentTransactions(investmentId);
+
+      let totalContributions = 0;
+      let totalWithdrawals = 0;
+      let totalInterest = 0;
+      let totalAdjustments = 0;
+
+      transactions.forEach(txn => {
+        switch (txn.type) {
+          case InvestmentTransactionType.CONTRIBUTION:
+            totalContributions += txn.amount;
+            break;
+          case InvestmentTransactionType.WITHDRAWAL:
+            totalWithdrawals += txn.amount;
+            break;
+          case InvestmentTransactionType.INTEREST:
+            totalInterest += txn.amount;
+            break;
+          case InvestmentTransactionType.ADJUSTMENT:
+            totalAdjustments += txn.amount;
+            break;
+        }
+      });
+
+      const netContributions = totalContributions - totalWithdrawals;
+      const earnings = totalInterest + totalAdjustments;
+
+      // Calcular progresso
+      let progress = 0;
+      if (investment.targetAmount && investment.targetAmount > 0) {
+        progress = (investment.currentBalance / investment.targetAmount) * 100;
+      }
+
+      // Calcular dias restantes
+      let daysRemaining: number | null = null;
+      if (investment.targetDate && !investment.isIndefinite) {
+        const now = Date.now();
+        const remaining = investment.targetDate - now;
+        daysRemaining = Math.max(0, Math.ceil(remaining / (1000 * 60 * 60 * 24)));
+      }
+
+      return {
+        currentBalance: Math.round(investment.currentBalance * 100) / 100,
+        totalContributions: Math.round(totalContributions * 100) / 100,
+        totalWithdrawals: Math.round(totalWithdrawals * 100) / 100,
+        totalInterest: Math.round(totalInterest * 100) / 100,
+        totalAdjustments: Math.round(totalAdjustments * 100) / 100,
+        netContributions: Math.round(netContributions * 100) / 100,
+        earnings: Math.round(earnings * 100) / 100,
+        progress: Math.round(progress * 100) / 100,
+        daysRemaining,
+      };
+    } catch (error) {
+      console.error('❌ Error getting investment summary:', error);
+      return {
+        currentBalance: 0,
+        totalContributions: 0,
+        totalWithdrawals: 0,
+        totalInterest: 0,
+        totalAdjustments: 0,
+        netContributions: 0,
+        earnings: 0,
+        progress: 0,
+        daysRemaining: null,
       };
     }
   },

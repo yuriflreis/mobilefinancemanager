@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 14, // Incrementada para tabela budgets (orçamentos mensais)
+  version: 15, // Incrementada para tabelas investments e investment_transactions
   tables: [
     // Users table
     tableSchema({
@@ -183,6 +183,47 @@ export const schemas = appSchema({
         { name: 'budgeted_amount', type: 'number' },
         { name: 'alert_amount', type: 'number', isOptional: true },
         { name: 'is_active', type: 'boolean' },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
+    // Investments table (Metas de Investimento/Poupança)
+    tableSchema({
+      name: 'investments',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'name', type: 'string' },
+        { name: 'description', type: 'string', isOptional: true },
+        { name: 'target_amount', type: 'number', isOptional: true }, // Valor alvo (null se indefinido)
+        { name: 'monthly_target', type: 'number', isOptional: true }, // Aporte mensal desejado
+        { name: 'current_balance', type: 'number' }, // Saldo atual
+        { name: 'interest_rate', type: 'number', isOptional: true }, // Taxa de juros mensal (%)
+        { name: 'start_date', type: 'number' }, // Data início
+        { name: 'target_date', type: 'number', isOptional: true }, // Data alvo (null se indefinido)
+        { name: 'is_indefinite', type: 'boolean' }, // Se não tem prazo
+        { name: 'color', type: 'string' },
+        { name: 'icon', type: 'string' },
+        { name: 'is_active', type: 'boolean' },
+        { name: 'is_completed', type: 'boolean' },
+        { name: 'sync_status', type: 'number' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+
+    // Investment Transactions table (Movimentações de Investimento)
+    tableSchema({
+      name: 'investment_transactions',
+      columns: [
+        { name: 'user_id', type: 'string', isIndexed: true },
+        { name: 'investment_id', type: 'string', isIndexed: true },
+        { name: 'type', type: 'number' }, // 1=Aporte, 2=Resgate, 3=Juros, 4=Correção
+        { name: 'amount', type: 'number' },
+        { name: 'description', type: 'string', isOptional: true },
+        { name: 'transaction_date', type: 'number' },
+        { name: 'balance_after', type: 'number' }, // Saldo após movimento
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },

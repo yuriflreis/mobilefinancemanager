@@ -47,6 +47,13 @@ export const RecurrenceFrequency = {
   YEARLY: 4,
 } as const;
 
+export const InvestmentTransactionType = {
+  CONTRIBUTION: 1,  // Aporte
+  WITHDRAWAL: 2,    // Resgate
+  INTEREST: 3,      // Juros
+  ADJUSTMENT: 4,    // Correção monetária
+} as const;
+
 // Labels para UI
 export const TransactionTypeLabels = {
   [TransactionType.INCOME]: 'Receita',
@@ -74,6 +81,13 @@ export const RecurrenceFrequencyLabels = {
   [RecurrenceFrequency.YEARLY]: 'Anual',
 } as const;
 
+export const InvestmentTransactionTypeLabels = {
+  [InvestmentTransactionType.CONTRIBUTION]: 'Aporte',
+  [InvestmentTransactionType.WITHDRAWAL]: 'Resgate',
+  [InvestmentTransactionType.INTEREST]: 'Juros',
+  [InvestmentTransactionType.ADJUSTMENT]: 'Correção',
+} as const;
+
 // Tipos TypeScript
 export type TransactionTypeValue =
   (typeof TransactionType)[keyof typeof TransactionType];
@@ -81,3 +95,5 @@ export type AccountTypeValue = (typeof AccountType)[keyof typeof AccountType];
 export type GoalTypeValue = (typeof GoalType)[keyof typeof GoalType];
 export type RecurrenceFrequencyValue =
   (typeof RecurrenceFrequency)[keyof typeof RecurrenceFrequency];
+export type InvestmentTransactionTypeValue =
+  (typeof InvestmentTransactionType)[keyof typeof InvestmentTransactionType];

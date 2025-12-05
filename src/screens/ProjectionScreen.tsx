@@ -17,7 +17,7 @@ import { ToastService } from '../services/ToastService';
 import ProjectionLineChart from '../components/ProjectionLineChart';
 import BudgetModal from '../components/BudgetModal';
 import BudgetDetailsModal from '../components/BudgetDetailsModal';
-import { GoalType } from '../constants/enums';
+
 
 interface BudgetWithConsumption {
   budget: Budget;
@@ -38,7 +38,7 @@ export default function ProjectionScreen({ navigation }: any) {
   const [user, setUser] = useState<User | null>(null);
   const [monthsToShow, setMonthsToShow] = useState<6 | 12>(6);
   const [projectionData, setProjectionData] = useState<any[]>([]);
-  const [categoryLimitsCount, setCategoryLimitsCount] = useState(0);
+  
 
   // Estados para Orçamentos
   const [budgets, setBudgets] = useState<BudgetWithConsumption[]>([]);
@@ -83,11 +83,6 @@ export default function ProjectionScreen({ navigation }: any) {
       // Buscar categorias
       const allCategories = await DatabaseService.getUserCategories(currentUser.id);
       setCategories(allCategories);
-
-      // Buscar Goals tipo CATEGORY_LIMIT
-      const goals = await DatabaseService.getUserGoals(currentUser.id, true);
-      const limitsCount = goals.filter(g => g.type === GoalType.CATEGORY_LIMIT).length;
-      setCategoryLimitsCount(limitsCount);
 
       // Buscar orçamentos e calcular consumo
       await loadBudgets(currentUser.id, allCategories);
@@ -145,14 +140,6 @@ export default function ProjectionScreen({ navigation }: any) {
     } catch (error) {
       console.error('Erro ao carregar orçamentos:', error);
     }
-  };
-
-  const handleConfigPress = () => {
-    if (!user) {
-      Alert.alert('Erro', 'Usuário não encontrado');
-      return;
-    }
-    navigation.navigate('Goals');
   };
 
   const handleAddBudget = useCallback(() => {
@@ -376,12 +363,7 @@ export default function ProjectionScreen({ navigation }: any) {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.configButton, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={handleConfigPress}
-          >
-            <Text style={styles.configIcon}>🎯</Text>
-          </TouchableOpacity>
+          
         </View>
 
         {/* ===== SEÇÃO DE ORÇAMENTOS ===== */}
@@ -421,37 +403,7 @@ export default function ProjectionScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Banner Informativo sobre Limites (Goals) */}
-        {categoryLimitsCount === 0 && (
-          <View style={[styles.infoBanner, { backgroundColor: '#FFF3E0', borderColor: '#FFE0B2' }]}>
-            <View style={styles.infoBannerHeader}>
-              <Text style={styles.infoBannerIcon}>💡</Text>
-              <Text style={styles.infoBannerTitle}>Dica: Configure Limites de Gastos</Text>
-            </View>
-            <Text style={styles.infoBannerText}>
-              Defina metas de limites mensais por categoria para uma projeção mais precisa das suas despesas.
-            </Text>
-            <TouchableOpacity
-              style={styles.infoBannerButton}
-              onPress={handleConfigPress}
-            >
-              <Text style={styles.infoBannerButtonText}>Criar Limites ➜</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Contador de Limites Ativos */}
-        {categoryLimitsCount > 0 && (
-          <View style={[styles.limitsCounter, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={styles.limitsCounterIcon}>🎯</Text>
-            <Text style={[styles.limitsCounterText, { color: theme.text }]}>
-              {categoryLimitsCount} {categoryLimitsCount === 1 ? 'limite configurado' : 'limites configurados'}
-            </Text>
-            <TouchableOpacity onPress={handleConfigPress}>
-              <Text style={[styles.limitsCounterLink, { color: theme.primary }]}>Editar</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        
 
         {/* Área do Gráfico */}
         {projectionData.length > 0 && (

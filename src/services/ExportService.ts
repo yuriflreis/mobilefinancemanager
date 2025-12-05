@@ -269,7 +269,7 @@ export const ExportService = {
 
   /**
    * Cria backup completo do database em JSON
-   * 🔧 ATUALIZADO: Agora inclui recorrências, cartões e faturas
+   * 🔧 ATUALIZADO v3.0: Agora inclui investimentos
    */
   async createBackup(
     user: any,
@@ -280,11 +280,13 @@ export const ExportService = {
     recurrenceRules: any[] = [],
     creditCards: any[] = [],
     creditCardBills: any[] = [],
-    budgets: any[] = [], // NOVO: Orçamentos mensais
+    budgets: any[] = [],
+    investments: any[] = [],
+    investmentTransactions: any[] = [],
   ): Promise<void> {
     try {
       const backup = {
-        version: '2.1', // Incrementado para incluir orçamentos mensais
+        version: '3.0', // Incrementado para incluir investimentos
         timestamp: new Date().toISOString(),
         data: {
           user: {
@@ -390,13 +392,40 @@ export const ExportService = {
             status: bill.status,
             paidDate: bill.paidDate,
           })),
-          // NOVO: Orçamentos Mensais
+          // Orçamentos Mensais
           budgets: budgets.map(b => ({
             id: b.id,
             categoryId: b.categoryId,
             budgetedAmount: b.budgetedAmount,
             alertAmount: b.alertAmount,
             isActive: b.isActive,
+          })),
+          // NOVO v3.0: Investimentos
+          investments: investments.map(inv => ({
+            id: inv.id,
+            name: inv.name,
+            description: inv.description,
+            targetAmount: inv.targetAmount,
+            monthlyTarget: inv.monthlyTarget,
+            currentBalance: inv.currentBalance,
+            interestRate: inv.interestRate,
+            startDate: inv.startDate,
+            targetDate: inv.targetDate,
+            isIndefinite: inv.isIndefinite,
+            color: inv.color,
+            icon: inv.icon,
+            isActive: inv.isActive,
+            isCompleted: inv.isCompleted,
+          })),
+          // NOVO v3.0: Transações de Investimento
+          investmentTransactions: investmentTransactions.map(txn => ({
+            id: txn.id,
+            investmentId: txn.investmentId,
+            type: txn.type,
+            amount: txn.amount,
+            description: txn.description,
+            transactionDate: txn.transactionDate,
+            balanceAfter: txn.balanceAfter,
           })),
         },
       };
@@ -431,6 +460,8 @@ export const ExportService = {
 • ${creditCards.length} cartões de crédito
 • ${creditCardBills.length} faturas
 • ${budgets.length} orçamentos
+• ${investments.length} investimentos
+• ${investmentTransactions.length} movimentações de investimento
       `.trim();
 
       // Mostrar sucesso
