@@ -110,7 +110,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F57C00',
+    backgroundColor: '#0fc473',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   },
   appSubtitle: {
     fontSize: 16,
-    color: '#FFECB3',
+    color: '#C8E6C9',
     textAlign: 'center',
   },
   loadingContainer: {
@@ -155,6 +155,6 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#FFECB3',
+    color: '#C8E6C9',
   },
 });

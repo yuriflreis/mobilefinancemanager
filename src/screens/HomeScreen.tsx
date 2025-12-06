@@ -30,8 +30,6 @@ export default function HomeScreen({ navigation }: any) {
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    loadSummary();
-
     const unsubscribe = navigation.addListener('focus', () => {
       loadSummary();
     });

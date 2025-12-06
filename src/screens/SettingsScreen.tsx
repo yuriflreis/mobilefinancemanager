@@ -100,6 +100,15 @@ export default function SettingsScreen({ navigation }: any) {
       const creditCardBills = await DatabaseService.getAllCreditCardBills(
         user.id,
       );
+      const budgets = await DatabaseService.getUserBudgets(user.id);
+      const investments = await DatabaseService.getUserInvestments(user.id);
+
+      // Buscar transações de todos os investimentos
+      let investmentTransactions: any[] = [];
+      for (const inv of investments) {
+        const txns = await DatabaseService.getInvestmentTransactions(inv.id);
+        investmentTransactions = [...investmentTransactions, ...txns];
+      }
 
       await ExportService.createBackup(
         user,
@@ -110,6 +119,9 @@ export default function SettingsScreen({ navigation }: any) {
         recurrenceRules,
         creditCards,
         creditCardBills,
+        budgets,
+        investments,
+        investmentTransactions,
       );
     } catch (error) {
       console.error('❌ Erro ao criar backup:', error);

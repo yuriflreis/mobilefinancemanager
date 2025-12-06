@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,20 @@ interface MoneyInputProps extends Omit<TextInputProps, 'value' | 'onChangeText'>
   showCurrency?: boolean;
 }
 
+const formatarParaExibicao = (valorEmCentavos: string): string => {
+  if (!valorEmCentavos || valorEmCentavos === '0') {
+    return '0,00';
+  }
+
+  const centavosFormatados = valorEmCentavos.padStart(3, '0');
+  const tamanho = centavosFormatados.length;
+  const parteDecimal = centavosFormatados.slice(-2);
+  const parteInteira = centavosFormatados.slice(0, tamanho - 2);
+  const parteInteiraFormatada = parteInteira.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  return `${parteInteiraFormatada},${parteDecimal}`;
+};
+
 export default function MoneyInput({
   label,
   value,
@@ -24,28 +38,16 @@ export default function MoneyInput({
   ...textInputProps
 }: MoneyInputProps) {
   const { theme } = useTheme();
+  const isInternalChange = useRef(false);
   const [centavos, setCentavos] = React.useState<string>(() => {
     return Math.round(value * 100).toString();
   });
 
-  const formatarParaExibicao = (valorEmCentavos: string): string => {
-    if (!valorEmCentavos || valorEmCentavos === '0') {
-      return '0,00';
-    }
-
-    const centavosFormatados = valorEmCentavos.padStart(3, '0');
-    const tamanho = centavosFormatados.length;
-    const parteDecimal = centavosFormatados.slice(-2);
-    const parteInteira = centavosFormatados.slice(0, tamanho - 2);
-    const parteInteiraFormatada = parteInteira.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-    return `${parteInteiraFormatada},${parteDecimal}`;
-  };
-
-  const handleChangeText = (text: string) => {
+  const handleChangeText = useCallback((text: string) => {
     const apenasNumeros = text.replace(/\D/g, '');
     
     if (!apenasNumeros) {
+      isInternalChange.current = true;
       setCentavos('0');
       onChangeText(0);
       return;
@@ -54,18 +56,21 @@ export default function MoneyInput({
     const semZerosEsquerda = apenasNumeros.replace(/^0+/, '') || '0';
     const limitado = semZerosEsquerda.slice(0, 15);
 
+    isInternalChange.current = true;
     setCentavos(limitado);
-
-    const valorDecimal = parseInt(limitado) / 100;
-    onChangeText(valorDecimal);
-  };
+    onChangeText(parseInt(limitado) / 100);
+  }, [onChangeText]);
 
   React.useEffect(() => {
-    const centavosExterno = Math.round(value * 100).toString();
-    if (centavosExterno !== centavos) {
-      setCentavos(centavosExterno);
+    if (isInternalChange.current) {
+      isInternalChange.current = false;
+      return;
     }
+    const centavosExterno = Math.round(value * 100).toString();
+    setCentavos(centavosExterno);
   }, [value]);
+
+  const displayValue = formatarParaExibicao(centavos);
 
   return (
     <View style={styles.container}>
@@ -87,7 +92,7 @@ export default function MoneyInput({
           placeholder="0,00"
           placeholderTextColor={theme.colors.textSecondary}
           keyboardType="number-pad"
-          value={formatarParaExibicao(centavos)}
+          value={displayValue}
           onChangeText={handleChangeText}
           {...textInputProps}
         />
