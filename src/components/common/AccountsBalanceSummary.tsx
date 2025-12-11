@@ -14,6 +14,8 @@ interface AccountsBalanceSummaryProps {
   initialExpanded?: boolean;
   showInactive?: boolean;
   onAccountPress?: (accountId: string) => void;
+  showValues?: boolean;
+  onToggleShowValues?: (show: boolean) => void;
 }
 
 export default function AccountsBalanceSummary({
@@ -21,10 +23,24 @@ export default function AccountsBalanceSummary({
   initialExpanded = false,
   showInactive = false,
   onAccountPress,
+  showValues: controlledShowValues,
+  onToggleShowValues,
 }: AccountsBalanceSummaryProps) {
   const { theme } = useTheme();
   const [isExpanded, setIsExpanded] = useState(initialExpanded);
-  const [showValues, setShowValues] = useState(false); // Por padrão, valores ocultos
+  const [internalShowValues, setInternalShowValues] = useState(false);
+
+  // Usa valor controlado se fornecido, senão usa estado interno
+  const isControlled = controlledShowValues !== undefined;
+  const showValues = isControlled ? controlledShowValues : internalShowValues;
+
+  const handleToggleShowValues = () => {
+    if (isControlled && onToggleShowValues) {
+      onToggleShowValues(!showValues);
+    } else {
+      setInternalShowValues(!internalShowValues);
+    }
+  };
 
   const activeAccounts = showInactive 
     ? accounts 
@@ -81,8 +97,8 @@ export default function AccountsBalanceSummary({
           <TouchableOpacity
             style={styles.eyeButton}
             onPress={(e) => {
-              e.stopPropagation(); // Evita toggle do expand
-              setShowValues(!showValues);
+              e.stopPropagation();
+              handleToggleShowValues();
             }}
             activeOpacity={0.7}
           >

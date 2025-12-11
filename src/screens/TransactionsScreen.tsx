@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  FlatList,
+  SectionList,
   ActivityIndicator,
   Alert,
   Modal,
@@ -78,6 +78,7 @@ export default function TransactionsScreen({ navigation }: any) {
   const [amount, setAmount] = useState<number>(0); // MUDANÇA: de string para number
   const [description, setDescription] = useState('');
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showValues, setShowValues] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -406,6 +407,142 @@ export default function TransactionsScreen({ navigation }: any) {
     return count;
   };
 
+  // 📊 Agrupar transações por data (estilo extrato bancário)
+  const getTransactionSections = useCallback(() => {
+    const filtered = getFilteredTransactions();
+    const useBankDate = appliedFilters.dateFilterType === 'bank';
+    const filteredAccountId = appliedFilters.accountId;
+    
+    // Agrupar por data
+    const groups: { [key: string]: { date: Date; data: Transaction[]; dayMovement: number; endBalance: number } } = {};
+    
+    filtered.forEach(txn => {
+      const effectiveDate = useBankDate ? txn.effectiveBankDate : txn.transactionDate;
+      const dateKey = new Date(effectiveDate).toDateString();
+      
+      if (!groups[dateKey]) {
+        groups[dateKey] = {
+          date: new Date(effectiveDate),
+          data: [],
+          dayMovement: 0,
+          endBalance: 0,
+        };
+      }
+      
+      groups[dateKey].data.push(txn);
+      
+      // Calcular movimentação do dia
+      if (filteredAccountId) {
+        if (txn.type === TransactionType.INCOME && txn.accountId === filteredAccountId) {
+          groups[dateKey].dayMovement += txn.amount;
+        } else if (txn.type === TransactionType.EXPENSE && txn.accountId === filteredAccountId) {
+          groups[dateKey].dayMovement -= txn.amount;
+        } else if (txn.type === TransactionType.TRANSFER) {
+          if (txn.accountId === filteredAccountId) {
+            groups[dateKey].dayMovement -= txn.amount;
+          }
+          if (txn.transferToAccountId === filteredAccountId) {
+            groups[dateKey].dayMovement += txn.amount;
+          }
+        }
+      } else {
+        if (txn.type === TransactionType.INCOME) {
+          groups[dateKey].dayMovement += txn.amount;
+        } else if (txn.type === TransactionType.EXPENSE) {
+          groups[dateKey].dayMovement -= txn.amount;
+        }
+      }
+    });
+    
+    // Converter para array e ordenar por data (mais recente primeiro)
+    const sortedGroups = Object.values(groups).sort(
+      (a, b) => b.date.getTime() - a.date.getTime()
+    );
+    
+    // Calcular saldo atual (da conta filtrada ou total)
+    let currentBalance = 0;
+    if (filteredAccountId) {
+      const account = accounts.find(a => a.id === filteredAccountId);
+      currentBalance = account?.currentBalance || 0;
+    } else {
+      currentBalance = accounts
+        .filter(a => a.isActive && a.includeInTotal)
+        .reduce((sum, a) => sum + a.currentBalance, 0);
+    }
+    
+    // Calcular saldo final de cada dia (retroativamente)
+    let runningBalance = currentBalance;
+    sortedGroups.forEach(group => {
+      group.endBalance = runningBalance;
+      runningBalance -= group.dayMovement; // Subtrai para voltar no tempo
+    });
+    
+    // Ordenar transações dentro de cada grupo
+    sortedGroups.forEach(group => {
+      group.data.sort((a, b) => {
+        const dateA = useBankDate ? a.effectiveBankDate : a.transactionDate;
+        const dateB = useBankDate ? b.effectiveBankDate : b.transactionDate;
+        return dateB - dateA;
+      });
+    });
+    
+    return sortedGroups;
+  }, [transactions, appliedFilters, filter, accounts]);
+
+  // Formatar data para exibição no header do grupo
+  const formatGroupDate = (date: Date) => {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    if (date.toDateString() === today.toDateString()) {
+      return 'Hoje';
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return 'Ontem';
+    }
+    
+    return date.toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+    });
+  };
+
+  // Formatar valor com ocultação
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(value);
+  };
+
+  const formatValue = (value: number) => {
+    return showValues ? formatCurrency(value) : 'R$ ••••';
+  };
+
+  // Renderizar header da seção (data + movimentação + saldo final)
+  const renderSectionHeader = ({ section }: { section: { date: Date; dayMovement: number; endBalance: number } }) => {
+    const isMovementPositive = section.dayMovement >= 0;
+    return (
+      <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
+        <Text style={[styles.sectionDate, { color: theme.colors.text }]}>
+          {formatGroupDate(section.date)}
+        </Text>
+        <View style={styles.sectionValues}>
+          <Text style={[
+            styles.sectionMovement,
+            { color: isMovementPositive ? '#4CAF50' : '#F44336' }
+          ]}>
+            {isMovementPositive ? '+' : ''}{formatValue(section.dayMovement)}
+          </Text>
+          <Text style={[styles.sectionEndBalance, { color: theme.colors.textSecondary }]}>
+            Saldo: {formatValue(section.endBalance)}
+          </Text>
+        </View>
+      </View>
+    );
+  };
+
   // ✅ NOVO: Calcular impacto no saldo (para modal de criação)
   const calculateBalanceImpact = useCallback(() => {
     const account = accounts.find(a => a.id === selectedAccount);
@@ -441,6 +578,8 @@ export default function TransactionsScreen({ navigation }: any) {
     const toAccount = isTransfer
       ? accounts.find(a => a.id === item.transferToAccountId)
       : null;
+
+    const displayAmount = showValues ? item.formattedAmount : 'R$ ••••';
 
     return (
       <TouchableOpacity
@@ -625,23 +764,25 @@ export default function TransactionsScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {/* Lista de transações */}
+      {/* Lista de transações agrupadas por data */}
       {filteredTransactions.length > 0 ? (
-        <FlatList
-          data={filteredTransactions}
+        <SectionList
+          sections={getTransactionSections()}
           keyExtractor={item => item.id}
           renderItem={renderTransaction}
+          renderSectionHeader={renderSectionHeader}
+          stickySectionHeadersEnabled={true}
           contentContainerStyle={styles.listContent}
-          // Otimizações de performance
           initialNumToRender={20}
           maxToRenderPerBatch={10}
           windowSize={5}
-          removeClippedSubviews={true}
           ListHeaderComponent={
             <>
               <AccountsBalanceSummary
                 accounts={accounts}
                 initialExpanded={false}
+                showValues={showValues}
+                onToggleShowValues={setShowValues}
               />
 
               <View style={styles.resultInfo}>
@@ -1179,6 +1320,31 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#757575',
     fontStyle: 'italic',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+  },
+  sectionDate: {
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  sectionValues: {
+    alignItems: 'flex-end',
+  },
+  sectionMovement: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  sectionEndBalance: {
+    fontSize: 12,
+    marginTop: 2,
   },
   clearFiltersText: {
     fontSize: 13,
