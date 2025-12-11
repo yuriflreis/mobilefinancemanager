@@ -30,6 +30,7 @@ export interface FilterValues {
   maxAmount?: number;
   startDate?: Date;
   endDate?: Date;
+  dateFilterType?: 'transaction' | 'bank';
 }
 
 export default function FiltersModal({
@@ -46,6 +47,7 @@ export default function FiltersModal({
   const [searchText, setSearchText] = useState(currentFilters.searchText || '');
   const [minAmount, setMinAmount] = useState(currentFilters.minAmount?.toString() || '');
   const [maxAmount, setMaxAmount] = useState(currentFilters.maxAmount?.toString() || '');
+  const [dateFilterType, setDateFilterType] = useState<'transaction' | 'bank'>(currentFilters.dateFilterType || 'transaction');
 
   const handleApply = () => {
     const filters: FilterValues = {
@@ -55,6 +57,7 @@ export default function FiltersModal({
       searchText: searchText.trim() || undefined,
       minAmount: minAmount ? parseFloat(minAmount.replace(',', '.')) : undefined,
       maxAmount: maxAmount ? parseFloat(maxAmount.replace(',', '.')) : undefined,
+      dateFilterType,
     };
 
     onApply(filters);
@@ -67,6 +70,7 @@ export default function FiltersModal({
     setSearchText('');
     setMinAmount('');
     setMaxAmount('');
+    setDateFilterType('transaction');
   };
 
   const getActiveFiltersCount = () => {
@@ -76,6 +80,7 @@ export default function FiltersModal({
     if (searchText.trim()) count++;
     if (minAmount) count++;
     if (maxAmount) count++;
+    if (dateFilterType === 'bank') count++;
     return count;
   };
 
@@ -101,6 +106,47 @@ export default function FiltersModal({
               value={searchText}
               onChangeText={setSearchText}
             />
+
+            <Text style={[styles.label, { color: theme.colors.text }]}>Filtrar por data</Text>
+            <View style={styles.dateTypeContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.dateTypeButton,
+                  { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                  dateFilterType === 'transaction' && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                ]}
+                onPress={() => setDateFilterType('transaction')}
+              >
+                <Text style={[
+                  styles.dateTypeText,
+                  { color: theme.colors.text },
+                  dateFilterType === 'transaction' && { color: theme.colors.primary, fontWeight: 'bold' }
+                ]}>
+                  📅 Data da Transação
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.dateTypeButton,
+                  { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                  dateFilterType === 'bank' && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
+                ]}
+                onPress={() => setDateFilterType('bank')}
+              >
+                <Text style={[
+                  styles.dateTypeText,
+                  { color: theme.colors.text },
+                  dateFilterType === 'bank' && { color: theme.colors.primary, fontWeight: 'bold' }
+                ]}>
+                  🏦 Data Bancária
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.dateTypeHint, { color: theme.colors.textSecondary }]}>
+              {dateFilterType === 'bank' 
+                ? 'Filtra pela data que aparece no extrato bancário'
+                : 'Filtra pela data em que a transação foi realizada'}
+            </Text>
 
             {categories.length > 0 && (
               <>
@@ -291,6 +337,26 @@ const styles = StyleSheet.create({
   rangeSeparator: {
     fontSize: 14,
     color: '#757575',
+  },
+  dateTypeContainer: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dateTypeButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    borderWidth: 2,
+    alignItems: 'center',
+  },
+  dateTypeText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dateTypeHint: {
+    fontSize: 12,
+    marginTop: 6,
+    fontStyle: 'italic',
   },
   modalButtons: {
     flexDirection: 'row',

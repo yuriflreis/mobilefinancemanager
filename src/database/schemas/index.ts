@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 15, // Incrementada para tabelas investments e investment_transactions
+  version: 16, // Incrementada para campo bank_date em transactions
   tables: [
     // Users table
     tableSchema({
@@ -136,6 +136,7 @@ export const schemas = appSchema({
         { name: 'amount', type: 'number' },
         { name: 'description', type: 'string' },
         { name: 'transaction_date', type: 'number' },
+        { name: 'bank_date', type: 'number', isOptional: true },
         // Campo para cartão de crédito (NOVO)
         {
           name: 'credit_card_id',

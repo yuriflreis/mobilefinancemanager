@@ -324,6 +324,7 @@ export const ExportService = {
             amount: t.amount,
             description: t.description,
             transactionDate: t.transactionDate,
+            bankDate: t.bankDate,
             recurrenceId: t.recurrenceId,
             installmentNumber: t.installmentNumber,
             totalInstallments: t.totalInstallments,

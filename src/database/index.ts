@@ -553,6 +553,7 @@ export const DatabaseService = {
       amount?: number;
       description?: string;
       transactionDate?: Date;
+      bankDate?: Date | null;
     },
   ): Promise<Transaction> {
     if (
@@ -596,6 +597,14 @@ export const DatabaseService = {
           transaction.description = updates.description;
         if (updates.transactionDate !== undefined) {
           transaction.transactionDate = updates.transactionDate.getTime();
+        }
+        if (updates.bankDate !== undefined) {
+          if (updates.bankDate) {
+            transaction.bankDate = updates.bankDate.getTime();
+          } else {
+            // @ts-ignore - limpar campo opcional
+            transaction.bankDate = undefined;
+          }
         }
         transaction.syncStatus = 1;
       });
@@ -704,16 +713,37 @@ export const DatabaseService = {
 
   /**
    * Busca transações de um período específico
+   * @param dateFilterType - 'transaction' (padrão) ou 'bank' para filtrar por data bancária
    */
   async getTransactionsByPeriod(
     userId: string,
     startDate: Date,
     endDate: Date,
+    dateFilterType: 'transaction' | 'bank' = 'transaction',
   ): Promise<Transaction[]> {
     try {
       const startTimestamp = startDate.getTime();
       const endTimestamp = endDate.getTime();
 
+      if (dateFilterType === 'bank') {
+        // Buscar por data bancária (effectiveBankDate)
+        // Como WatermelonDB não suporta COALESCE, buscamos mais amplo e filtramos em memória
+        const allTransactions = await database
+          .get<Transaction>('transactions')
+          .query(
+            Q.where('user_id', userId),
+            Q.sortBy('transaction_date', Q.desc),
+          )
+          .fetch();
+
+        // Filtrar por effectiveBankDate (bank_date ou transaction_date)
+        return allTransactions.filter(txn => {
+          const effectiveDate = txn.bankDate || txn.transactionDate;
+          return effectiveDate >= startTimestamp && effectiveDate <= endTimestamp;
+        });
+      }
+
+      // Filtro padrão por transaction_date
       return await database
         .get<Transaction>('transactions')
         .query(
@@ -3999,6 +4029,7 @@ export const DatabaseService = {
             txn.amount = txnData.amount;
             txn.description = txnData.description;
             txn.transactionDate = txnData.transactionDate;
+            txn.bankDate = txnData.bankDate;
             txn.installmentNumber = txnData.installmentNumber;
             txn.totalInstallments = txnData.totalInstallments;
             txn.syncStatus = 1;

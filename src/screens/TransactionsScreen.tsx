@@ -89,12 +89,12 @@ export default function TransactionsScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
-  // 🔄 Recarregar ao mudar período
+  // 🔄 Recarregar ao mudar período ou tipo de data
   useEffect(() => {
     if (user) {
       loadData();
     }
-  }, [startDate, endDate]);
+  }, [startDate, endDate, appliedFilters.dateFilterType]);
 
   const loadData = async () => {
     try {
@@ -127,6 +127,7 @@ export default function TransactionsScreen({ navigation }: any) {
         currentUser.id,
         startDate,
         endDate,
+        appliedFilters.dateFilterType || 'transaction',
       );
       setTransactions(userTransactions);
 
@@ -377,6 +378,11 @@ export default function TransactionsScreen({ navigation }: any) {
       filtered = filtered.filter(t => t.amount <= appliedFilters.maxAmount!);
     }
 
+    // Ordenação por data (considera dateFilterType)
+    if (appliedFilters.dateFilterType === 'bank') {
+      filtered = [...filtered].sort((a, b) => b.effectiveBankDate - a.effectiveBankDate);
+    }
+
     return filtered;
   };
 
@@ -484,6 +490,7 @@ export default function TransactionsScreen({ navigation }: any) {
               {!isTransfer && (
                 <Text style={styles.transactionAccount}>
                   {account?.name || 'Conta desconhecida'} • {item.formattedDate}
+                  {item.hasDifferentBankDate && ` → 🏦 ${item.formattedBankDate}`}
                 </Text>
               )}
               {isTransfer && (

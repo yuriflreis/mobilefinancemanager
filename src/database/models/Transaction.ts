@@ -21,6 +21,7 @@ export default class Transaction extends Model {
   @field('amount') amount!: number;
   @field('description') description!: string;
   @field('transaction_date') transactionDate!: number;
+  @field('bank_date') bankDate?: number;
   @field('transfer_to_account_id') transferToAccountId?: string;
   @field('recurrence_rule_id') recurrenceRuleId?: string;
   @field('installment_number') installmentNumber?: number; // NOVO: Número da parcela (ex: 1, 2, 3...)
@@ -56,6 +57,27 @@ export default class Transaction extends Model {
       month: '2-digit',
       year: 'numeric',
     });
+  }
+
+  get formattedBankDate(): string {
+    if (!this.bankDate) return this.formattedDate;
+    const date = new Date(this.bankDate);
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
+
+  get hasDifferentBankDate(): boolean {
+    if (!this.bankDate) return false;
+    const txDate = new Date(this.transactionDate);
+    const bkDate = new Date(this.bankDate);
+    return txDate.toDateString() !== bkDate.toDateString();
+  }
+
+  get effectiveBankDate(): number {
+    return this.bankDate || this.transactionDate;
   }
 
   get isIncome(): boolean {

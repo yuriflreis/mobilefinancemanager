@@ -6,7 +6,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  Switch,
+  Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { DatabaseService } from '../database';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
@@ -48,6 +51,9 @@ export default function TransactionModal({
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showBankDate, setShowBankDate] = useState(false);
+  const [bankDate, setBankDate] = useState<Date | null>(null);
+  const [showBankDatePicker, setShowBankDatePicker] = useState(false);
 
   React.useEffect(() => {
     if (transaction) {
@@ -56,6 +62,14 @@ export default function TransactionModal({
       setTransactionType(transaction.type);
       setAmount(transaction.amount); // CORRIGIDO: usar valor direto como number
       setDescription(transaction.description);
+      // Carregar data bancária se existir
+      if (transaction.bankDate) {
+        setShowBankDate(true);
+        setBankDate(new Date(transaction.bankDate));
+      } else {
+        setShowBankDate(false);
+        setBankDate(null);
+      }
     } else {
       resetForm();
     }
@@ -67,6 +81,9 @@ export default function TransactionModal({
     setTransactionType(TransactionType.EXPENSE);
     setAmount(0); // CORRIGIDO: 0 em vez de ''
     setDescription('');
+    setShowBankDate(false);
+    setBankDate(null);
+    setShowBankDatePicker(false);
   }, [accounts]);
 
   const getFilteredCategories = useCallback(() => {
@@ -108,6 +125,7 @@ export default function TransactionModal({
         categoryId: selectedCategory || undefined,
         amount: amount, // CORRIGIDO: usar direto
         description: description.trim(),
+        bankDate: showBankDate ? bankDate : null,
       });
 
       ToastService.success('Transação atualizada!');
@@ -120,7 +138,7 @@ export default function TransactionModal({
     } finally {
       setLoading(false);
     }
-  }, [transaction, selectedAccount, selectedCategory, amount, description, validateForm, onSave, onClose, resetForm]);
+  }, [transaction, selectedAccount, selectedCategory, amount, description, showBankDate, bankDate, validateForm, onSave, onClose, resetForm]);
 
   const handleDelete = useCallback(async () => {
     if (!transaction) return;
@@ -346,6 +364,55 @@ export default function TransactionModal({
         📅 Data: {transaction.formattedDate}
       </Text>
 
+      <View style={styles.bankDateContainer}>
+        <View style={styles.bankDateRow}>
+          <Text style={[styles.bankDateLabel, { color: theme.colors.text }]}>
+            🏦 Data bancária diferente
+          </Text>
+          <Switch
+            value={showBankDate}
+            onValueChange={(value) => {
+              setShowBankDate(value);
+              if (value && !bankDate) {
+                setBankDate(new Date(transaction.transactionDate));
+              }
+            }}
+            trackColor={{ false: theme.colors.border, true: theme.colors.primary + '80' }}
+            thumbColor={showBankDate ? theme.colors.primary : '#f4f3f4'}
+          />
+        </View>
+        <Text style={[styles.bankDateHint, { color: theme.colors.textSecondary }]}>
+          Use quando a transação aparece no extrato em outra data
+        </Text>
+      </View>
+
+      {showBankDate && (
+        <View style={styles.bankDatePickerContainer}>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Data no Extrato</Text>
+          <TouchableOpacity
+            style={[styles.dateButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+            onPress={() => setShowBankDatePicker(true)}
+          >
+            <Text style={[styles.dateButtonText, { color: theme.colors.text }]}>
+              🏦 {bankDate ? bankDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Selecionar data'}
+            </Text>
+          </TouchableOpacity>
+          {showBankDatePicker && (
+            <DateTimePicker
+              value={bankDate || new Date()}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(event, selectedDate) => {
+                setShowBankDatePicker(Platform.OS === 'ios');
+                if (selectedDate) {
+                  setBankDate(selectedDate);
+                }
+              }}
+            />
+          )}
+        </View>
+      )}
+
       <FormButtons
         onCancel={handleCancel}
         onSave={handleSave}
@@ -456,5 +523,38 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.semibold,
     color: '#F44336',
+  },
+  bankDateContainer: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  bankDateRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bankDateLabel: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+  },
+  bankDateHint: {
+    fontSize: FontSizes.xs,
+    marginTop: Spacing.xs,
+  },
+  bankDatePickerContainer: {
+    marginTop: Spacing.md,
+  },
+  dateButton: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  dateButtonText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.medium,
   },
 });
