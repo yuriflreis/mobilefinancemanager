@@ -4330,6 +4330,131 @@ export const DatabaseService = {
   },
 
   /**
+   * Retorna detalhamento da projeção de um mês específico
+   * Usado para exibir o que compõe receitas e despesas
+   */
+  async getProjectionMonthDetails(
+    userId: string,
+    year: number,
+    month: number,
+  ): Promise<{
+    revenues: Array<{ name: string; amount: number; type: 'recurrence'; icon?: string }>;
+    expenses: Array<{ name: string; amount: number; type: 'recurrence' | 'bill' | 'budget'; icon?: string; cardName?: string }>;
+    totalRevenues: number;
+    totalExpenses: number;
+  }> {
+    try {
+      const revenues: Array<{ name: string; amount: number; type: 'recurrence'; icon?: string }> = [];
+      const expenses: Array<{ name: string; amount: number; type: 'recurrence' | 'bill' | 'budget'; icon?: string; cardName?: string }> = [];
+
+      // Período do mês
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDay = new Date(year, month, 0);
+      const lastDayTimestamp = lastDay.getTime();
+
+      // 1. Buscar recorrências ativas
+      const recurrences = await this.getUserRecurringRules(userId, true);
+      const today = new Date();
+      const isPastOrCurrentMonth =
+        year < today.getFullYear() ||
+        (year === today.getFullYear() && month <= today.getMonth() + 1);
+
+      recurrences.forEach(rule => {
+        if (isPastOrCurrentMonth && rule.nextOccurrenceDate > lastDayTimestamp) {
+          return;
+        }
+
+        const { count, totalAmount } = this.calculateRecurrenceOccurrencesInMonth(rule, year, month);
+
+        if (totalAmount > 0) {
+          const item = {
+            name: rule.name + (count > 1 ? ` (${count}x)` : ''),
+            amount: totalAmount,
+            type: 'recurrence' as const,
+            icon: rule.type === TransactionType.INCOME ? '💰' : '📋',
+          };
+
+          if (rule.type === TransactionType.INCOME) {
+            revenues.push(item);
+          } else if (rule.type === TransactionType.EXPENSE) {
+            expenses.push(item);
+          }
+        }
+      });
+
+      // 2. Buscar faturas de cartão com vencimento neste mês
+      const allBills = await this.getAllCreditCardBills(userId);
+      const billsInMonth = allBills.filter(bill => {
+        const dueDate = new Date(bill.dueDate);
+        return (
+          dueDate.getFullYear() === year &&
+          dueDate.getMonth() + 1 === month &&
+          bill.status !== 3
+        );
+      });
+
+      for (const bill of billsInMonth) {
+        const card = await database.get<CreditCard>('credit_cards').find(bill.creditCardId);
+        expenses.push({
+          name: `Fatura ${bill.monthYearLabel}`,
+          amount: bill.totalAmount,
+          type: 'bill',
+          icon: '💳',
+          cardName: card.name,
+        });
+      }
+
+      // 3. Buscar orçamentos ativos
+      const budgets = await this.getUserBudgets(userId, true);
+      const categories = await this.getUserCategories(userId);
+      const categoryMap = new Map(categories.map(c => [c.id, c]));
+
+      const todayYear = today.getFullYear();
+      const todayMonth = today.getMonth() + 1;
+      const isCurrentOrPastMonth = (year < todayYear) || (year === todayYear && month <= todayMonth);
+
+      for (const budget of budgets) {
+        const category = categoryMap.get(budget.categoryId);
+        let budgetValue: number;
+
+        if (isCurrentOrPastMonth) {
+          const consumption = await this.getBudgetConsumption(budget.id, year, month);
+          budgetValue = consumption.remaining;
+        } else {
+          budgetValue = budget.budgetedAmount;
+        }
+
+        if (budgetValue > 0) {
+          expenses.push({
+            name: category ? category.name : 'Orçamento',
+            amount: budgetValue,
+            type: 'budget',
+            icon: category?.icon || '📊',
+          });
+        }
+      }
+
+      // Calcular totais
+      const totalRevenues = revenues.reduce((sum, r) => sum + r.amount, 0);
+      const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+
+      // Ordenar por valor (maior primeiro)
+      revenues.sort((a, b) => b.amount - a.amount);
+      expenses.sort((a, b) => b.amount - a.amount);
+
+      return {
+        revenues,
+        expenses,
+        totalRevenues: Math.round(totalRevenues * 100) / 100,
+        totalExpenses: Math.round(totalExpenses * 100) / 100,
+      };
+    } catch (error) {
+      console.error('❌ Erro ao buscar detalhes da projeção:', error);
+      return { revenues: [], expenses: [], totalRevenues: 0, totalExpenses: 0 };
+    }
+  },
+
+  /**
    * Calcula projeção para um mês específico
    */
   async calculateMonthlyProjection(

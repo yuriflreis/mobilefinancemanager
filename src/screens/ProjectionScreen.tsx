@@ -17,6 +17,7 @@ import { ToastService } from '../services/ToastService';
 import ProjectionLineChart from '../components/ProjectionLineChart';
 import BudgetModal from '../components/BudgetModal';
 import BudgetDetailsModal from '../components/BudgetDetailsModal';
+import ProjectionDetailsModal from '../components/ProjectionDetailsModal';
 
 
 interface BudgetWithConsumption {
@@ -47,6 +48,14 @@ export default function ProjectionScreen({ navigation }: any) {
   const [selectedBudget, setSelectedBudget] = useState<Budget | null>(null);
   const [showBudgetDetails, setShowBudgetDetails] = useState(false);
   const [selectedBudgetItem, setSelectedBudgetItem] = useState<BudgetWithConsumption | null>(null);
+
+  // Estados para modal de detalhes da projeção
+  const [showProjectionDetails, setShowProjectionDetails] = useState(false);
+  const [selectedProjectionMonth, setSelectedProjectionMonth] = useState<{
+    year: number;
+    month: number;
+    monthName: string;
+  } | null>(null);
 
   useEffect(() => {
     loadData();
@@ -415,12 +424,21 @@ export default function ProjectionScreen({ navigation }: any) {
         {/* Lista de Meses Projetados */}
         <View style={styles.monthsList}>
           {projectionData.map((monthData, index) => (
-            <View
+            <TouchableOpacity
               key={index}
               style={[
                 styles.monthCard,
                 { backgroundColor: theme.card, borderColor: theme.border },
               ]}
+              onPress={() => {
+                setSelectedProjectionMonth({
+                  year: monthData.year,
+                  month: monthData.month,
+                  monthName: monthData.monthName,
+                });
+                setShowProjectionDetails(true);
+              }}
+              activeOpacity={0.7}
             >
               {/* Cabeçalho do Mês */}
               <View style={styles.monthHeader}>
@@ -478,8 +496,13 @@ export default function ProjectionScreen({ navigation }: any) {
                     </Text>
                   </View>
                 )}
+
+                {/* Indicador de toque */}
+                <Text style={[styles.tapHint, { color: theme.textSecondary }]}>
+                  Toque para ver detalhes
+                </Text>
               </View>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -528,6 +551,21 @@ export default function ProjectionScreen({ navigation }: any) {
           }}
           onEdit={handleBudgetDetailsEdit}
           onDelete={handleBudgetDetailsDelete}
+        />
+      )}
+
+      {/* Modal de Detalhes da Projeção */}
+      {user && selectedProjectionMonth && (
+        <ProjectionDetailsModal
+          visible={showProjectionDetails}
+          year={selectedProjectionMonth.year}
+          month={selectedProjectionMonth.month}
+          monthName={selectedProjectionMonth.monthName}
+          userId={user.id}
+          onClose={() => {
+            setShowProjectionDetails(false);
+            setSelectedProjectionMonth(null);
+          }}
         />
       )}
     </View>
@@ -863,5 +901,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
+  },
+  tapHint: {
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 12,
+    fontStyle: 'italic',
   },
 });
