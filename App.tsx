@@ -3,7 +3,9 @@ import { SafeAreaView, StatusBar, StyleSheet, PermissionsAndroid, Platform, Nati
 import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
+import LockScreen from './src/screens/LockScreen';
 import NotificationService from './src/services/NotificationService';
+import AuthService from './src/services/AuthService';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 
 // Forçar locale pt-BR
@@ -18,24 +20,18 @@ if (Platform.OS === 'android') {
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
+  const [isLocked, setIsLocked] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
     const setupNotifications = async () => {
-      console.log('>>> INICIANDO CONFIGURAÇÃO DE NOTIFICAÇÕES');
-      console.log('>>> Platform.OS:', Platform.OS);
-      console.log('>>> Platform.Version:', Platform.Version);
-      
       NotificationService.configure();
       NotificationService.requestPermissions();
-      console.log('>>> NotificationService CONFIGURADO!');
       
       if (Platform.OS === 'android') {
-        console.log('>>> É Android, verificando versão...');
-        
         if (Platform.Version >= 33) {
-          console.log('>>> Android 13+, solicitando permissão POST_NOTIFICATIONS');
           try {
-            const granted = await PermissionsAndroid.request(
+            await PermissionsAndroid.request(
               PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
               {
                 title: '🔔 Permissão de Notificações',
@@ -45,20 +41,14 @@ export default function App() {
                 buttonPositive: 'OK',
               }
             );
-            console.log('>>> Resultado da permissão POST_NOTIFICATIONS:', granted);
-            
-            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-              console.warn('⚠️ Permissão de notificações negada');
-            }
           } catch (err) {
-            console.error('>>> Erro ao solicitar permissão:', err);
+            console.error('Erro ao solicitar permissão:', err);
           }
         }
         
         if (Platform.Version >= 31) {
-          console.log('>>> Android 12+, verificando permissão de alarmes exatos...');
           try {
-            const granted = await PermissionsAndroid.request(
+            await PermissionsAndroid.request(
               'android.permission.SCHEDULE_EXACT_ALARM' as any,
               {
                 title: '⏰ Permissão de Alarmes',
@@ -66,9 +56,8 @@ export default function App() {
                 buttonPositive: 'OK',
               }
             );
-            console.log('>>> Resultado SCHEDULE_EXACT_ALARM:', granted);
           } catch (err) {
-            console.error('>>> Erro ao solicitar SCHEDULE_EXACT_ALARM:', err);
+            console.error('Erro ao solicitar SCHEDULE_EXACT_ALARM:', err);
           }
         }
       }
@@ -77,12 +66,41 @@ export default function App() {
     setupNotifications();
   }, []);
 
+  useEffect(() => {
+    checkAuthStatus();
+  }, []);
+
+  const checkAuthStatus = async () => {
+    try {
+      const config = await AuthService.getAuthConfig();
+      setIsLocked(config.isEnabled && config.hasPin);
+    } catch (error) {
+      setIsLocked(false);
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
+
   const handleFinishLoading = () => {
     setIsLoading(false);
   };
 
-  if (isLoading) {
+  const handleUnlock = () => {
+    setIsLocked(false);
+  };
+
+  if (isLoading || checkingAuth) {
     return <SplashScreen onFinish={handleFinishLoading} />;
+  }
+
+  if (isLocked) {
+    return (
+      <ThemeProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
+        <LockScreen onUnlock={handleUnlock} />
+        <Toast />
+      </ThemeProvider>
+    );
   }
 
   return (

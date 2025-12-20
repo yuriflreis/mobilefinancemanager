@@ -16,10 +16,12 @@ import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
 import { ToastService } from '../services/ToastService';
 import PreferencesService from '../services/PreferencesService';
+import AuthService, { AuthConfig } from '../services/AuthService';
 import type { NotificationPreferences } from '../services/PreferencesService';
 import RNFS from 'react-native-fs';
 import type User from '../database/models/User';
 import { useTheme } from '../hooks/useTheme';
+import PinSetupModal from '../components/PinSetupModal';
 
 export default function SettingsScreen({ navigation }: any) {
   const { theme, isDark, toggleTheme } = useTheme();
@@ -34,6 +36,8 @@ export default function SettingsScreen({ navigation }: any) {
       recurringNotifications: true,
       goalNotifications: true,
     });
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+  const [showPinSetup, setShowPinSetup] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -55,6 +59,9 @@ export default function SettingsScreen({ navigation }: any) {
 
       const prefs = await PreferencesService.getNotificationPreferences();
       setNotificationPrefs(prefs);
+
+      const auth = await AuthService.getAuthConfig();
+      setAuthConfig(auth);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
     }
@@ -304,6 +311,45 @@ export default function SettingsScreen({ navigation }: any) {
     );
   };
 
+  const handleToggleAuth = async (value: boolean) => {
+    if (value) {
+      setShowPinSetup(true);
+    } else {
+      Alert.alert(
+        '🔓 Desativar Bloqueio',
+        'Tem certeza que deseja desativar o bloqueio por PIN/Biometria?',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Desativar',
+            style: 'destructive',
+            onPress: async () => {
+              await AuthService.disableAuth();
+              const auth = await AuthService.getAuthConfig();
+              setAuthConfig(auth);
+              ToastService.success('Bloqueio desativado');
+            },
+          },
+        ],
+      );
+    }
+  };
+
+  const handlePinSetupSuccess = async () => {
+    setShowPinSetup(false);
+    const auth = await AuthService.getAuthConfig();
+    setAuthConfig(auth);
+  };
+
+  const handleToggleBiometrics = async (value: boolean) => {
+    await AuthService.setBiometricsEnabled(value);
+    const auth = await AuthService.getAuthConfig();
+    setAuthConfig(auth);
+    ToastService.success(
+      value ? 'Biometria ativada' : 'Biometria desativada',
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
@@ -449,6 +495,70 @@ export default function SettingsScreen({ navigation }: any) {
             </Text>
           </View>
         </TouchableOpacity>
+      </View>
+
+      {/* Segurança */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          🔒 Segurança
+        </Text>
+        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationContent}>
+              <Text
+                style={[styles.notificationTitle, { color: theme.colors.text }]}
+              >
+                🔐 Bloqueio do App
+              </Text>
+              <Text
+                style={[
+                  styles.notificationSubtitle,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Exigir PIN ou biometria ao abrir o app
+              </Text>
+            </View>
+            <Switch
+              value={authConfig?.isEnabled || false}
+              onValueChange={handleToggleAuth}
+              trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+              thumbColor={authConfig?.isEnabled ? '#2E7D32' : '#BDBDBD'}
+            />
+          </View>
+
+          {authConfig?.isEnabled && authConfig?.hasBiometrics && (
+            <View
+              style={[
+                styles.notificationItem,
+                styles.notificationItemBorder,
+                { borderTopColor: theme.colors.divider },
+              ]}
+            >
+              <View style={styles.notificationContent}>
+                <Text
+                  style={[styles.notificationTitle, { color: theme.colors.text }]}
+                >
+                  {authConfig.biometryType === 'FaceID' ? '👤 Face ID' : '👆 Biometria'}
+                </Text>
+                <Text
+                  style={[
+                    styles.notificationSubtitle,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Usar {AuthService.getBiometryLabel(authConfig.biometryType)} para desbloquear
+                </Text>
+              </View>
+              <Switch
+                value={authConfig?.useBiometrics || false}
+                onValueChange={handleToggleBiometrics}
+                trackColor={{ false: '#D0D0D0', true: '#81C784' }}
+                thumbColor={authConfig?.useBiometrics ? '#2E7D32' : '#BDBDBD'}
+              />
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Backup e Restauração */}
@@ -765,6 +875,12 @@ export default function SettingsScreen({ navigation }: any) {
           </Text>
         </View>
       </View>
+
+      <PinSetupModal
+        visible={showPinSetup}
+        onClose={() => setShowPinSetup(false)}
+        onSuccess={handlePinSetupSuccess}
+      />
     </ScrollView>
   );
 }
