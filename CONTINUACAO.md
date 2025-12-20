@@ -854,29 +854,122 @@ function MyScreen() {
 - ✅ **Testado em dispositivo real**
 - ✅ **~17.800 linhas de código** (-240 linhas otimizadas!)
 
-### **🎯 Próximas Fases Sugeridas:**
+---
 
-**Próxima Fase:**
-- **Sistema de Tags:** Organização flexível (⭐⭐ - Médio, 2-3h)
+## 💰 ESTRATÉGIA DE MONETIZAÇÃO - PLAY STORE
 
-**Fases Futuras:**
-- **Configurações Avançadas:** Personalização (⭐⭐ - Médio, 2-3h)
-- **Widgets/Shortcuts:** Acesso rápido (⭐⭐ - Médio, 3-4h)
-- **Sync na Nuvem:** Google Drive/Dropbox (⭐⭐⭐ - Complexo, 6-8h)
-- **Biometria:** Login seguro (⭐⭐ - Médio, 2-3h)
+### **Modelo de Negócio: Freemium com Assinatura**
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    VERSÃO GRATUITA                              │
+├─────────────────────────────────────────────────────────────────┤
+│ ✅ Contas ilimitadas                                            │
+│ ✅ Transações ilimitadas                                        │
+│ ✅ Cartões de crédito (com parcelas)                            │
+│ ✅ Metas financeiras                                            │
+│ ✅ Recorrências                                                 │
+│ ✅ Orçamentos por categoria                                     │
+│ ✅ Investimentos/Poupanças                                      │
+│ ✅ Projeção financeira                                          │
+│ ✅ Relatórios básicos                                           │
+│ ✅ Dark Mode                                                    │
+│ ✅ Backup manual (JSON)                                         │
+│ ❌ Com anúncios                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│              VERSÃO PREMIUM (R$ 9,90/mês)                       │
+├─────────────────────────────────────────────────────────────────┤
+│ ✅ Tudo do gratuito                                             │
+│ ⭐ Exportar relatórios PDF/Excel                                │
+│ ⭐ Importar extrato bancário (OFX/CSV)                          │
+│ ⭐ Anexar comprovantes (fotos)                                  │
+│ ⭐ Biometria/PIN de segurança                                   │
+│ ⭐ Widgets na tela inicial                                      │
+│ ⭐ Sync na nuvem (backup automático)                            │
+│ ⭐ Múltiplos dispositivos                                       │
+│ ⭐ Sem anúncios                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### **Recursos Premium - Prioridade de Implementação**
+
+| # | Recurso | Dificuldade | Tempo | Valor Percebido | Status |
+|---|---------|-------------|-------|-----------------|--------|
+| 1 | **Exportar PDF/Excel** | Média | 3-4h | ⭐⭐⭐⭐ | ❌ Pendente |
+| 2 | **Biometria/PIN** | Baixa | 2-3h | ⭐⭐⭐ | ❌ Pendente |
+| 3 | **Importar OFX/CSV** | Média | 4-5h | ⭐⭐⭐⭐ | ❌ Pendente |
+| 4 | **Anexar Comprovantes** | Média | 3-4h | ⭐⭐⭐ | ❌ Pendente |
+| 5 | **Widgets na Home** | Média | 3-4h | ⭐⭐⭐ | ❌ Pendente |
+| 6 | **Sync na Nuvem** | Alta | 8-10h | ⭐⭐⭐⭐⭐ | ❌ Pendente |
+
+**Total estimado:** ~24-30 horas para todos os recursos premium
+
+### **Por que essa ordem?**
+
+1. **Exportar PDF/Excel** - Rápido de implementar, alto valor percebido, usuários pedem muito
+2. **Biometria/PIN** - Segurança básica esperada em apps financeiros, simples de fazer
+3. **Importar OFX/CSV** - Diferencial competitivo, evita digitação manual
+4. **Anexar Comprovantes** - Organização documental, útil para controle
+5. **Widgets** - Conveniência, acesso rápido ao saldo
+6. **Sync na Nuvem** - O "killer feature", mas mais complexo (deixar por último)
+
+### **Recursos que NÃO valem assinatura (já estão no gratuito):**
+
+- ❌ Sistema de Tags (baixo valor percebido)
+- ❌ Temas/Personalização de cores (já tem Dark Mode)
+- ❌ Múltiplas moedas (nicho muito específico)
 
 ---
 
-**📱 App Mobile Finance Manager v1.7.0**  
+### **🎯 Próximas Fases - Ordem de Implementação:**
+
+**FASE 16 - Exportar PDF/Excel** (Prioridade: ALTA)
+- Relatório mensal em PDF profissional
+- Exportar transações para Excel/CSV
+- Tempo estimado: 3-4h
+
+**FASE 17 - Biometria/PIN** (Prioridade: ALTA)
+- Bloqueio por digital/Face ID
+- PIN numérico alternativo
+- Tempo estimado: 2-3h
+
+**FASE 18 - Importar OFX/CSV** (Prioridade: MÉDIA)
+- Importar extrato bancário OFX
+- Importar planilha CSV
+- Tempo estimado: 4-5h
+
+**FASE 19 - Anexar Comprovantes** (Prioridade: MÉDIA)
+- Foto de nota fiscal por transação
+- Galeria de comprovantes
+- Tempo estimado: 3-4h
+
+**FASE 20 - Widgets** (Prioridade: MÉDIA)
+- Widget de saldo na home do celular
+- Widget de gastos do mês
+- Tempo estimado: 3-4h
+
+**FASE 21 - Sync na Nuvem** (Prioridade: BAIXA - Complexo)
+- Firebase/Google Drive integration
+- Backup automático
+- Múltiplos dispositivos
+- Tempo estimado: 8-10h
+
+---
+
+**📱 App Mobile Finance Manager v1.9.0**  
 **🚀 Pronto para uso profissional | 🔧 Em evolução constante**  
 **📊 94% dos requisitos implementados | ⚡ 100% funcional**  
 **💳 Cartões: 100% COMPLETO! 🎉**  
 **📊 Dashboard e Relatórios: COMPLETOS!**  
+**📈 Projeção + Orçamentos: 100% COMPLETO! 🎉**  
+**💰 Investimentos: 100% COMPLETO! 🎉**  
 **🔔 Sistema de Notificações: 100% COMPLETO! 🎉**  
 **💾 Backup/Restore: 100% COMPLETO! 🎉**  
-**🌙 Dark Mode: 100% COMPLETO EM TODOS OS COMPONENTES! 🎉**  
-**⚡ Código Otimizado: Performance +30%! 🎉 NOVO!**  
-**👉 Próxima Fase: Widgets/Shortcuts (Ações Rápidas)**
+**🌙 Dark Mode: 100% COMPLETO! 🎉**  
+**⚡ Código Otimizado: Performance +30%! 🎉**  
+**👉 Próxima Fase: Exportar PDF/Excel (Premium)**
 
 ---
 

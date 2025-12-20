@@ -1,5 +1,8 @@
 import RNFS from 'react-native-fs';
 import { Alert, Linking, Platform } from 'react-native';
+import RNPrint from 'react-native-print';
+import XLSX from 'xlsx';
+import Share from 'react-native-share';
 import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
@@ -264,6 +267,271 @@ export const ExportService = {
     } catch (error) {
       console.error('❌ Erro ao exportar relatório:', error);
       Alert.alert('Erro', 'Não foi possível exportar o relatório');
+    }
+  },
+
+  /**
+   * Exporta relatório mensal em PDF profissional
+   * 🆕 PREMIUM: Recurso da versão premium
+   */
+  async exportToPDF(
+    monthName: string,
+    year: number,
+    totalIncome: number,
+    totalExpense: number,
+    balance: number,
+    expensesByCategory: any[],
+    topExpenses: Transaction[],
+    categories: Category[],
+  ): Promise<void> {
+    try {
+      const formatCurrency = (value: number) => {
+        return new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(value);
+      };
+
+      // Gerar HTML do relatório
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; padding: 20px; color: #333; }
+            .header { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px solid #00897B; }
+            .header h1 { color: #00897B; font-size: 28px; margin-bottom: 5px; }
+            .header p { color: #666; font-size: 14px; }
+            .period { background: #00897B; color: white; padding: 10px 20px; border-radius: 8px; display: inline-block; margin-top: 10px; font-size: 18px; }
+            .section { margin-bottom: 25px; }
+            .section-title { font-size: 18px; font-weight: bold; color: #00897B; margin-bottom: 15px; padding-bottom: 8px; border-bottom: 2px solid #E0E0E0; }
+            .summary-box { display: flex; justify-content: space-between; gap: 15px; }
+            .summary-item { flex: 1; padding: 15px; border-radius: 8px; text-align: center; }
+            .summary-item.income { background: #E8F5E9; border: 2px solid #4CAF50; }
+            .summary-item.expense { background: #FFEBEE; border: 2px solid #F44336; }
+            .summary-item.balance { background: ${balance >= 0 ? '#E8F5E9' : '#FFEBEE'}; border: 2px solid ${balance >= 0 ? '#4CAF50' : '#F44336'}; }
+            .summary-label { font-size: 12px; color: #666; margin-bottom: 5px; }
+            .summary-value { font-size: 20px; font-weight: bold; }
+            .summary-value.income { color: #4CAF50; }
+            .summary-value.expense { color: #F44336; }
+            .summary-value.balance { color: ${balance >= 0 ? '#4CAF50' : '#F44336'}; }
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            th, td { padding: 12px; text-align: left; border-bottom: 1px solid #E0E0E0; }
+            th { background: #F5F5F5; font-weight: bold; color: #333; }
+            tr:hover { background: #FAFAFA; }
+            .amount { text-align: right; font-weight: bold; }
+            .amount.expense { color: #F44336; }
+            .percent { text-align: center; color: #666; }
+            .category-icon { margin-right: 8px; }
+            .progress-bar { height: 8px; background: #E0E0E0; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+            .progress-fill { height: 100%; border-radius: 4px; }
+            .top-rank { display: inline-block; width: 24px; height: 24px; background: #00897B; color: white; border-radius: 50%; text-align: center; line-height: 24px; font-size: 12px; font-weight: bold; margin-right: 10px; }
+            .footer { margin-top: 40px; padding-top: 20px; border-top: 2px solid #E0E0E0; text-align: center; color: #999; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>📊 Relatório Financeiro</h1>
+            <p>Mobile Finance Manager</p>
+            <div class="period">${monthName} ${year}</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">💰 Resumo do Mês</div>
+            <div class="summary-box">
+              <div class="summary-item income">
+                <div class="summary-label">RECEITAS</div>
+                <div class="summary-value income">${formatCurrency(totalIncome)}</div>
+              </div>
+              <div class="summary-item expense">
+                <div class="summary-label">DESPESAS</div>
+                <div class="summary-value expense">${formatCurrency(totalExpense)}</div>
+              </div>
+              <div class="summary-item balance">
+                <div class="summary-label">SALDO</div>
+                <div class="summary-value balance">${formatCurrency(balance)}</div>
+              </div>
+            </div>
+          </div>
+
+          ${expensesByCategory.length > 0 ? `
+          <div class="section">
+            <div class="section-title">🍕 Despesas por Categoria</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th class="percent">%</th>
+                  <th class="amount">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${expensesByCategory.map(item => `
+                  <tr>
+                    <td>
+                      <span class="category-icon">${item.categoryIcon}</span>
+                      ${item.categoryName}
+                    </td>
+                    <td class="percent">${item.percentage.toFixed(1)}%</td>
+                    <td class="amount expense">${formatCurrency(item.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+
+          ${topExpenses.length > 0 ? `
+          <div class="section">
+            <div class="section-title">💸 Maiores Despesas</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Descrição</th>
+                  <th>Categoria</th>
+                  <th class="amount">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${topExpenses.map((txn, index) => {
+                  const category = categories.find(c => c.id === txn.categoryId);
+                  return `
+                    <tr>
+                      <td><span class="top-rank">${index + 1}</span></td>
+                      <td>${txn.description}</td>
+                      <td>${category ? `${category.icon} ${category.name}` : '-'}</td>
+                      <td class="amount expense">${formatCurrency(txn.amount)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+
+          <div class="footer">
+            <p>Gerado em ${new Date().toLocaleString('pt-BR')}</p>
+            <p>Mobile Finance Manager • Todos os direitos reservados</p>
+          </div>
+        </body>
+        </html>
+      `;
+
+      // Abrir diálogo de impressão/salvar PDF
+      await RNPrint.print({ html });
+    } catch (error: any) {
+      if (error.message !== 'User did not share') {
+        console.error('❌ Erro ao exportar PDF:', error);
+        Alert.alert('Erro', 'Não foi possível gerar o PDF');
+      }
+    }
+  },
+
+  /**
+   * Exporta transações para Excel (.xlsx)
+   * 🆕 PREMIUM: Recurso da versão premium
+   */
+  async exportToExcel(
+    monthName: string,
+    year: number,
+    month: number,
+    transactions: Transaction[],
+    accounts: Account[],
+    categories: Category[],
+    totalIncome: number,
+    totalExpense: number,
+    expensesByCategory: any[],
+  ): Promise<void> {
+    try {
+      const accountMap = new Map(accounts.map(a => [a.id, a]));
+      const categoryMap = new Map(categories.map(c => [c.id, c]));
+
+      // Filtrar transações do mês
+      const monthTransactions = transactions.filter(t => {
+        const date = new Date(t.transactionDate);
+        return date.getMonth() + 1 === month && date.getFullYear() === year;
+      });
+
+      // Aba 1: Resumo
+      const resumoData = [
+        ['RELATÓRIO FINANCEIRO'],
+        [`Período: ${monthName} ${year}`],
+        [''],
+        ['RESUMO'],
+        ['Receitas', totalIncome],
+        ['Despesas', totalExpense],
+        ['Saldo', totalIncome - totalExpense],
+      ];
+
+      // Aba 2: Transações
+      const transacoesHeader = ['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta', 'Valor'];
+      const transacoesData = monthTransactions.map(t => {
+        const date = new Date(t.transactionDate).toLocaleDateString('pt-BR');
+        const type = t.type === 1 ? 'Receita' : t.type === 2 ? 'Despesa' : 'Transferência';
+        const category = t.categoryId ? categoryMap.get(t.categoryId) : null;
+        const account = accountMap.get(t.accountId);
+        return [
+          date,
+          type,
+          t.description,
+          category ? category.name : '-',
+          account ? account.name : '-',
+          t.type === 1 ? t.amount : -t.amount,
+        ];
+      });
+
+      // Aba 3: Por Categoria
+      const categoriaHeader = ['Categoria', 'Valor', 'Porcentagem'];
+      const categoriaData = expensesByCategory.map(item => [
+        `${item.categoryIcon} ${item.categoryName}`,
+        item.amount,
+        `${item.percentage.toFixed(1)}%`,
+      ]);
+
+      // Criar workbook
+      const wb = XLSX.utils.book_new();
+
+      // Adicionar aba Resumo
+      const wsResumo = XLSX.utils.aoa_to_sheet(resumoData);
+      XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
+
+      // Adicionar aba Transações
+      const wsTransacoes = XLSX.utils.aoa_to_sheet([transacoesHeader, ...transacoesData]);
+      XLSX.utils.book_append_sheet(wb, wsTransacoes, 'Transações');
+
+      // Adicionar aba Por Categoria
+      if (categoriaData.length > 0) {
+        const wsCategorias = XLSX.utils.aoa_to_sheet([categoriaHeader, ...categoriaData]);
+        XLSX.utils.book_append_sheet(wb, wsCategorias, 'Por Categoria');
+      }
+
+      // Gerar arquivo
+      const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+
+      // Salvar arquivo
+      const downloadsPath = Platform.OS === 'android'
+        ? RNFS.DownloadDirectoryPath
+        : RNFS.DocumentDirectoryPath;
+
+      const fileName = `financeiro_${monthName}_${year}.xlsx`;
+      const filePath = `${downloadsPath}/${fileName}`;
+
+      await RNFS.writeFile(filePath, wbout, 'base64');
+
+      // Compartilhar
+      await Share.open({
+        url: `file://${filePath}`,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        title: `Planilha ${monthName} ${year}`,
+      });
+    } catch (error: any) {
+      if (error.message !== 'User did not share') {
+        console.error('❌ Erro ao exportar Excel:', error);
+        Alert.alert('Erro', 'Não foi possível gerar a planilha');
+      }
     }
   },
 

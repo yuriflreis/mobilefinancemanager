@@ -13,6 +13,7 @@ import { ExportService } from '../services/ExportService';
 import type { User } from '../database/models/User';
 import type { Transaction } from '../database/models/Transaction';
 import type { Category } from '../database/models/Category';
+import type { Account } from '../database/models/Account';
 import ExpensesPieChart from '../components/ExpensesPieChart';
 import MonthlyBarChart from '../components/MonthlyBarChart';
 import BalanceLineChart from '../components/BalanceLineChart';
@@ -33,6 +34,8 @@ export default function ReportsScreen({ navigation }: any) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [lastMonthsData, setLastMonthsData] = useState<any[]>([]);
   const [balanceEvolution, setBalanceEvolution] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
 
   useEffect(() => {
     loadData();
@@ -91,6 +94,14 @@ export default function ReportsScreen({ navigation }: any) {
       // Carregar categorias
       const cats = await DatabaseService.getUserCategories(currentUser.id);
       setCategories(cats);
+
+      // Carregar transações e contas para exportação
+      const firstDay = new Date(selectedYear, selectedMonth - 1, 1);
+      const lastDay = new Date(selectedYear, selectedMonth, 0, 23, 59, 59);
+      const txns = await DatabaseService.getTransactionsByPeriod(currentUser.id, firstDay, lastDay);
+      setTransactions(txns);
+      const accs = await DatabaseService.getUserAccounts(currentUser.id);
+      setAccounts(accs);
 
       // Carregar dados dos últimos 6 meses
       const lastMonths = await DatabaseService.getLastMonthsReport(currentUser.id, 6);
@@ -151,16 +162,14 @@ export default function ReportsScreen({ navigation }: any) {
     setExpandedCategories(newExpanded);
   };
 
-  const handleExportReport = async () => {
+  const handleExportPDF = async () => {
     if (!hasData) {
       Alert.alert('Aviso', 'Não há dados para exportar neste mês');
       return;
     }
 
     try {
-      setLoading(true);
-      
-      await ExportService.exportMonthlyReportText(
+      await ExportService.exportToPDF(
         getMonthName(selectedMonth),
         selectedYear,
         monthlyReport.totalIncome,
@@ -171,10 +180,30 @@ export default function ReportsScreen({ navigation }: any) {
         categories
       );
     } catch (error) {
-      console.error('❌ Erro ao exportar:', error);
-      Alert.alert('Erro', 'Não foi possível exportar o relatório');
-    } finally {
-      setLoading(false);
+      console.error('❌ Erro ao exportar PDF:', error);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (!hasData) {
+      Alert.alert('Aviso', 'Não há dados para exportar neste mês');
+      return;
+    }
+
+    try {
+      await ExportService.exportToExcel(
+        getMonthName(selectedMonth),
+        selectedYear,
+        selectedMonth,
+        transactions,
+        accounts,
+        categories,
+        monthlyReport.totalIncome,
+        monthlyReport.totalExpense,
+        expensesByCategory
+      );
+    } catch (error) {
+      console.error('❌ Erro ao exportar Excel:', error);
     }
   };
 
@@ -205,15 +234,24 @@ export default function ReportsScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {/* Botão de Exportar */}
+      {/* Botões de Exportar */}
       {hasData && (
-        <TouchableOpacity
-          style={styles.exportButton}
-          onPress={handleExportReport}
-        >
-          <Text style={styles.exportButtonIcon}>📄</Text>
-          <Text style={styles.exportButtonText}>Exportar Relatório</Text>
-        </TouchableOpacity>
+        <View style={styles.exportContainer}>
+          <TouchableOpacity
+            style={[styles.exportButton, styles.exportButtonPDF]}
+            onPress={handleExportPDF}
+          >
+            <Text style={styles.exportButtonIcon}>📄</Text>
+            <Text style={styles.exportButtonText}>PDF</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.exportButton, styles.exportButtonExcel]}
+            onPress={handleExportExcel}
+          >
+            <Text style={styles.exportButtonIcon}>📊</Text>
+            <Text style={styles.exportButtonText}>Excel</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Gráfico de Evolução do Saldo */}
@@ -512,19 +550,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#E0F2F1',
   },
+  exportContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
   exportButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4CAF50',
     padding: 14,
     borderRadius: 12,
-    marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  exportButtonPDF: {
+    backgroundColor: '#F44336',
+  },
+  exportButtonExcel: {
+    backgroundColor: '#4CAF50',
   },
   exportButtonIcon: {
     fontSize: 20,
