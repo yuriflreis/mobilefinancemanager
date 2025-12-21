@@ -18,6 +18,7 @@ import InvestmentsScreen from '../screens/InvestmentsScreen';
 import GoalsScreen from '../screens/GoalsScreen';
 import RecurrencesScreen from '../screens/RecurrencesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import ImportScreen from '../screens/ImportScreen';
 
 const Stack = createStackNavigator();
 
@@ -137,6 +138,11 @@ function AppNavigatorContent() {
             name="Settings" 
             component={SettingsScreen}
             options={{ title: '⚙️ Configurações' }}
+          />
+          <Stack.Screen 
+            name="Import" 
+            component={ImportScreen}
+            options={{ title: '📥 Importar Extrato' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

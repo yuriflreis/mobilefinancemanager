@@ -243,8 +243,6 @@ export default function SettingsScreen({ navigation }: any) {
     );
   };
 
-
-
   const handleRescheduleNotifications = async () => {
     Alert.alert(
       '🔔 Re-agendar Notificações',
@@ -258,21 +256,28 @@ export default function SettingsScreen({ navigation }: any) {
               setLoading(true);
               const user = await DatabaseService.getCurrentUser();
               if (user) {
-                const result = await DatabaseService.rescheduleAllNotifications(user.id);
-                
+                const result = await DatabaseService.rescheduleAllNotifications(
+                  user.id,
+                );
+
                 const total = result.bills + result.goals + result.recurrences;
-                
+
                 if (total > 0) {
                   ToastService.success(
-                    `${total} notificações agendadas!\n${result.bills} faturas, ${result.goals} metas, ${result.recurrences} recorrências`
+                    `${total} notificações agendadas!\n${result.bills} faturas, ${result.goals} metas, ${result.recurrences} recorrências`,
                   );
                 } else {
-                  ToastService.info('Nenhuma notificação para agendar no momento');
+                  ToastService.info(
+                    'Nenhuma notificação para agendar no momento',
+                  );
                 }
               }
             } catch (error) {
               console.error('Erro:', error);
-              Alert.alert('Erro', 'Não foi possível re-agendar as notificações');
+              Alert.alert(
+                'Erro',
+                'Não foi possível re-agendar as notificações',
+              );
             } finally {
               setLoading(false);
             }
@@ -345,9 +350,7 @@ export default function SettingsScreen({ navigation }: any) {
     await AuthService.setBiometricsEnabled(value);
     const auth = await AuthService.getAuthConfig();
     setAuthConfig(auth);
-    ToastService.success(
-      value ? 'Biometria ativada' : 'Biometria desativada',
-    );
+    ToastService.success(value ? 'Biometria ativada' : 'Biometria desativada');
   };
 
   if (loading) {
@@ -471,7 +474,7 @@ export default function SettingsScreen({ navigation }: any) {
             />
           </View>
         </View>
-        
+
         {/* Botão Re-agendar Notificações */}
         <TouchableOpacity
           style={[
@@ -537,9 +540,14 @@ export default function SettingsScreen({ navigation }: any) {
             >
               <View style={styles.notificationContent}>
                 <Text
-                  style={[styles.notificationTitle, { color: theme.colors.text }]}
+                  style={[
+                    styles.notificationTitle,
+                    { color: theme.colors.text },
+                  ]}
                 >
-                  {authConfig.biometryType === 'FaceID' ? '👤 Face ID' : '👆 Biometria'}
+                  {authConfig.biometryType === 'FaceID'
+                    ? '👤 Face ID'
+                    : '👆 Biometria'}
                 </Text>
                 <Text
                   style={[
@@ -547,7 +555,8 @@ export default function SettingsScreen({ navigation }: any) {
                     { color: theme.colors.textSecondary },
                   ]}
                 >
-                  Usar {AuthService.getBiometryLabel(authConfig.biometryType)} para desbloquear
+                  Usar {AuthService.getBiometryLabel(authConfig.biometryType)}{' '}
+                  para desbloquear
                 </Text>
               </View>
               <Switch
@@ -607,6 +616,26 @@ export default function SettingsScreen({ navigation }: any) {
               ]}
             >
               Importar dados da pasta Downloads
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, { backgroundColor: theme.colors.card }]}
+          onPress={() => navigation.navigate('Import')}
+        >
+          <Text style={styles.buttonIcon}>🏦</Text>
+          <View style={styles.buttonContent}>
+            <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>
+              Importar Extrato Bancário
+            </Text>
+            <Text
+              style={[
+                styles.buttonSubtitle,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Importar arquivo OFX ou CSV do banco
             </Text>
           </View>
         </TouchableOpacity>
@@ -682,8 +711,6 @@ export default function SettingsScreen({ navigation }: any) {
           </View>
         )}
       </View>
-
-
 
       {/* Notificações */}
       <View style={styles.section}>
@@ -868,7 +895,7 @@ export default function SettingsScreen({ navigation }: any) {
           <Text
             style={[styles.aboutVersion, { color: theme.colors.textSecondary }]}
           >
-            Versão 2.0 - Projeção Mensal
+            Versão 3.0 - Projeção Mensal
           </Text>
           <Text style={[styles.aboutDescription, { color: theme.colors.text }]}>
             Aplicativo de controle financeiro pessoal

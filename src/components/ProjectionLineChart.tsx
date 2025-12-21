@@ -28,7 +28,9 @@ function ProjectionLineChart({ data }: Props) {
   }
 
   const labels = data.map(item => item.monthName);
-  const balances = data.map(item => Math.round(item.projectedBalance * 100) / 100);
+  const balances = data.map(
+    item => Math.round(item.projectedBalance * 100) / 100,
+  );
 
   // Determinar cor da linha baseado na tendência
   const initialBalance = balances[0];
@@ -67,11 +69,11 @@ function ProjectionLineChart({ data }: Props) {
   const labelTextColor = isDark ? '#E0E0E0' : '#424242';
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.card }]}>
-      <Text style={[styles.chartTitle, { color: theme.text }]}>
+    <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
+      <Text style={[styles.chartTitle, { color: theme.colors.text }]}>
         📈 Projeção do Saldo
       </Text>
-      
+
       <LineChart
         data={chartData}
         width={SCREEN_WIDTH - 64}
@@ -123,22 +125,24 @@ function ProjectionLineChart({ data }: Props) {
       {/* Informações de Início e Fim */}
       <View style={styles.infoContainer}>
         <View style={styles.infoBox}>
-          <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
+          <Text
+            style={[styles.infoLabel, { color: theme.colors.textSecondary }]}
+          >
             Saldo Inicial
           </Text>
-          <Text style={[styles.infoValue, { color: theme.text }]}>
+          <Text style={[styles.infoValue, { color: theme.colors.text }]}>
             {formatCurrency(initialBalance)}
           </Text>
         </View>
 
         <View style={styles.arrow}>
-          <Text style={styles.arrowIcon}>
-            {isGrowing ? '📈' : '📉'}
-          </Text>
+          <Text style={styles.arrowIcon}>{isGrowing ? '📈' : '📉'}</Text>
         </View>
 
         <View style={styles.infoBox}>
-          <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
+          <Text
+            style={[styles.infoLabel, { color: theme.colors.textSecondary }]}
+          >
             Saldo Final
           </Text>
           <Text style={[styles.infoValue, { color: lineColor }]}>
@@ -148,14 +152,25 @@ function ProjectionLineChart({ data }: Props) {
       </View>
 
       {/* Variação */}
-      <View style={[styles.variationBox, { backgroundColor: theme.background }]}>
-        <Text style={[styles.variationLabel, { color: theme.textSecondary }]}>
+      <View
+        style={[
+          styles.variationBox,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <Text
+          style={[styles.variationLabel, { color: theme.colors.textSecondary }]}
+        >
           Variação no período:
         </Text>
         <Text style={[styles.variationValue, { color: lineColor }]}>
-          {isGrowing ? '+' : ''}{formatCurrency(finalBalance - initialBalance)}
-          {' '}
-          ({isGrowing ? '+' : ''}{(((finalBalance - initialBalance) / initialBalance) * 100).toFixed(1)}%)
+          {isGrowing ? '+' : ''}
+          {formatCurrency(finalBalance - initialBalance)} (
+          {isGrowing ? '+' : ''}
+          {(((finalBalance - initialBalance) / initialBalance) * 100).toFixed(
+            1,
+          )}
+          %)
         </Text>
       </View>
     </View>

@@ -1,13 +1,6 @@
 // src/screens/SplashScreen.tsx
 import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  Easing,
-  Image,
-} from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Image } from 'react-native';
 
 interface SplashScreenProps {
   onFinish: () => void;
@@ -40,7 +33,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
         duration: 2000,
         easing: Easing.linear,
         useNativeDriver: true,
-      })
+      }),
     ).start();
 
     // Simular carregamento e chamar onFinish após 2 segundos
@@ -75,8 +68,8 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
       >
         {/* Logo/Ícone principal */}
         <View style={styles.logoContainer}>
-          <Image 
-            source={require('../assets/images/logo.png')} 
+          <Image
+            source={require('../assets/images/logo.png')}
             style={styles.logoImage}
             resizeMode="contain"
           />
@@ -101,7 +94,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
 
       {/* Footer */}
       <Animated.View style={[styles.footer, { opacity: fadeAnim }]}>
-        <Text style={styles.footerText}>v2.0</Text>
+        <Text style={styles.footerText}>v3.0</Text>
       </Animated.View>
     </View>
   );

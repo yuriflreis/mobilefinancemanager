@@ -145,7 +145,7 @@ export default function HomeScreen({ navigation }: any) {
           <Text
             style={[styles.footerText, { color: theme.colors.textTertiary }]}
           >
-            Ta no Bolso v2.0
+            Ta no Bolso v3.0
           </Text>
         </View>
       </ScrollView>

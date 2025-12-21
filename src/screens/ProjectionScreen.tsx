@@ -19,7 +19,6 @@ import BudgetModal from '../components/BudgetModal';
 import BudgetDetailsModal from '../components/BudgetDetailsModal';
 import ProjectionDetailsModal from '../components/ProjectionDetailsModal';
 
-
 interface BudgetWithConsumption {
   budget: Budget;
   category: Category;
@@ -39,7 +38,6 @@ export default function ProjectionScreen({ navigation }: any) {
   const [user, setUser] = useState<User | null>(null);
   const [monthsToShow, setMonthsToShow] = useState<6 | 12>(6);
   const [projectionData, setProjectionData] = useState<any[]>([]);
-  
 
   // Estados para Orçamentos
   const [budgets, setBudgets] = useState<BudgetWithConsumption[]>([]);
@@ -47,7 +45,8 @@ export default function ProjectionScreen({ navigation }: any) {
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [selectedBudget, setSelectedBudget] = useState<Budget | null>(null);
   const [showBudgetDetails, setShowBudgetDetails] = useState(false);
-  const [selectedBudgetItem, setSelectedBudgetItem] = useState<BudgetWithConsumption | null>(null);
+  const [selectedBudgetItem, setSelectedBudgetItem] =
+    useState<BudgetWithConsumption | null>(null);
 
   // Estados para modal de detalhes da projeção
   const [showProjectionDetails, setShowProjectionDetails] = useState(false);
@@ -90,7 +89,9 @@ export default function ProjectionScreen({ navigation }: any) {
       setUser(currentUser);
 
       // Buscar categorias
-      const allCategories = await DatabaseService.getUserCategories(currentUser.id);
+      const allCategories = await DatabaseService.getUserCategories(
+        currentUser.id,
+      );
       setCategories(allCategories);
 
       // Buscar orçamentos e calcular consumo
@@ -144,7 +145,9 @@ export default function ProjectionScreen({ navigation }: any) {
       }
 
       // Ordenar por percentual de consumo (maior primeiro)
-      budgetsWithConsumption.sort((a, b) => b.consumption.percentage - a.consumption.percentage);
+      budgetsWithConsumption.sort(
+        (a, b) => b.consumption.percentage - a.consumption.percentage,
+      );
       setBudgets(budgetsWithConsumption);
     } catch (error) {
       console.error('Erro ao carregar orçamentos:', error);
@@ -163,25 +166,21 @@ export default function ProjectionScreen({ navigation }: any) {
 
   const handleBudgetLongPress = useCallback((item: BudgetWithConsumption) => {
     const { budget, category } = item;
-    Alert.alert(
-      `${category.icon} ${category.name}`,
-      'O que deseja fazer?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Editar',
-          onPress: () => {
-            setSelectedBudget(budget);
-            setShowBudgetModal(true);
-          },
+    Alert.alert(`${category.icon} ${category.name}`, 'O que deseja fazer?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Editar',
+        onPress: () => {
+          setSelectedBudget(budget);
+          setShowBudgetModal(true);
         },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => handleDeleteBudget(budget, category.name),
-        },
-      ],
-    );
+      },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: () => handleDeleteBudget(budget, category.name),
+      },
+    ]);
   }, []);
 
   const handleDeleteBudget = async (budget: Budget, categoryName: string) => {
@@ -259,7 +258,13 @@ export default function ProjectionScreen({ navigation }: any) {
     return (
       <TouchableOpacity
         key={budget.id}
-        style={[styles.budgetItem, { backgroundColor: theme.card, borderColor: theme.border }]}
+        style={[
+          styles.budgetItem,
+          {
+            backgroundColor: theme.colors.card,
+            borderColor: theme.colors.border,
+          },
+        ]}
         onPress={() => handleBudgetPress(item)}
         onLongPress={() => handleBudgetLongPress(item)}
         activeOpacity={0.7}
@@ -267,7 +272,10 @@ export default function ProjectionScreen({ navigation }: any) {
         <View style={styles.budgetHeader}>
           <View style={styles.budgetCategoryInfo}>
             <Text style={styles.budgetIcon}>{category.icon}</Text>
-            <Text style={[styles.budgetCategoryName, { color: theme.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.budgetCategoryName, { color: theme.colors.text }]}
+              numberOfLines={1}
+            >
               {category.name}
             </Text>
           </View>
@@ -284,7 +292,12 @@ export default function ProjectionScreen({ navigation }: any) {
         </View>
 
         {/* Barra de progresso */}
-        <View style={[styles.progressBarContainer, { backgroundColor: theme.border }]}>
+        <View
+          style={[
+            styles.progressBarContainer,
+            { backgroundColor: theme.colors.border },
+          ]}
+        >
           <View
             style={[
               styles.progressBarFill,
@@ -297,11 +310,24 @@ export default function ProjectionScreen({ navigation }: any) {
         </View>
 
         <View style={styles.budgetFooter}>
-          <Text style={[styles.budgetConsumed, { color: theme.textSecondary }]}>
-            {formatCurrency(consumption.consumed)} / {formatCurrency(budget.budgetedAmount)}
+          <Text
+            style={[
+              styles.budgetConsumed,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            {formatCurrency(consumption.consumed)} /{' '}
+            {formatCurrency(budget.budgetedAmount)}
           </Text>
-          <Text style={[styles.budgetRemaining, { color: consumption.remaining > 0 ? '#4CAF50' : '#F44336' }]}>
-            {consumption.remaining > 0 ? `Restam ${formatCurrency(consumption.remaining)}` : 'Esgotado'}
+          <Text
+            style={[
+              styles.budgetRemaining,
+              { color: consumption.remaining > 0 ? '#4CAF50' : '#F44336' },
+            ]}
+          >
+            {consumption.remaining > 0
+              ? `Restam ${formatCurrency(consumption.remaining)}`
+              : 'Esgotado'}
           </Text>
         </View>
       </TouchableOpacity>
@@ -310,9 +336,16 @@ export default function ProjectionScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+      <View
+        style={[
+          styles.loadingContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text
+          style={[styles.loadingText, { color: theme.colors.textSecondary }]}
+        >
           Calculando projeção...
         </Text>
       </View>
@@ -320,14 +353,18 @@ export default function ProjectionScreen({ navigation }: any) {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <ScrollView style={styles.scrollView}>
         {/* Cabeçalho */}
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
             📊 Projeção Financeira
           </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          <Text
+            style={[styles.subtitle, { color: theme.colors.textSecondary }]}
+          >
             Estimativa baseada em recorrências e limites
           </Text>
         </View>
@@ -337,16 +374,25 @@ export default function ProjectionScreen({ navigation }: any) {
           <TouchableOpacity
             style={[
               styles.filterButton,
-              { backgroundColor: theme.card, borderColor: theme.border },
-              monthsToShow === 6 && { borderColor: theme.primary, backgroundColor: theme.primary + '20' },
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+              monthsToShow === 6 && {
+                borderColor: theme.colors.primary,
+                backgroundColor: theme.colors.primary + '20',
+              },
             ]}
             onPress={() => setMonthsToShow(6)}
           >
             <Text
               style={[
                 styles.filterText,
-                { color: theme.text },
-                monthsToShow === 6 && { color: theme.primary, fontWeight: 'bold' },
+                { color: theme.colors.text },
+                monthsToShow === 6 && {
+                  color: theme.colors.primary,
+                  fontWeight: 'bold',
+                },
               ]}
             >
               6 meses
@@ -356,29 +402,38 @@ export default function ProjectionScreen({ navigation }: any) {
           <TouchableOpacity
             style={[
               styles.filterButton,
-              { backgroundColor: theme.card, borderColor: theme.border },
-              monthsToShow === 12 && { borderColor: theme.primary, backgroundColor: theme.primary + '20' },
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+              monthsToShow === 12 && {
+                borderColor: theme.colors.primary,
+                backgroundColor: theme.colors.primary + '20',
+              },
             ]}
             onPress={() => setMonthsToShow(12)}
           >
             <Text
               style={[
                 styles.filterText,
-                { color: theme.text },
-                monthsToShow === 12 && { color: theme.primary, fontWeight: 'bold' },
+                { color: theme.colors.text },
+                monthsToShow === 12 && {
+                  color: theme.colors.primary,
+                  fontWeight: 'bold',
+                },
               ]}
             >
               12 meses
             </Text>
           </TouchableOpacity>
-
-          
         </View>
 
         {/* ===== SEÇÃO DE ORÇAMENTOS ===== */}
         <View style={styles.budgetsSection}>
           <View style={styles.budgetsSectionHeader}>
-            <Text style={[styles.budgetsSectionTitle, { color: theme.text }]}>
+            <Text
+              style={[styles.budgetsSectionTitle, { color: theme.colors.text }]}
+            >
               💰 Orçamentos do Mês
             </Text>
             <TouchableOpacity
@@ -390,19 +445,42 @@ export default function ProjectionScreen({ navigation }: any) {
           </View>
 
           {budgets.length === 0 ? (
-            <View style={[styles.emptyBudgets, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.emptyBudgets,
+                {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
               <Text style={styles.emptyBudgetsIcon}>📋</Text>
-              <Text style={[styles.emptyBudgetsText, { color: theme.textSecondary }]}>
+              <Text
+                style={[
+                  styles.emptyBudgetsText,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 Nenhum orçamento configurado
               </Text>
-              <Text style={[styles.emptyBudgetsHint, { color: theme.textSecondary }]}>
+              <Text
+                style={[
+                  styles.emptyBudgetsHint,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 Defina limites mensais para suas categorias de despesa
               </Text>
               <TouchableOpacity
-                style={[styles.emptyBudgetsButton, { backgroundColor: theme.primary }]}
+                style={[
+                  styles.emptyBudgetsButton,
+                  { backgroundColor: theme.colors.primary },
+                ]}
                 onPress={handleAddBudget}
               >
-                <Text style={styles.emptyBudgetsButtonText}>Criar Orçamento</Text>
+                <Text style={styles.emptyBudgetsButtonText}>
+                  Criar Orçamento
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -411,8 +489,6 @@ export default function ProjectionScreen({ navigation }: any) {
             </View>
           )}
         </View>
-
-        
 
         {/* Área do Gráfico */}
         {projectionData.length > 0 && (
@@ -428,7 +504,10 @@ export default function ProjectionScreen({ navigation }: any) {
               key={index}
               style={[
                 styles.monthCard,
-                { backgroundColor: theme.card, borderColor: theme.border },
+                {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
+                },
               ]}
               onPress={() => {
                 setSelectedProjectionMonth({
@@ -442,7 +521,7 @@ export default function ProjectionScreen({ navigation }: any) {
             >
               {/* Cabeçalho do Mês */}
               <View style={styles.monthHeader}>
-                <Text style={[styles.monthTitle, { color: theme.text }]}>
+                <Text style={[styles.monthTitle, { color: theme.colors.text }]}>
                   {monthData.monthName.toUpperCase()}/{monthData.year}
                 </Text>
                 <Text style={styles.monthIndicator}>
@@ -453,7 +532,12 @@ export default function ProjectionScreen({ navigation }: any) {
               {/* Detalhes */}
               <View style={styles.monthDetails}>
                 <View style={styles.detailRow}>
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.detailLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
                     Receitas previstas:
                   </Text>
                   <Text style={[styles.detailValue, { color: '#4CAF50' }]}>
@@ -462,7 +546,12 @@ export default function ProjectionScreen({ navigation }: any) {
                 </View>
 
                 <View style={styles.detailRow}>
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.detailLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
                     Despesas previstas:
                   </Text>
                   <Text style={[styles.detailValue, { color: '#F44336' }]}>
@@ -470,10 +559,20 @@ export default function ProjectionScreen({ navigation }: any) {
                   </Text>
                 </View>
 
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                <View
+                  style={[
+                    styles.divider,
+                    { backgroundColor: theme.colors.border },
+                  ]}
+                />
 
                 <View style={styles.detailRow}>
-                  <Text style={[styles.detailLabel, { color: theme.text, fontWeight: 'bold' }]}>
+                  <Text
+                    style={[
+                      styles.detailLabel,
+                      { color: theme.colors.text, fontWeight: 'bold' },
+                    ]}
+                  >
                     Saldo projetado:
                   </Text>
                   <Text
@@ -489,16 +588,30 @@ export default function ProjectionScreen({ navigation }: any) {
 
                 {/* Indicador de Sobra */}
                 {monthData.surplus > 0 && (
-                  <View style={[styles.surplusBox, { backgroundColor: '#4CAF50' + '20', borderColor: '#4CAF50' }]}>
+                  <View
+                    style={[
+                      styles.surplusBox,
+                      {
+                        backgroundColor: '#4CAF50' + '20',
+                        borderColor: '#4CAF50',
+                      },
+                    ]}
+                  >
                     <Text style={styles.surplusIcon}>✨</Text>
                     <Text style={[styles.surplusText, { color: '#4CAF50' }]}>
-                      {formatCurrency(monthData.surplus)} disponível para investir
+                      {formatCurrency(monthData.surplus)} disponível para
+                      investir
                     </Text>
                   </View>
                 )}
 
                 {/* Indicador de toque */}
-                <Text style={[styles.tapHint, { color: theme.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.tapHint,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   Toque para ver detalhes
                 </Text>
               </View>
@@ -508,15 +621,27 @@ export default function ProjectionScreen({ navigation }: any) {
 
         {/* Placeholder se não houver dados */}
         {projectionData.length === 0 && (
-          <View style={[styles.emptyContainer, { backgroundColor: theme.card }]}>
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+          <View
+            style={[
+              styles.emptyContainer,
+              { backgroundColor: theme.colors.card },
+            ]}
+          >
+            <Text
+              style={[styles.emptyText, { color: theme.colors.textSecondary }]}
+            >
               📊 Configure suas recorrências para ver a projeção
             </Text>
             <TouchableOpacity
-              style={[styles.emptyButton, { backgroundColor: theme.primary }]}
+              style={[
+                styles.emptyButton,
+                { backgroundColor: theme.colors.primary },
+              ]}
               onPress={() => navigation.navigate('Recorrências')}
             >
-              <Text style={styles.emptyButtonText}>Configurar Recorrências</Text>
+              <Text style={styles.emptyButtonText}>
+                Configurar Recorrências
+              </Text>
             </TouchableOpacity>
           </View>
         )}

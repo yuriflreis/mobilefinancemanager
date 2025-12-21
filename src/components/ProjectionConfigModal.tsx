@@ -32,7 +32,9 @@ export default function ProjectionConfigModal({
   const { theme, isDark } = useTheme();
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [limits, setLimits] = useState<{ [key: string]: { amount: string; alert: string } }>({});
+  const [limits, setLimits] = useState<{
+    [key: string]: { amount: string; alert: string };
+  }>({});
 
   // Cor de fundo sólida para o modal
   const modalBg = isDark ? '#121212' : '#FFFFFF';
@@ -48,16 +50,23 @@ export default function ProjectionConfigModal({
       setLoading(true);
 
       // Buscar categorias de despesa
-      const expenseCategories = await DatabaseService.getUserCategories(userId, 2); // 2 = EXPENSE
+      const expenseCategories = await DatabaseService.getUserCategories(
+        userId,
+        2,
+      ); // 2 = EXPENSE
 
       // Filtrar apenas categorias principais (sem pai)
-      const mainCategories = expenseCategories.filter(cat => !cat.parentCategoryId);
+      const mainCategories = expenseCategories.filter(
+        cat => !cat.parentCategoryId,
+      );
 
       setCategories(mainCategories);
 
       // Carregar limites salvos
       const savedLimits = await PreferencesService.getSpendingLimits();
-      const formattedLimits: { [key: string]: { amount: string; alert: string } } = {};
+      const formattedLimits: {
+        [key: string]: { amount: string; alert: string };
+      } = {};
 
       mainCategories.forEach(cat => {
         const saved = savedLimits[cat.id];
@@ -141,9 +150,11 @@ export default function ProjectionConfigModal({
           onPress: async () => {
             try {
               await PreferencesService.clearAllSpendingLimits();
-              
+
               // Limpar estado local
-              const clearedLimits: { [key: string]: { amount: string; alert: string } } = {};
+              const clearedLimits: {
+                [key: string]: { amount: string; alert: string };
+              } = {};
               categories.forEach(cat => {
                 clearedLimits[cat.id] = { amount: '', alert: '' };
               });
@@ -169,31 +180,45 @@ export default function ProjectionConfigModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[
-          styles.modalContainer,
-          { backgroundColor: modalBg }
-        ]}>
+        <View style={[styles.modalContainer, { backgroundColor: modalBg }]}>
           {/* Cabeçalho */}
-          <View style={[styles.header, { borderBottomColor: theme.border }]}>
-            <Text style={[styles.title, { color: theme.text }]}>
+          <View
+            style={[styles.header, { borderBottomColor: theme.colors.border }]}
+          >
+            <Text style={[styles.title, { color: theme.colors.text }]}>
               💸 Limites Estimados
             </Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            <Text
+              style={[styles.subtitle, { color: theme.colors.textSecondary }]}
+            >
               Configure quanto você estima gastar mensalmente
             </Text>
           </View>
 
           {/* Lista de Categorias */}
-          <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.scrollView}
+            showsVerticalScrollIndicator={false}
+          >
             {loading ? (
               <View style={styles.loadingContainer}>
-                <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.loadingText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   Carregando...
                 </Text>
               </View>
             ) : categories.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.emptyText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   📂 Nenhuma categoria de despesa encontrada
                 </Text>
               </View>
@@ -204,13 +229,21 @@ export default function ProjectionConfigModal({
                     key={category.id}
                     style={[
                       styles.categoryCard,
-                      { backgroundColor: theme.card, borderColor: theme.border },
+                      {
+                        backgroundColor: theme.colors.card,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
                     {/* Nome da Categoria */}
                     <View style={styles.categoryHeader}>
                       <Text style={styles.categoryIcon}>{category.icon}</Text>
-                      <Text style={[styles.categoryName, { color: theme.text }]}>
+                      <Text
+                        style={[
+                          styles.categoryName,
+                          { color: theme.colors.text },
+                        ]}
+                      >
                         {category.name}
                       </Text>
                     </View>
@@ -218,26 +251,45 @@ export default function ProjectionConfigModal({
                     {/* Inputs */}
                     <View style={styles.inputsContainer}>
                       <View style={styles.inputWrapper}>
-                        <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                        <Text
+                          style={[
+                            styles.inputLabel,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
                           Limite Mensal
                         </Text>
                         <MoneyInput
                           value={limits[category.id]?.amount || ''}
-                          onChangeValue={(value) => handleAmountChange(category.id, value)}
+                          onChangeValue={value =>
+                            handleAmountChange(category.id, value)
+                          }
                           placeholder="R$ 0,00"
                         />
                       </View>
 
                       <View style={styles.inputWrapper}>
-                        <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                        <Text
+                          style={[
+                            styles.inputLabel,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
                           Alerta (opcional)
                         </Text>
                         <MoneyInput
                           value={limits[category.id]?.alert || ''}
-                          onChangeValue={(value) => handleAlertChange(category.id, value)}
+                          onChangeValue={value =>
+                            handleAlertChange(category.id, value)
+                          }
                           placeholder="R$ 0,00"
                         />
-                        <Text style={[styles.inputHint, { color: theme.textTertiary }]}>
+                        <Text
+                          style={[
+                            styles.inputHint,
+                            { color: theme.colors.textTertiary },
+                          ]}
+                        >
                           Aviso se ultrapassar
                         </Text>
                       </View>
@@ -250,7 +302,10 @@ export default function ProjectionConfigModal({
             {/* Botão Limpar Todos */}
             {categories.length > 0 && (
               <TouchableOpacity
-                style={[styles.clearButton, { borderColor: theme.border }]}
+                style={[
+                  styles.clearButton,
+                  { borderColor: theme.colors.border },
+                ]}
                 onPress={handleClearAll}
               >
                 <Text style={[styles.clearButtonText, { color: '#F44336' }]}>
@@ -261,7 +316,9 @@ export default function ProjectionConfigModal({
           </ScrollView>
 
           {/* Rodapé com Botões */}
-          <View style={[styles.footer, { borderTopColor: theme.border }]}>
+          <View
+            style={[styles.footer, { borderTopColor: theme.colors.border }]}
+          >
             <FormButtons
               onCancel={onClose}
               onSave={handleSave}

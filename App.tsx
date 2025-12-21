@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, StatusBar, StyleSheet, PermissionsAndroid, Platform, NativeModules } from 'react-native';
+import { SafeAreaView, StatusBar, StyleSheet, Platform, NativeModules } from 'react-native';
 import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
@@ -26,41 +26,8 @@ export default function App() {
   useEffect(() => {
     const setupNotifications = async () => {
       NotificationService.configure();
-      NotificationService.requestPermissions();
-      
-      if (Platform.OS === 'android') {
-        if (Platform.Version >= 33) {
-          try {
-            await PermissionsAndroid.request(
-              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-              {
-                title: '🔔 Permissão de Notificações',
-                message: 'O Finance Manager precisa enviar notificações para lembrá-lo de faturas e metas.',
-                buttonNeutral: 'Perguntar Depois',
-                buttonNegative: 'Cancelar',
-                buttonPositive: 'OK',
-              }
-            );
-          } catch (err) {
-            console.error('Erro ao solicitar permissão:', err);
-          }
-        }
-        
-        if (Platform.Version >= 31) {
-          try {
-            await PermissionsAndroid.request(
-              'android.permission.SCHEDULE_EXACT_ALARM' as any,
-              {
-                title: '⏰ Permissão de Alarmes',
-                message: 'O app precisa agendar lembretes de faturas e metas.',
-                buttonPositive: 'OK',
-              }
-            );
-          } catch (err) {
-            console.error('Erro ao solicitar SCHEDULE_EXACT_ALARM:', err);
-          }
-        }
-      }
+      await NotificationService.requestPermissions();
+      await NotificationService.checkAndRequestAlarmPermission();
     };
     
     setupNotifications();

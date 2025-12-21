@@ -169,7 +169,7 @@ export default function CustomDrawerContent(props: any) {
 
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-          v2.0.0
+          v3.0.0
         </Text>
       </View>
     </DrawerContentScrollView>

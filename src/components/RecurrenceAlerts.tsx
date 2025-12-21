@@ -30,7 +30,10 @@ export default function RecurrenceAlerts() {
         return;
       }
 
-      const rules = await DatabaseService.getUserRecurringRules(currentUser.id, false);
+      const rules = await DatabaseService.getUserRecurringRules(
+        currentUser.id,
+        false,
+      );
       const activeRules = rules.filter(rule => rule.isActive);
 
       const today = new Date();
@@ -78,7 +81,10 @@ export default function RecurrenceAlerts() {
         alertsList.push({
           period: 'tomorrow',
           count: tomorrowItems.length,
-          totalAmount: tomorrowItems.reduce((sum, item) => sum + item.amount, 0),
+          totalAmount: tomorrowItems.reduce(
+            (sum, item) => sum + item.amount,
+            0,
+          ),
           items: tomorrowItems,
         });
       }
@@ -92,7 +98,7 @@ export default function RecurrenceAlerts() {
   useFocusEffect(
     React.useCallback(() => {
       loadAlerts();
-    }, [])
+    }, []),
   );
 
   if (alerts.length === 0) {
@@ -106,7 +112,7 @@ export default function RecurrenceAlerts() {
       case 'tomorrow':
         return '#AB47BC';
       default:
-        return theme.primary;
+        return theme.colors.primary;
     }
   };
 
@@ -134,16 +140,16 @@ export default function RecurrenceAlerts() {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: theme.text }]}>
+      <Text style={[styles.title, { color: theme.colors.text }]}>
         🔄 Recorrências Pendentes
       </Text>
-      {alerts.map((alert) => (
+      {alerts.map(alert => (
         <View
           key={alert.period}
           style={[
             styles.alertCard,
             {
-              backgroundColor: theme.card,
+              backgroundColor: theme.colors.card,
               borderLeftColor: getPeriodColor(alert.period),
             },
           ]}
@@ -159,23 +165,31 @@ export default function RecurrenceAlerts() {
             </Text>
           </View>
           <View style={styles.alertContent}>
-            <Text style={[styles.countText, { color: theme.text }]}>
+            <Text style={[styles.countText, { color: theme.colors.text }]}>
               {alert.count} {alert.count === 1 ? 'recorrência' : 'recorrências'}
             </Text>
-            <Text style={[styles.amount, { color: theme.text }]}>
+            <Text style={[styles.amount, { color: theme.colors.text }]}>
               {formatCurrency(alert.totalAmount)}
             </Text>
           </View>
           <View style={styles.itemsList}>
-            {alert.items.map((item) => (
+            {alert.items.map(item => (
               <View key={item.id} style={styles.itemRow}>
                 <Text
-                  style={[styles.itemDescription, { color: theme.textSecondary }]}
+                  style={[
+                    styles.itemDescription,
+                    { color: theme.colors.textSecondary },
+                  ]}
                   numberOfLines={1}
                 >
                   • {item.description}
                 </Text>
-                <Text style={[styles.itemAmount, { color: theme.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.itemAmount,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   {formatCurrency(item.amount)}
                 </Text>
               </View>
@@ -184,11 +198,11 @@ export default function RecurrenceAlerts() {
         </View>
       ))}
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: theme.primary }]}
+        style={[styles.button, { backgroundColor: theme.colors.primary }]}
         onPress={handleViewRecurrences}
         activeOpacity={0.7}
       >
-        <Text style={[styles.buttonText, { color: theme.background }]}>
+        <Text style={[styles.buttonText, { color: theme.colors.background }]}>
           Ver Recorrências
         </Text>
       </TouchableOpacity>

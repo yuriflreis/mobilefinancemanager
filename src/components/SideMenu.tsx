@@ -23,7 +23,11 @@ interface SideMenuProps {
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const MENU_WIDTH = Math.min(SCREEN_WIDTH * 0.8, 320);
 
-export default function SideMenu({ visible, onClose, navigation }: SideMenuProps) {
+export default function SideMenu({
+  visible,
+  onClose,
+  navigation,
+}: SideMenuProps) {
   const { theme } = useTheme();
   const [slideAnim] = useState(new Animated.Value(-MENU_WIDTH));
   const [loading, setLoading] = useState(true);
@@ -31,14 +35,14 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
   const [categoriesCount, setCategoriesCount] = useState(0);
   const [creditCardsCount, setCreditCardsCount] = useState(0);
   const [recurrencesCount, setRecurrencesCount] = useState(0);
-  
+
   const [investmentsCount, setInvestmentsCount] = useState(0);
 
   useEffect(() => {
     if (visible) {
       setLoading(true);
       loadCounts().finally(() => setLoading(false));
-      
+
       Animated.timing(slideAnim, {
         toValue: 0,
         duration: 250,
@@ -56,24 +60,25 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
   const loadCounts = async () => {
     try {
       const user = await DatabaseService.getCurrentUser();
-      
+
       if (!user) {
         setAccountsCount(0);
         setCategoriesCount(0);
         setCreditCardsCount(0);
         setRecurrencesCount(0);
-        
+
         setInvestmentsCount(0);
         return;
       }
 
-      const [accounts, categories, cards, recurrences, investments] = await Promise.all([
-        DatabaseService.getUserAccounts(user.id),
-        DatabaseService.getUserCategories(user.id),
-        DatabaseService.getUserCreditCards(user.id),
-        DatabaseService.getUserRecurringRules(user.id, true),
-        DatabaseService.getUserInvestments(user.id, true),
-      ]);
+      const [accounts, categories, cards, recurrences, investments] =
+        await Promise.all([
+          DatabaseService.getUserAccounts(user.id),
+          DatabaseService.getUserCategories(user.id),
+          DatabaseService.getUserCreditCards(user.id),
+          DatabaseService.getUserRecurringRules(user.id, true),
+          DatabaseService.getUserInvestments(user.id, true),
+        ]);
 
       setAccountsCount(accounts.length);
       setCategoriesCount(categories.length);
@@ -93,7 +98,9 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
     {
       icon: '💼',
       title: 'Minhas Contas',
-      subtitle: `${accountsCount} ${accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}`,
+      subtitle: `${accountsCount} ${
+        accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'
+      }`,
       route: 'Accounts',
       borderColor: '#1976D2',
     },
@@ -107,29 +114,37 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
     {
       icon: '📂',
       title: 'Categorias',
-      subtitle: `${categoriesCount} ${categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}`,
+      subtitle: `${categoriesCount} ${
+        categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'
+      }`,
       route: 'Categories',
       borderColor: '#9C27B0',
     },
     {
       icon: '💳',
       title: 'Cartões de Crédito',
-      subtitle: `${creditCardsCount} ${creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}`,
+      subtitle: `${creditCardsCount} ${
+        creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'
+      }`,
       route: 'CreditCards',
       borderColor: '#E91E63',
     },
     {
       icon: '🔄',
       title: 'Recorrências',
-      subtitle: `${recurrencesCount} ${recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}`,
+      subtitle: `${recurrencesCount} ${
+        recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'
+      }`,
       route: 'Recurrences',
       borderColor: '#9C27B0',
     },
-    
+
     {
       icon: '💰',
       title: 'Investimentos',
-      subtitle: `${investmentsCount} ${investmentsCount === 1 ? 'investimento ativo' : 'investimentos ativos'}`,
+      subtitle: `${investmentsCount} ${
+        investmentsCount === 1 ? 'investimento ativo' : 'investimentos ativos'
+      }`,
       route: 'Investments',
       borderColor: '#4CAF50',
     },
@@ -175,12 +190,12 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backdrop}
           activeOpacity={1}
           onPress={onClose}
         />
-        
+
         <Animated.View
           style={[
             styles.menuContainer,
@@ -192,9 +207,11 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
           ]}
         >
           <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-              <Image 
-                source={require('../assets/images/logo.png')} 
+            <View
+              style={[styles.header, { backgroundColor: theme.colors.primary }]}
+            >
+              <Image
+                source={require('../assets/images/logo.png')}
                 style={styles.headerLogo}
                 resizeMode="contain"
               />
@@ -205,7 +222,12 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
             {loading ? (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={theme.colors.primary} />
-                <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.loadingText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   Carregando...
                 </Text>
               </View>
@@ -226,10 +248,17 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
                   >
                     <Text style={styles.menuIcon}>{item.icon}</Text>
                     <View style={styles.menuTextContainer}>
-                      <Text style={[styles.menuTitle, { color: theme.colors.text }]}>
+                      <Text
+                        style={[styles.menuTitle, { color: theme.colors.text }]}
+                      >
                         {item.title}
                       </Text>
-                      <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+                      <Text
+                        style={[
+                          styles.menuSubtitle,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
                         {item.subtitle}
                       </Text>
                     </View>
@@ -239,8 +268,13 @@ export default function SideMenu({ visible, onClose, navigation }: SideMenuProps
             )}
 
             <View style={styles.footer}>
-              <Text style={[styles.footerText, { color: theme.colors.textTertiary }]}>
-                v2.0
+              <Text
+                style={[
+                  styles.footerText,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                v3.0
               </Text>
             </View>
           </ScrollView>

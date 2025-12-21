@@ -1,5 +1,5 @@
 import PushNotification, { Importance } from 'react-native-push-notification';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, Linking, PermissionsAndroid } from 'react-native';
 
 /**
  * Tipos de notificações do app
@@ -108,8 +108,47 @@ class NotificationService {
       }
     }
     
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+      try {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+          {
+            title: '🔔 Permissão de Notificações',
+            message: 'O Finance Manager precisa enviar notificações para lembrá-lo de faturas e metas.',
+            buttonNeutral: 'Perguntar Depois',
+            buttonNegative: 'Cancelar',
+            buttonPositive: 'OK',
+          }
+        );
+        console.log('🔔 [NotificationService] POST_NOTIFICATIONS:', granted);
+        return granted === PermissionsAndroid.RESULTS.GRANTED;
+      } catch (err) {
+        console.error('❌ [NotificationService] Erro ao solicitar permissão:', err);
+        return false;
+      }
+    }
+    
     console.log('✅ [NotificationService] Android - permissões OK');
     return true;
+  }
+
+  async checkAndRequestAlarmPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android' || Platform.Version < 31) {
+      return true;
+    }
+
+    return new Promise((resolve) => {
+      PushNotification.checkPermissions((permissions) => {
+        console.log('🔔 [NotificationService] Permissões de alarme:', permissions);
+        resolve(true);
+      });
+    });
+  }
+
+  openAlarmSettings(): void {
+    if (Platform.OS === 'android' && Platform.Version >= 31) {
+      Linking.openSettings();
+    }
   }
 
   scheduleNotification(data: NotificationData): void {

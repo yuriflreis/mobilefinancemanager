@@ -32,15 +32,12 @@ export default function CardBillAlerts() {
       // Buscar cartões ativos do usuário
       const cards = await database
         .get<CreditCard>('credit_cards')
-        .query(
-          Q.where('user_id', currentUser.id),
-          Q.where('is_active', true)
-        )
+        .query(Q.where('user_id', currentUser.id), Q.where('is_active', true))
         .fetch();
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      
+
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -54,8 +51,8 @@ export default function CardBillAlerts() {
             Q.where('credit_card_id', card.id),
             Q.or(
               Q.where('status', 2), // CLOSED
-              Q.where('status', 4)  // OVERDUE
-            )
+              Q.where('status', 4), // OVERDUE
+            ),
           )
           .fetch();
 
@@ -100,7 +97,7 @@ export default function CardBillAlerts() {
   useFocusEffect(
     React.useCallback(() => {
       loadAlerts();
-    }, [])
+    }, []),
   );
 
   if (alerts.length === 0) {
@@ -116,7 +113,7 @@ export default function CardBillAlerts() {
       case 'tomorrow':
         return '#FF9800';
       default:
-        return theme.primary;
+        return theme.colors.primary;
     }
   };
 
@@ -150,16 +147,16 @@ export default function CardBillAlerts() {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: theme.text }]}>
+      <Text style={[styles.title, { color: theme.colors.text }]}>
         ⚠️ Alertas de Faturas
       </Text>
-      {alerts.map((alert) => (
+      {alerts.map(alert => (
         <TouchableOpacity
           key={alert.id}
           style={[
             styles.alertCard,
             {
-              backgroundColor: theme.card,
+              backgroundColor: theme.colors.card,
               borderLeftColor: getUrgencyColor(alert.urgency),
             },
           ]}
@@ -176,14 +173,16 @@ export default function CardBillAlerts() {
               {getUrgencyText(alert.urgency)}
             </Text>
           </View>
-          <Text style={[styles.cardName, { color: theme.text }]}>
+          <Text style={[styles.cardName, { color: theme.colors.text }]}>
             {alert.cardName}
           </Text>
           <View style={styles.alertDetails}>
-            <Text style={[styles.amount, { color: theme.text }]}>
+            <Text style={[styles.amount, { color: theme.colors.text }]}>
               {formatCurrency(alert.amount)}
             </Text>
-            <Text style={[styles.dueDate, { color: theme.textSecondary }]}>
+            <Text
+              style={[styles.dueDate, { color: theme.colors.textSecondary }]}
+            >
               Vencimento: {formatDate(alert.dueDate)}
             </Text>
           </View>

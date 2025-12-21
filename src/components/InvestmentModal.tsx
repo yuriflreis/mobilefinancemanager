@@ -12,7 +12,12 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { Investment } from '../database/models/Investment';
-import { Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import {
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+} from '../constants/theme';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
@@ -29,11 +34,30 @@ interface InvestmentModalProps {
 }
 
 const COLORS = [
-  '#4CAF50', '#2196F3', '#9C27B0', '#FF9800',
-  '#E91E63', '#00BCD4', '#795548', '#607D8B',
+  '#4CAF50',
+  '#2196F3',
+  '#9C27B0',
+  '#FF9800',
+  '#E91E63',
+  '#00BCD4',
+  '#795548',
+  '#607D8B',
 ];
 
-const ICONS = ['💰', '🎯', '🏠', '🚗', '✈️', '💻', '📱', '🎓', '💍', '🏦', '📈', '🐷'];
+const ICONS = [
+  '💰',
+  '🎯',
+  '🏠',
+  '🚗',
+  '✈️',
+  '💻',
+  '📱',
+  '🎓',
+  '💍',
+  '🏦',
+  '📈',
+  '🐷',
+];
 
 export default function InvestmentModal({
   visible,
@@ -43,7 +67,7 @@ export default function InvestmentModal({
   onSuccess,
 }: InvestmentModalProps) {
   const { theme } = useTheme();
-  
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [targetAmount, setTargetAmount] = useState<number>(0);
@@ -62,15 +86,20 @@ export default function InvestmentModal({
         setDescription(investment.description || '');
         setTargetAmount(investment.targetAmount || 0);
         setMonthlyTarget(investment.monthlyTarget || 0);
-        setInterestRate(investment.interestRate ? String(investment.interestRate) : '');
+        setInterestRate(
+          investment.interestRate ? String(investment.interestRate) : '',
+        );
         setIsIndefinite(investment.isIndefinite);
         setSelectedColor(investment.color);
         setSelectedIcon(investment.icon);
-        
+
         if (investment.targetDate && !investment.isIndefinite) {
           const now = Date.now();
           const remaining = investment.targetDate - now;
-          const months = Math.max(1, Math.ceil(remaining / (1000 * 60 * 60 * 24 * 30)));
+          const months = Math.max(
+            1,
+            Math.ceil(remaining / (1000 * 60 * 60 * 24 * 30)),
+          );
           setDurationMonths(String(months));
         } else {
           setDurationMonths('12');
@@ -119,7 +148,14 @@ export default function InvestmentModal({
     }
 
     return true;
-  }, [name, targetAmount, monthlyTarget, interestRate, isIndefinite, durationMonths]);
+  }, [
+    name,
+    targetAmount,
+    monthlyTarget,
+    interestRate,
+    isIndefinite,
+    durationMonths,
+  ]);
 
   const handleSave = useCallback(async () => {
     if (!validateForm()) return;
@@ -127,9 +163,11 @@ export default function InvestmentModal({
     try {
       setLoading(true);
 
-      const rate = interestRate ? parseFloat(interestRate.replace(',', '.')) : undefined;
+      const rate = interestRate
+        ? parseFloat(interestRate.replace(',', '.'))
+        : undefined;
       let targetDate: Date | undefined;
-      
+
       if (!isIndefinite) {
         const months = parseInt(durationMonths);
         targetDate = new Date();
@@ -170,11 +208,30 @@ export default function InvestmentModal({
       onClose();
     } catch (error) {
       console.error('❌ Erro ao salvar investimento:', error);
-      Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível salvar');
+      Alert.alert(
+        'Erro',
+        error instanceof Error ? error.message : 'Não foi possível salvar',
+      );
     } finally {
       setLoading(false);
     }
-  }, [investment, userId, name, description, targetAmount, monthlyTarget, interestRate, isIndefinite, durationMonths, selectedColor, selectedIcon, validateForm, onSuccess, onClose, resetForm]);
+  }, [
+    investment,
+    userId,
+    name,
+    description,
+    targetAmount,
+    monthlyTarget,
+    interestRate,
+    isIndefinite,
+    durationMonths,
+    selectedColor,
+    selectedIcon,
+    validateForm,
+    onSuccess,
+    onClose,
+    resetForm,
+  ]);
 
   const handleCancel = useCallback(() => {
     resetForm();
@@ -191,24 +248,24 @@ export default function InvestmentModal({
 
   const getPreviewText = () => {
     if (!name.trim()) return '';
-    
+
     let text = `${selectedIcon} ${name.trim()}`;
-    
+
     if (targetAmount > 0) {
       text += ` • Meta: R$ ${targetAmount.toFixed(2)}`;
     }
-    
+
     if (monthlyTarget > 0) {
       text += ` • Aporte: R$ ${monthlyTarget.toFixed(2)}/mês`;
     }
-    
+
     if (!isIndefinite && durationMonths) {
       const months = parseInt(durationMonths);
       text += ` • ${months} ${months === 1 ? 'mês' : 'meses'}`;
     } else if (isIndefinite) {
       text += ' • Sem prazo definido';
     }
-    
+
     return text;
   };
 
@@ -217,8 +274,12 @@ export default function InvestmentModal({
   return (
     <BaseModal
       visible={visible}
-      title={investment ? "📊 Editar Investimento" : "📊 Novo Investimento"}
-      subtitle={investment ? "Atualize os dados do investimento" : "Crie uma meta de poupança ou investimento"}
+      title={investment ? '📊 Editar Investimento' : '📊 Novo Investimento'}
+      subtitle={
+        investment
+          ? 'Atualize os dados do investimento'
+          : 'Crie uma meta de poupança ou investimento'
+      }
       onClose={onClose}
     >
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -261,7 +322,10 @@ export default function InvestmentModal({
           <Switch
             value={isIndefinite}
             onValueChange={setIsIndefinite}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            trackColor={{
+              false: theme.colors.border,
+              true: theme.colors.primary,
+            }}
             thumbColor={isIndefinite ? '#fff' : '#f4f3f4'}
           />
         </View>
@@ -271,20 +335,33 @@ export default function InvestmentModal({
             <Text style={styles.label}>Prazo (meses)</Text>
             <View style={styles.durationContainer}>
               <TouchableOpacity
-                style={[styles.durationButton, { backgroundColor: theme.primary }]}
+                style={[
+                  styles.durationButton,
+                  { backgroundColor: theme.colors.primary },
+                ]}
                 onPress={decrementDuration}
               >
                 <Text style={styles.durationButtonText}>-</Text>
               </TouchableOpacity>
               <TextInput
-                style={[styles.durationInput, { backgroundColor: theme.card, color: theme.text, borderColor: theme.border }]}
+                style={[
+                  styles.durationInput,
+                  {
+                    backgroundColor: theme.colors.card,
+                    color: theme.colors.text,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
                 keyboardType="number-pad"
                 value={durationMonths}
                 onChangeText={setDurationMonths}
                 textAlign="center"
               />
               <TouchableOpacity
-                style={[styles.durationButton, { backgroundColor: theme.primary }]}
+                style={[
+                  styles.durationButton,
+                  { backgroundColor: theme.colors.primary },
+                ]}
                 onPress={incrementDuration}
               >
                 <Text style={styles.durationButtonText}>+</Text>
@@ -300,8 +377,11 @@ export default function InvestmentModal({
               key={icon}
               style={[
                 styles.iconButton,
-                { borderColor: theme.border },
-                selectedIcon === icon && { borderColor: theme.primary, backgroundColor: theme.primary + '20' },
+                { borderColor: theme.colors.border },
+                selectedIcon === icon && {
+                  borderColor: theme.colors.primary,
+                  backgroundColor: theme.colors.primary + '20',
+                },
               ]}
               onPress={() => setSelectedIcon(icon)}
             >
@@ -322,7 +402,9 @@ export default function InvestmentModal({
               ]}
               onPress={() => setSelectedColor(color)}
             >
-              {selectedColor === color && <Text style={styles.colorCheck}>✓</Text>}
+              {selectedColor === color && (
+                <Text style={styles.colorCheck}>✓</Text>
+              )}
             </TouchableOpacity>
           ))}
         </View>
@@ -337,136 +419,149 @@ export default function InvestmentModal({
         />
 
         {getPreviewText() && (
-          <View style={[styles.previewBox, { backgroundColor: selectedColor + '20', borderColor: selectedColor }]}>
-            <Text style={[styles.previewTitle, { color: selectedColor }]}>Preview:</Text>
-            <Text style={[styles.previewText, { color: selectedColor }]}>{getPreviewText()}</Text>
+          <View
+            style={[
+              styles.previewBox,
+              {
+                backgroundColor: selectedColor + '20',
+                borderColor: selectedColor,
+              },
+            ]}
+          >
+            <Text style={[styles.previewTitle, { color: selectedColor }]}>
+              Preview:
+            </Text>
+            <Text style={[styles.previewText, { color: selectedColor }]}>
+              {getPreviewText()}
+            </Text>
           </View>
         )}
 
         <FormButtons
           onCancel={handleCancel}
           onSave={handleSave}
-          saveLabel={investment ? "Salvar Alterações" : "Criar Investimento"}
+          saveLabel={investment ? 'Salvar Alterações' : 'Criar Investimento'}
           loading={loading}
         />
-        
+
         <View style={{ height: 20 }} />
       </ScrollView>
     </BaseModal>
   );
 }
 
-const createStyles = (theme: any) => StyleSheet.create({
-  label: {
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.semibold,
-    color: theme.textSecondary,
-    marginBottom: Spacing.sm,
-    marginTop: Spacing.lg,
-  },
-  switchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.md,
-    marginTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: theme.border,
-  },
-  switchInfo: {
-    flex: 1,
-  },
-  switchLabel: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.semibold,
-    color: theme.text,
-  },
-  switchSubtext: {
-    fontSize: FontSizes.xs,
-    color: theme.textSecondary,
-    marginTop: 2,
-  },
-  durationContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  durationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  durationButtonText: {
-    fontSize: 24,
-    color: '#fff',
-    fontWeight: FontWeights.semibold,
-  },
-  durationInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: BorderRadius.sm,
-    padding: Spacing.md,
-    fontSize: 24,
-    fontWeight: FontWeights.bold,
-  },
-  iconGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  iconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  iconText: {
-    fontSize: 24,
-  },
-  colorGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  colorButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  colorButtonSelected: {
-    borderWidth: 3,
-    borderColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  colorCheck: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: FontWeights.bold,
-  },
-  previewBox: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    marginTop: Spacing.lg,
-  },
-  previewTitle: {
-    fontSize: FontSizes.xs,
-    fontWeight: FontWeights.semibold,
-    marginBottom: Spacing.xs,
-  },
-  previewText: {
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.medium,
-  },
-});
+const createStyles = (theme: any) =>
+  StyleSheet.create({
+    label: {
+      fontSize: FontSizes.sm,
+      fontWeight: FontWeights.semibold,
+      color: theme.colors.textSecondary,
+      marginBottom: Spacing.sm,
+      marginTop: Spacing.lg,
+    },
+    switchContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: Spacing.md,
+      marginTop: Spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+    },
+    switchInfo: {
+      flex: 1,
+    },
+    switchLabel: {
+      fontSize: FontSizes.md,
+      fontWeight: FontWeights.semibold,
+      color: theme.colors.text,
+    },
+    switchSubtext: {
+      fontSize: FontSizes.xs,
+      color: theme.colors.textSecondary,
+      marginTop: 2,
+    },
+    durationContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.md,
+      marginBottom: Spacing.sm,
+    },
+    durationButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    durationButtonText: {
+      fontSize: 24,
+      color: '#fff',
+      fontWeight: FontWeights.semibold,
+    },
+    durationInput: {
+      flex: 1,
+      borderWidth: 1,
+      borderRadius: BorderRadius.sm,
+      padding: Spacing.md,
+      fontSize: 24,
+      fontWeight: FontWeights.bold,
+    },
+    iconGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: Spacing.sm,
+    },
+    iconButton: {
+      width: 48,
+      height: 48,
+      borderRadius: BorderRadius.sm,
+      borderWidth: 2,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    iconText: {
+      fontSize: 24,
+    },
+    colorGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: Spacing.sm,
+    },
+    colorButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    colorButtonSelected: {
+      borderWidth: 3,
+      borderColor: '#fff',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    colorCheck: {
+      color: '#fff',
+      fontSize: 18,
+      fontWeight: FontWeights.bold,
+    },
+    previewBox: {
+      padding: Spacing.md,
+      borderRadius: BorderRadius.sm,
+      borderWidth: 1,
+      marginTop: Spacing.lg,
+    },
+    previewTitle: {
+      fontSize: FontSizes.xs,
+      fontWeight: FontWeights.semibold,
+      marginBottom: Spacing.xs,
+    },
+    previewText: {
+      fontSize: FontSizes.sm,
+      fontWeight: FontWeights.medium,
+    },
+  });
