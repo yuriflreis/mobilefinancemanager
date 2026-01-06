@@ -1944,6 +1944,14 @@ export const DatabaseService = {
         return null;
       }
 
+      // CORREÇÃO: Verificar se a regra ainda precisa ser processada (evita duplicação por race condition)
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      if (rule.nextOccurrenceDate > today.getTime()) {
+        console.log(`⏭️ Regra "${rule.name}" já foi processada (próxima: ${new Date(rule.nextOccurrenceDate).toLocaleDateString('pt-BR')}), pulando...`);
+        return null;
+      }
+
       const now = Date.now();
 
       // Verificar se já passou da data final

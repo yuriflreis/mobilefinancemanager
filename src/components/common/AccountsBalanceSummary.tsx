@@ -5,7 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 import { useTheme } from '../../hooks/useTheme';
 import type { Account } from '../../database/models/Account';
 

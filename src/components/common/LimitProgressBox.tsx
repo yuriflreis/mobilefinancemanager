@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 import { useTheme } from '../../hooks/useTheme';
 
 interface LimitProgressBoxProps {

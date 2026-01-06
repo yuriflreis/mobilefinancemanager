@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 
 interface ChipItem {
   id: string;

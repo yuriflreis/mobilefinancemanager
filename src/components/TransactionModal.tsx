@@ -15,7 +15,7 @@ import type { Transaction } from '../database/models/Transaction';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType } from '../constants/enums';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';

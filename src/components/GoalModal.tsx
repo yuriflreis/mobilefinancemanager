@@ -12,7 +12,7 @@ import { DatabaseService } from '../database';
 import type { Category } from '../database/models/Category';
 import type { Goal } from '../database/models/Goal';
 import { GoalType, CategoryType } from '../constants/enums';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import CategoryDropdown from './common/CategoryDropdown';

@@ -18,7 +18,7 @@ import {
   BorderRadius,
   FontSizes,
   FontWeights,
-} from '../constants/theme';
+} from '../constants/themes';
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';

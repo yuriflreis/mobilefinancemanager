@@ -8,7 +8,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 import { useTheme } from '../../hooks/useTheme';
 
 interface BaseModalProps {

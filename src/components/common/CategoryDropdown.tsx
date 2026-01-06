@@ -7,7 +7,7 @@ import {
   Modal,
   FlatList,
 } from 'react-native';
-import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 import { useTheme } from '../../hooks/useTheme';
 import type { Category } from '../../database/models/Category';
 

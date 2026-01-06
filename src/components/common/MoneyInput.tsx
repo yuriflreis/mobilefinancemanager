@@ -6,7 +6,7 @@ import {
   TextInput,
   TextInputProps,
 } from 'react-native';
-import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 import { useTheme } from '../../hooks/useTheme';
 
 interface MoneyInputProps extends Omit<TextInputProps, 'value' | 'onChangeText'> {

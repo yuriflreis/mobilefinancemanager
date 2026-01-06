@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { DatabaseService } from '../database';
 import type { CreditCard } from '../database/models/CreditCard';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';

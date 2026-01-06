@@ -19,7 +19,7 @@ import {
   BorderRadius,
   FontSizes,
   FontWeights,
-} from '../constants/theme';
+} from '../constants/themes';
 
 interface InstallmentDetailsModalProps {
   visible: boolean;

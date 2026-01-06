@@ -6,7 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../../constants/themes';
 
 interface FormButtonsProps {
   onCancel: () => void;

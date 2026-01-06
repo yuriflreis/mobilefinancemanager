@@ -17,7 +17,7 @@ import {
   BorderRadius,
   FontSizes,
   FontWeights,
-} from '../constants/theme';
+} from '../constants/themes';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';

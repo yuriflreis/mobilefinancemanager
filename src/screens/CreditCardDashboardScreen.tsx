@@ -20,7 +20,7 @@ import {
   BorderRadius,
   FontSizes,
   FontWeights,
-} from '../constants/theme';
+} from '../constants/themes';
 import { useTheme } from '../hooks/useTheme';
 
 const { width } = Dimensions.get('window');

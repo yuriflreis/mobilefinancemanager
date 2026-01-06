@@ -9,7 +9,7 @@ import {
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
 import type { Transaction } from '../database/models/Transaction';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import { ToastService } from '../services/ToastService';
 import BaseModal from './common/BaseModal';
 import ChipSelector from './common/ChipSelector';

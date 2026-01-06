@@ -11,7 +11,7 @@ import {
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
 import { AccountType, AccountTypeLabels } from '../constants/enums';
-import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/theme';
+import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import BaseModal from './common/BaseModal';
 import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
