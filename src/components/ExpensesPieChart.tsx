@@ -1,5 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Dimensions,
+  TouchableOpacity,
+} from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
@@ -31,7 +37,9 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
     if (externalData) {
       const expenseData: ExpenseData[] = externalData.map(item => ({
         categoryName: item.categoryName,
-        categoryColor: item.categoryColor?.startsWith('#') ? item.categoryColor : `#${item.categoryColor || '9E9E9E'}`,
+        categoryColor: item.categoryColor?.startsWith('#')
+          ? item.categoryColor
+          : `#${item.categoryColor || '9E9E9E'}`,
         categoryIcon: item.categoryIcon,
         amount: item.amount,
         percentage: item.percentage,
@@ -51,7 +59,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
 
     try {
       setLoading(true);
-      
+
       const user = await DatabaseService.getCurrentUser();
       if (!user) {
         setData([]);
@@ -63,7 +71,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       const expensesByCategory = await DatabaseService.getExpensesByCategory(
         user.id,
         year,
-        month
+        month,
       );
 
       if (expensesByCategory.length === 0) {
@@ -75,7 +83,9 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       // ✅ Mapear para formato do PieChart (apenas categorias principais)
       const expenseData: ExpenseData[] = expensesByCategory.map(item => ({
         categoryName: item.categoryName,
-        categoryColor: item.categoryColor?.startsWith('#') ? item.categoryColor : `#${item.categoryColor || '9E9E9E'}`,
+        categoryColor: item.categoryColor?.startsWith('#')
+          ? item.categoryColor
+          : `#${item.categoryColor || '9E9E9E'}`,
         categoryIcon: item.categoryIcon,
         amount: item.amount,
         percentage: item.percentage,
@@ -97,7 +107,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       if (!externalData) {
         loadExpenses();
       }
-    }, [month, year, externalData])
+    }, [month, year, externalData]),
   );
 
   React.useEffect(() => {
@@ -120,17 +130,18 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
     if (expanded || data.length <= 5) {
       return data; // Mostrar todas
     }
-    
+
     // Recolhido: Top 4 + "Outros"
     const top4 = data.slice(0, 4);
     const others = data.slice(4);
-    
+
     if (others.length === 0) return top4;
-    
+
     const othersTotal = others.reduce((sum, item) => sum + item.amount, 0);
     const totalAmount = data.reduce((sum, item) => sum + item.amount, 0);
-    const othersPercentage = totalAmount > 0 ? (othersTotal / totalAmount) * 100 : 0;
-    
+    const othersPercentage =
+      totalAmount > 0 ? (othersTotal / totalAmount) * 100 : 0;
+
     return [
       ...top4,
       {
@@ -139,7 +150,7 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
         categoryIcon: '📦',
         amount: othersTotal,
         percentage: othersPercentage,
-      }
+      },
     ];
   }, [data, expanded]);
 
@@ -163,7 +174,8 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
     );
   }
 
-  const chartData = processedData.map((item) => ({ // ✅ USAR processedData ao invés de data
+  const chartData = processedData.map(item => ({
+    // ✅ USAR processedData ao invés de data
     name: item.categoryIcon,
     amount: item.amount,
     color: item.categoryColor,
@@ -188,33 +200,64 @@ function ExpensesPieChart({ month, year, data: externalData }: Props) {
       />
 
       <View style={styles.legend}>
-        {processedData.map((item, index) => ( // ✅ USAR processedData
-          <View key={index} style={styles.legendItem}>
-            <View style={[styles.legendColor, { backgroundColor: item.categoryColor }]} />
-            <View style={styles.legendTextContainer}>
-              <View style={styles.legendHeader}>
-                <Text style={[styles.legendText, { color: theme.colors.text }]} numberOfLines={1}>
-                  {item.categoryIcon} {item.categoryName}
-                </Text>
-                <Text style={[styles.legendPercentage, { color: theme.colors.textSecondary }]}>
-                  {item.percentage.toFixed(1)}%
+        {processedData.map(
+          (
+            item,
+            index, // ✅ USAR processedData
+          ) => (
+            <View key={index} style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendColor,
+                  { backgroundColor: item.categoryColor },
+                ]}
+              />
+              <View style={styles.legendTextContainer}>
+                <View style={styles.legendHeader}>
+                  <Text
+                    style={[styles.legendText, { color: theme.colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {item.categoryIcon} {item.categoryName}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.legendPercentage,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {item.percentage.toFixed(1)}%
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.legendValue, { color: theme.colors.error }]}
+                >
+                  {formatCurrency(item.amount)}
                 </Text>
               </View>
-              <Text style={[styles.legendValue, { color: theme.colors.error }]}>
-                {formatCurrency(item.amount)}
-              </Text>
             </View>
-          </View>
-        ))}
+          ),
+        )}
 
         {/* ✅ NOVO: Botão de toggle se tiver mais de 5 categorias */}
         {data.length > 5 && (
-          <TouchableOpacity 
-            style={[styles.toggleButton, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}
+          <TouchableOpacity
+            style={[
+              styles.toggleButton,
+              {
+                backgroundColor: theme.colors.primaryLight,
+                borderColor: theme.colors.primary,
+              },
+            ]}
             onPress={() => setExpanded(!expanded)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.toggleButtonText, { color: theme.colors.primary }]}>
+            <Text
+              style={[
+                styles.toggleButtonText,
+                { color: theme.colors.background },
+              ]}
+            >
               {expanded ? '▲ Ver menos' : '▼ Ver todas as categorias'}
             </Text>
           </TouchableOpacity>

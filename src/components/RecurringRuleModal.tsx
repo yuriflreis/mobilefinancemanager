@@ -486,7 +486,7 @@ export default function RecurringRuleModal({
                   style={[
                     styles.frequencyButton,
                     { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
-                    frequency === option.id && styles.frequencyButtonActive,
+                    frequency === option.id && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
                   ]}
                   onPress={() => setFrequency(option.id)}
                 >
@@ -495,7 +495,7 @@ export default function RecurringRuleModal({
                     style={[
                       styles.frequencyLabel,
                       { color: theme.colors.textSecondary },
-                      frequency === option.id && styles.frequencyLabelActive,
+                      frequency === option.id && { color: '#FFFFFF' },
                     ]}
                   >
                     {option.label}
@@ -538,22 +538,22 @@ export default function RecurringRuleModal({
             </View>
             <View style={styles.quickDateButtons}>
               <TouchableOpacity
-                style={styles.quickDateButton}
+                style={[styles.quickDateButton, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}
                 onPress={() => setStartDate(new Date())}
               >
-                <Text style={styles.quickDateButtonText}>Hoje</Text>
+                <Text style={[styles.quickDateButtonText, { color: theme.colors.primary }]}>Hoje</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickDateButton}
+                style={[styles.quickDateButton, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}
                 onPress={() => adjustStartDate(7)}
               >
-                <Text style={styles.quickDateButtonText}>+7 dias</Text>
+                <Text style={[styles.quickDateButtonText, { color: theme.colors.primary }]}>+7 dias</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickDateButton}
+                style={[styles.quickDateButton, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}
                 onPress={() => adjustStartDate(30)}
               >
-                <Text style={styles.quickDateButtonText}>+30 dias</Text>
+                <Text style={[styles.quickDateButtonText, { color: theme.colors.primary }]}>+30 dias</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -705,13 +705,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     borderWidth: 2,
-    borderColor: Colors.veryLightGray,
     alignItems: 'center',
-    backgroundColor: Colors.white,
   },
   frequencyButtonActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
+    // Estilos aplicados inline com theme.colors
   },
   frequencyEmoji: {
     fontSize: 24,
@@ -723,7 +720,7 @@ const styles = StyleSheet.create({
     color: Colors.gray,
   },
   frequencyLabelActive: {
-    color: Colors.primary,
+    // Estilos aplicados inline com theme.colors
   },
   hint: {
     fontSize: FontSizes.sm,
@@ -837,13 +834,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.primaryLight,
     borderRadius: BorderRadius.sm,
+    borderWidth: 1.5,
     alignItems: 'center',
   },
   quickDateButtonText: {
     fontSize: FontSizes.sm,
-    color: Colors.primary,
     fontWeight: FontWeights.semibold,
   },
 });

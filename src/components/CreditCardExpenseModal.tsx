@@ -503,11 +503,8 @@ export default function CreditCardExpenseModal({
               key={num}
               style={[
                 styles.installmentButton,
-                { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-                numberOfInstallments === num && [
-                  styles.installmentButtonActive,
-                  { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
-                ],
+                { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+                numberOfInstallments === num && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
               ]}
               onPress={() => setNumberOfInstallments(num)}
             >
@@ -515,10 +512,7 @@ export default function CreditCardExpenseModal({
                 style={[
                   styles.installmentButtonText,
                   { color: theme.colors.textSecondary },
-                  numberOfInstallments === num && [
-                    styles.installmentButtonTextActive,
-                    { color: theme.colors.primary }
-                  ],
+                  numberOfInstallments === num && { color: '#FFFFFF' },
                 ]}
               >
                 {num === 1 ? 'À vista' : `${num}x`}
@@ -528,10 +522,7 @@ export default function CreditCardExpenseModal({
                   style={[
                     styles.installmentValue,
                     { color: theme.colors.textSecondary },
-                    numberOfInstallments === num && [
-                      styles.installmentValueActive,
-                      { color: theme.colors.primary }
-                    ],
+                    numberOfInstallments === num && { color: '#FFFFFF' },
                   ]}
                 >
                   {new Intl.NumberFormat('pt-BR', {
@@ -546,7 +537,7 @@ export default function CreditCardExpenseModal({
       </ScrollView>
 
       {numberOfInstallments > 1 && amount > 0 && (
-        <View style={[styles.previewBox, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}>
+        <View style={[styles.previewBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
           <Text style={[styles.previewTitle, { color: theme.colors.primary }]}>📊 Preview das Parcelas</Text>
           <Text style={[styles.previewTotal, { color: theme.colors.text }]}>
             Valor total:{' '}
@@ -562,14 +553,14 @@ export default function CreditCardExpenseModal({
               currency: 'BRL',
             }).format(amount / numberOfInstallments)}
           </Text>
-          <Text style={[styles.previewSubtitle, { color: theme.colors.text }]}>
+          <Text style={[styles.previewSubtitle, { color: theme.colors.textSecondary }]}>
             Primeira parcela:{' '}
             {new Date(transactionDate).toLocaleDateString('pt-BR', {
               month: 'short',
               year: 'numeric',
             })}
           </Text>
-          <Text style={[styles.previewSubtitle, { color: theme.colors.text }]}>
+          <Text style={[styles.previewSubtitle, { color: theme.colors.textSecondary }]}>
             Última parcela:{' '}
             {(() => {
               const lastDate = new Date(transactionDate);
@@ -596,11 +587,8 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-            transactionDate.toDateString() === new Date().toDateString() && [
-              styles.dateButtonActive,
-              { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
-            ],
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+            transactionDate.toDateString() === new Date().toDateString() && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
           ]}
           onPress={() => handleDateChange(0)}
         >
@@ -608,10 +596,7 @@ export default function CreditCardExpenseModal({
             style={[
               styles.dateButtonText,
               { color: theme.colors.textSecondary },
-              transactionDate.toDateString() === new Date().toDateString() && [
-                styles.dateButtonTextActive,
-                { color: theme.colors.primary }
-              ],
+              transactionDate.toDateString() === new Date().toDateString() && { color: '#FFFFFF' },
             ]}
           >
             Hoje
@@ -621,12 +606,8 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-            transactionDate.toDateString() ===
-              new Date(Date.now() - 86400000).toDateString() && [
-                styles.dateButtonActive,
-                { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
-              ],
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+            transactionDate.toDateString() === new Date(Date.now() - 86400000).toDateString() && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
           ]}
           onPress={() => handleDateChange(-1)}
         >
@@ -634,11 +615,7 @@ export default function CreditCardExpenseModal({
             style={[
               styles.dateButtonText,
               { color: theme.colors.textSecondary },
-              transactionDate.toDateString() ===
-                new Date(Date.now() - 86400000).toDateString() && [
-                  styles.dateButtonTextActive,
-                  { color: theme.colors.primary }
-                ],
+              transactionDate.toDateString() === new Date(Date.now() - 86400000).toDateString() && { color: '#FFFFFF' },
             ]}
           >
             Ontem
@@ -648,12 +625,8 @@ export default function CreditCardExpenseModal({
         <TouchableOpacity
           style={[
             styles.dateButton,
-            { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-            transactionDate.toDateString() ===
-              new Date(Date.now() - 172800000).toDateString() && [
-                styles.dateButtonActive,
-                { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }
-              ],
+            { borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+            transactionDate.toDateString() === new Date(Date.now() - 172800000).toDateString() && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
           ]}
           onPress={() => handleDateChange(-2)}
         >
@@ -661,11 +634,7 @@ export default function CreditCardExpenseModal({
             style={[
               styles.dateButtonText,
               { color: theme.colors.textSecondary },
-              transactionDate.toDateString() ===
-                new Date(Date.now() - 172800000).toDateString() && [
-                  styles.dateButtonTextActive,
-                  { color: theme.colors.primary }
-                ],
+              transactionDate.toDateString() === new Date(Date.now() - 172800000).toDateString() && { color: '#FFFFFF' },
             ]}
           >
             Anteontem
@@ -718,21 +687,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.md,
     borderWidth: 2,
-    borderColor: Colors.veryLightGray,
-    backgroundColor: Colors.background,
     alignItems: 'center',
-  },
-  dateButtonActive: {
-    borderColor: '#9C27B0',
-    backgroundColor: '#F3E5F5',
   },
   dateButtonText: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     fontWeight: FontWeights.semibold,
-  },
-  dateButtonTextActive: {
-    color: '#9C27B0',
   },
   dateSelected: {
     fontSize: FontSizes.sm,
@@ -754,59 +713,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 2,
-    borderColor: Colors.veryLightGray,
-    backgroundColor: Colors.background,
     alignItems: 'center',
-  },
-  installmentButtonActive: {
-    borderColor: '#9C27B0',
-    backgroundColor: '#F3E5F5',
   },
   installmentButtonText: {
     fontSize: FontSizes.sm,
-    color: Colors.gray,
     fontWeight: FontWeights.semibold,
-  },
-  installmentButtonTextActive: {
-    color: '#9C27B0',
   },
   installmentValue: {
     fontSize: FontSizes.xs,
-    color: Colors.lightGray,
     marginTop: 2,
   },
-  installmentValueActive: {
-    color: '#7B1FA2',
-  },
   previewBox: {
-    backgroundColor: '#F3E5F5',
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
     marginBottom: Spacing.md,
     borderWidth: 1,
-    borderColor: '#CE93D8',
   },
   previewTitle: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.bold,
-    color: '#7B1FA2',
     marginBottom: Spacing.xs,
   },
   previewTotal: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.bold,
-    color: '#4A148C',
     marginBottom: Spacing.xs,
   },
   previewInstallment: {
     fontSize: FontSizes.lg,
     fontWeight: FontWeights.bold,
-    color: '#7B1FA2',
     marginBottom: Spacing.md,
   },
   previewSubtitle: {
     fontSize: FontSizes.sm,
-    color: '#6A1B9A',
     marginTop: Spacing.xs,
   },
 });

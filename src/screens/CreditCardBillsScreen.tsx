@@ -881,10 +881,10 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
             </View>
 
             {selectedBill && (
-              <View style={[styles.billSummary, { backgroundColor: theme.colors.primaryLight }]}>
+              <View style={[styles.billSummary, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
                 <View style={styles.summaryRow}>
                   <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>Total</Text>
-                  <Text style={[styles.summaryValue, { color: theme.colors.primary }]}>
+                  <Text style={[styles.summaryValue, { color: theme.colors.danger }]}>
                     {selectedBill.formattedTotal}
                   </Text>
                 </View>
@@ -900,15 +900,15 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
             {/* ✨ MODIFICADO: Box de Impacto Recolhível (Correção UX) */}
             {limitImpact && selectedBill && selectedBill.status !== 3 && (
               <TouchableOpacity
-                style={styles.limitImpactBox}
+                style={[styles.limitImpactBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.info }]}
                 onPress={() => setLimitImpactExpanded(!limitImpactExpanded)}
                 activeOpacity={0.7}
               >
                 <View style={styles.limitImpactHeader}>
-                  <Text style={styles.limitImpactTitle}>
+                  <Text style={[styles.limitImpactTitle, { color: theme.colors.info }]}>
                     💡 Impacto no Limite {limitImpactExpanded ? '▼' : '▶'}
                   </Text>
-                  <Text style={styles.limitImpactQuickValue}>
+                  <Text style={[styles.limitImpactQuickValue, { color: theme.colors.info }]}>
                     {new Intl.NumberFormat('pt-BR', {
                       style: 'currency',
                       currency: 'BRL',
@@ -919,14 +919,14 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
                 {limitImpactExpanded && (
                   <>
                     <View style={styles.limitImpactRow}>
-                      <Text style={styles.limitImpactLabel}>
+                      <Text style={[styles.limitImpactLabel, { color: theme.colors.text }]}>
                         Ao pagar esta fatura:
                       </Text>
                     </View>
 
                     <View style={styles.limitImpactRow}>
                       <Text style={styles.limitImpactEmoji}>✅</Text>
-                      <Text style={styles.limitImpactValue}>
+                      <Text style={[styles.limitImpactValue, { color: theme.colors.info }]}>
                         {new Intl.NumberFormat('pt-BR', {
                           style: 'currency',
                           currency: 'BRL',
@@ -935,12 +935,12 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
                       </Text>
                     </View>
 
-                    <View style={styles.limitProgressContainer}>
+                    <View style={[styles.limitProgressContainer, { borderTopColor: theme.colors.border }]}>
                       <View style={styles.limitProgressRow}>
-                        <Text style={styles.limitProgressLabel}>
+                        <Text style={[styles.limitProgressLabel, { color: theme.colors.textSecondary }]}>
                           Disponível agora:
                         </Text>
-                        <Text style={styles.limitProgressValue}>
+                        <Text style={[styles.limitProgressValue, { color: theme.colors.text }]}>
                           {new Intl.NumberFormat('pt-BR', {
                             style: 'currency',
                             currency: 'BRL',
@@ -948,16 +948,17 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
                         </Text>
                       </View>
 
-                      <Text style={styles.limitProgressArrow}>↓</Text>
+                      <Text style={[styles.limitProgressArrow, { color: theme.colors.info }]}>↓</Text>
 
                       <View style={styles.limitProgressRow}>
-                        <Text style={styles.limitProgressLabel}>
+                        <Text style={[styles.limitProgressLabel, { color: theme.colors.textSecondary }]}>
                           Após pagamento:
                         </Text>
                         <Text
                           style={[
                             styles.limitProgressValue,
                             styles.limitProgressHighlight,
+                            { color: theme.colors.success },
                           ]}
                         >
                           {new Intl.NumberFormat('pt-BR', {
@@ -1371,10 +1372,10 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   billSummary: {
-    backgroundColor: '#F3E5F5',
     borderRadius: 12,
     padding: 16,
     marginBottom: 20,
+    borderWidth: 1,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -1388,16 +1389,13 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#9C27B0',
   },
   // ✨ MODIFICADO: Estilos do Box Recolhível (Correção UX)
   limitImpactBox: {
-    backgroundColor: '#E3F2FD',
     padding: 12,
     borderRadius: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#90CAF9',
   },
   limitImpactHeader: {
     flexDirection: 'row',
@@ -1407,12 +1405,10 @@ const styles = StyleSheet.create({
   limitImpactTitle: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#1976D2',
   },
   limitImpactQuickValue: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#1976D2',
   },
   limitImpactRow: {
     flexDirection: 'row',
@@ -1422,7 +1418,6 @@ const styles = StyleSheet.create({
   },
   limitImpactLabel: {
     fontSize: 14,
-    color: '#424242',
     fontWeight: '600',
   },
   limitImpactEmoji: {
@@ -1431,14 +1426,12 @@ const styles = StyleSheet.create({
   },
   limitImpactValue: {
     fontSize: 14,
-    color: '#1976D2',
     fontWeight: 'bold',
   },
   limitProgressContainer: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#90CAF9',
   },
   limitProgressRow: {
     flexDirection: 'row',
@@ -1448,20 +1441,16 @@ const styles = StyleSheet.create({
   },
   limitProgressLabel: {
     fontSize: 13,
-    color: '#616161',
   },
   limitProgressValue: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#424242',
   },
   limitProgressHighlight: {
-    color: '#4CAF50',
     fontSize: 16,
   },
   limitProgressArrow: {
     fontSize: 20,
-    color: '#1976D2',
     textAlign: 'center',
     marginVertical: 4,
   },
