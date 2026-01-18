@@ -426,6 +426,18 @@ export default function RecurrencesScreen({ navigation }: any) {
     const nextDate = formatNextDate(item.nextOccurrenceDate);
     const isOverdue = item.nextOccurrenceDate < Date.now() && item.isActive;
 
+    // Calcular data da última ocorrência se tiver limite
+    let lastOccurrenceDate: string | null = null;
+    if (item.maxOccurrences && item.maxOccurrences > 0) {
+      const lastDate = DatabaseService.calculateLastOccurrenceDate(
+        new Date(item.startDate),
+        item.frequency,
+        item.intervalValue,
+        item.maxOccurrences,
+      );
+      lastOccurrenceDate = lastDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
     return (
       <TouchableOpacity
         style={[styles.ruleCard, !item.isActive && styles.ruleCardInactive, { backgroundColor: theme.colors.card }]}
@@ -488,12 +500,21 @@ export default function RecurrencesScreen({ navigation }: any) {
 
         {item.isActive && (
           <View style={styles.nextOccurrenceContainer}>
-            <View style={styles.nextOccurrence}>
-              <Text style={styles.nextLabel}>Próxima:</Text>
-              <Text style={[styles.nextDate, isOverdue && styles.nextDateOverdue]}>
-                {isOverdue && '⚠️ '}
-                {nextDate}
-              </Text>
+            <View style={styles.nextOccurrenceInfo}>
+              <View style={styles.nextOccurrence}>
+                <Text style={styles.nextLabel}>Próxima:</Text>
+                <Text style={[styles.nextDate, isOverdue && styles.nextDateOverdue]}>
+                  {isOverdue && '⚠️ '}
+                  {nextDate}
+                </Text>
+              </View>
+              {lastOccurrenceDate && (
+                <View style={styles.nextOccurrence}>
+                  <Text style={styles.nextLabel}>Última:</Text>
+                  <Text style={styles.lastDate}>{lastOccurrenceDate}</Text>
+                  <Text style={styles.occurrenceBadge}>📊 {item.maxOccurrences}x</Text>
+                </View>
+              )}
             </View>
             
             <TouchableOpacity
@@ -1051,6 +1072,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
   },
+  nextOccurrenceInfo: {
+    flex: 1,
+    gap: 4,
+  },
   nextOccurrence: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1067,6 +1092,20 @@ const styles = StyleSheet.create({
   },
   nextDateOverdue: {
     color: '#F44336',
+  },
+  lastDate: {
+    fontSize: 13,
+    color: '#757575',
+    fontWeight: '600',
+  },
+  occurrenceBadge: {
+    fontSize: 11,
+    color: '#9C27B0',
+    fontWeight: 'bold',
+    backgroundColor: '#F3E5F5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
   earlyProcessButton: {
     backgroundColor: '#2196F3',

@@ -71,6 +71,7 @@ export default function RecurringRuleModal({
   const [loading, setLoading] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [categoriesState, setCategoriesState] = useState<Category[]>(categories);
+  const [transactionCount, setTransactionCount] = useState(0);
 
   React.useEffect(() => {
     setCategoriesState(categories);
@@ -93,8 +94,14 @@ export default function RecurringRuleModal({
       setHasMaxOccurrences(!!rule.maxOccurrences);
       setMaxOccurrences(rule.maxOccurrences ? rule.maxOccurrences.toString() : '');
       setRequireConfirmation(rule.requireConfirmation || false);
+      
+      // Carregar contagem de transações geradas
+      DatabaseService.getRecurrenceTransactionCount(rule.id).then(count => {
+        setTransactionCount(count);
+      });
     } else {
       resetForm();
+      setTransactionCount(0);
     }
   }, [rule, visible, accounts, creditCards]);
 
@@ -601,21 +608,36 @@ export default function RecurringRuleModal({
         </View>
 
         {rule && (
-          <View style={[styles.infoBox, { backgroundColor: theme.colors.primaryLight }]}>
-            <Text style={styles.infoText}>
+          <View style={[styles.infoBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.primary }]}>
+            <Text style={[styles.infoText, { color: theme.colors.primary }]}>
               📅 Início: {new Date(rule.startDate).toLocaleDateString('pt-BR')}
             </Text>
-            <Text style={styles.infoText}>
+            <Text style={[styles.infoText, { color: theme.colors.primary }]}>
               📅 Próxima: {new Date(rule.nextOccurrenceDate).toLocaleDateString('pt-BR')}
             </Text>
-            <Text style={styles.infoText}>
+            {rule.maxOccurrences && rule.maxOccurrences > 0 && (
+              <>
+                <Text style={[styles.infoText, { color: theme.colors.primary }]}>
+                  📅 Última: {DatabaseService.calculateLastOccurrenceDate(
+                    new Date(rule.startDate),
+                    rule.frequency,
+                    rule.intervalValue,
+                    rule.maxOccurrences,
+                  ).toLocaleDateString('pt-BR')}
+                </Text>
+                <Text style={[styles.infoText, { color: theme.colors.primary }]}>
+                  📊 Ocorrências: {transactionCount}/{rule.maxOccurrences}
+                </Text>
+              </>
+            )}
+            <Text style={[styles.infoText, { color: theme.colors.primary }]}>
               🔄 {rule.getFrequencyLabel()}
             </Text>
-            <Text style={styles.infoText}>
+            <Text style={[styles.infoText, { color: theme.colors.primary }]}>
               {rule.isCardRecurrence ? '💳 Lançamento em cartão' : '🏦 Lançamento em conta'}
             </Text>
             {rule.requireConfirmation && (
-              <Text style={styles.infoText}>
+              <Text style={[styles.infoText, { color: theme.colors.primary }]}>
                 ✏️ Confirmação obrigatória
               </Text>
             )}
@@ -780,13 +802,12 @@ const styles = StyleSheet.create({
   infoBox: {
     marginTop: Spacing.lg,
     padding: Spacing.md,
-    backgroundColor: Colors.primaryLight,
     borderRadius: BorderRadius.sm,
+    borderWidth: 1,
     gap: Spacing.xs,
   },
   infoText: {
     fontSize: FontSizes.sm,
-    color: Colors.primary,
     fontWeight: FontWeights.medium,
   },
   dateSelector: {

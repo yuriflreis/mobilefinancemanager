@@ -10,6 +10,7 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
 import { ToastService } from '../services/ToastService';
@@ -313,13 +314,6 @@ export default function TransactionsScreen({ navigation }: any) {
   };
 
   const handleApplyPeriod = () => {
-    const daysDiff = getDaysDifference(tempStartDate, tempEndDate);
-
-    if (daysDiff > 31) {
-      Alert.alert('Período inválido', 'O período máximo é de 31 dias');
-      return;
-    }
-
     if (tempStartDate > tempEndDate) {
       Alert.alert(
         'Período inválido',
@@ -869,7 +863,6 @@ export default function TransactionsScreen({ navigation }: any) {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: 10 }}
             >
-              <Text style={styles.periodWarning}>⚠️ Período máximo: 31 dias</Text>
 
             {/* Botões rápidos */}
             <Text style={[styles.label, { color: theme.colors.text }]}>Períodos Rápidos</Text>
@@ -903,58 +896,46 @@ export default function TransactionsScreen({ navigation }: any) {
             {/* Mês Fechado */}
             <Text style={[styles.label, { color: theme.colors.text }]}>Mês Fechado</Text>
             <View style={styles.monthSelector}>
-              <View style={styles.monthSelectorRow}>
-                <View style={styles.selectGroup}>
+              <View style={styles.pickersRow}>
+                <View style={styles.pickerContainer}>
                   <Text style={[styles.selectLabel, { color: theme.colors.textSecondary }]}>Mês</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll}>
-                    {[
-                      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
-                      'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
-                    ].map((month, index) => (
-                      <TouchableOpacity
-                        key={index}
-                        style={[
-                          styles.monthChip,
-                          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                          selectedMonth === index && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
-                        ]}
-                        onPress={() => setSelectedMonth(index)}
-                      >
-                        <Text style={[
-                          styles.monthChipText,
-                          { color: theme.colors.text },
-                          selectedMonth === index && { color: theme.colors.primary, fontWeight: 'bold' }
-                        ]}>
-                          {month}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                  <View style={[styles.pickerWrapper, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                    <Picker
+                      selectedValue={selectedMonth}
+                      onValueChange={(value) => setSelectedMonth(value)}
+                      style={[styles.picker, { color: theme.colors.text }]}
+                      dropdownIconColor={theme.colors.text}
+                    >
+                      <Picker.Item label="Janeiro" value={0} />
+                      <Picker.Item label="Fevereiro" value={1} />
+                      <Picker.Item label="Março" value={2} />
+                      <Picker.Item label="Abril" value={3} />
+                      <Picker.Item label="Maio" value={4} />
+                      <Picker.Item label="Junho" value={5} />
+                      <Picker.Item label="Julho" value={6} />
+                      <Picker.Item label="Agosto" value={7} />
+                      <Picker.Item label="Setembro" value={8} />
+                      <Picker.Item label="Outubro" value={9} />
+                      <Picker.Item label="Novembro" value={10} />
+                      <Picker.Item label="Dezembro" value={11} />
+                    </Picker>
+                  </View>
                 </View>
                 
-                <View style={styles.selectGroup}>
+                <View style={styles.pickerContainer}>
                   <Text style={[styles.selectLabel, { color: theme.colors.textSecondary }]}>Ano</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
-                    {[2022, 2023, 2024, 2025].map((year) => (
-                      <TouchableOpacity
-                        key={year}
-                        style={[
-                          styles.yearChip,
-                          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                          selectedYear === year && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '20' }
-                        ]}
-                        onPress={() => setSelectedYear(year)}
-                      >
-                        <Text style={[
-                          styles.yearChipText,
-                          { color: theme.colors.text },
-                          selectedYear === year && { color: theme.colors.primary, fontWeight: 'bold' }
-                        ]}>
-                          {year}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                  <View style={[styles.pickerWrapper, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                    <Picker
+                      selectedValue={selectedYear}
+                      onValueChange={(value) => setSelectedYear(value)}
+                      style={[styles.picker, { color: theme.colors.text }]}
+                      dropdownIconColor={theme.colors.text}
+                    >
+                      {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 4 + i).map((year) => (
+                        <Picker.Item key={year} label={String(year)} value={year} />
+                      ))}
+                    </Picker>
+                  </View>
                 </View>
               </View>
               
@@ -968,19 +949,12 @@ export default function TransactionsScreen({ navigation }: any) {
 
             {/* Seleção personalizada - SIMPLIFICADA */}
             <Text style={[styles.label, { color: theme.colors.text }]}>Período Personalizado</Text>
-            <View style={[
-              styles.customPeriodInfo,
-              getDaysDifference(tempStartDate, tempEndDate) > 31 && styles.customPeriodInfoError
-            ]}>
+            <View style={styles.customPeriodInfo}>
               <Text style={[styles.customPeriodText, { color: theme.colors.textSecondary }]}>
                 {formatDateFull(tempStartDate)} até {formatDateFull(tempEndDate)}
               </Text>
-              <Text style={[
-                styles.customPeriodDays,
-                { color: getDaysDifference(tempStartDate, tempEndDate) > 31 ? '#F44336' : theme.colors.primary }
-              ]}>
+              <Text style={[styles.customPeriodDays, { color: theme.colors.primary }]}>
                 {getDaysDifference(tempStartDate, tempEndDate)} dias
-                {getDaysDifference(tempStartDate, tempEndDate) > 31 && ' ❌'}
               </Text>
             </View>
             </ScrollView>
@@ -1666,15 +1640,7 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '90%',
   },
-  periodWarning: {
-    fontSize: 12,
-    color: '#FF9800',
-    backgroundColor: '#FFF3E0',
-    padding: 10,
-    borderRadius: 8,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
+
   quickPeriodButtons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1704,44 +1670,26 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 12,
   },
-  monthSelectorRow: {
+  pickersRow: {
+    flexDirection: 'row',
     gap: 12,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  selectGroup: {
-    gap: 8,
+  pickerContainer: {
+    flex: 1,
   },
   selectLabel: {
     fontSize: 13,
     fontWeight: '600',
+    marginBottom: 6,
   },
-  monthScroll: {
-    marginBottom: 4,
-  },
-  monthChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  pickerWrapper: {
+    borderWidth: 1,
     borderRadius: 8,
-    borderWidth: 2,
-    marginRight: 8,
+    overflow: 'hidden',
   },
-  monthChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  yearScroll: {
-    marginBottom: 4,
-  },
-  yearChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 2,
-    marginRight: 8,
-  },
-  yearChipText: {
-    fontSize: 14,
-    fontWeight: '600',
+  picker: {
+    height: 50,
   },
   applyMonthButton: {
     paddingVertical: 12,
@@ -1759,9 +1707,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 12,
     alignItems: 'center',
-  },
-  customPeriodInfoError: {
-    backgroundColor: '#FFEBEE',
   },
   customPeriodText: {
     fontSize: 13,

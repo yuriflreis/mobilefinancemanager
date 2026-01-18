@@ -1793,6 +1793,20 @@ export const DatabaseService = {
       });
 
       console.log(`✅ Transação recorrente confirmada e criada: ${rule.name}`);
+
+      // Verificar se atingiu o limite de ocorrências e finalizar
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        const totalTransactions = await database
+          .get<Transaction>('transactions')
+          .query(Q.where('recurrence_rule_id', ruleId))
+          .fetchCount();
+
+        if (totalTransactions >= rule.maxOccurrences) {
+          console.log(`✅ Recorrência "${rule.name}" finalizada: ${totalTransactions}/${rule.maxOccurrences} ocorrências`);
+          await this.deleteRecurringRule(ruleId);
+        }
+      }
+
       return transaction;
     } catch (error) {
       console.error('❌ Error confirming and processing rule:', error);
@@ -1891,6 +1905,45 @@ export const DatabaseService = {
         rule.syncStatus = 1;
       });
     });
+  },
+
+  /**
+   * Calcula a data da última ocorrência de uma recorrência com limite
+   * @param startDate - Data de início
+   * @param frequency - Frequência (1=daily, 2=weekly, 3=monthly, 4=yearly)
+   * @param intervalValue - Intervalo entre ocorrências
+   * @param maxOccurrences - Número máximo de ocorrências
+   * @returns Data da última ocorrência
+   */
+  calculateLastOccurrenceDate(
+    startDate: Date,
+    frequency: number,
+    intervalValue: number,
+    maxOccurrences: number,
+  ): Date {
+    let lastDate = new Date(startDate);
+
+    // Aplicar (maxOccurrences - 1) vezes o cálculo de próxima ocorrência
+    for (let i = 1; i < maxOccurrences; i++) {
+      lastDate = this.calculateNextOccurrence(lastDate, frequency, intervalValue);
+    }
+
+    return lastDate;
+  },
+
+  /**
+   * Conta quantas transações já foram geradas para uma recorrência
+   */
+  async getRecurrenceTransactionCount(ruleId: string): Promise<number> {
+    try {
+      return await database
+        .get<Transaction>('transactions')
+        .query(Q.where('recurrence_rule_id', ruleId))
+        .fetchCount();
+    } catch (error) {
+      console.error('❌ Error counting recurrence transactions:', error);
+      return 0;
+    }
   },
 
   /**
@@ -2019,6 +2072,20 @@ export const DatabaseService = {
       });
 
       console.log(`✅ Transação recorrente criada: ${rule.name}`);
+
+      // Verificar se atingiu o limite de ocorrências e finalizar
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        const totalTransactions = await database
+          .get<Transaction>('transactions')
+          .query(Q.where('recurrence_rule_id', ruleId))
+          .fetchCount();
+
+        if (totalTransactions >= rule.maxOccurrences) {
+          console.log(`✅ Recorrência "${rule.name}" finalizada: ${totalTransactions}/${rule.maxOccurrences} ocorrências`);
+          await this.deleteRecurringRule(ruleId);
+        }
+      }
+
       return transaction;
     } catch (error) {
       console.error('❌ Error processing recurring rule:', error);
@@ -2090,6 +2157,20 @@ export const DatabaseService = {
       });
 
       console.log(`✅ Transação recorrente antecipada: ${rule.name}`);
+
+      // Verificar se atingiu o limite de ocorrências e finalizar
+      if (rule.maxOccurrences && rule.maxOccurrences > 0) {
+        const totalTransactions = await database
+          .get<Transaction>('transactions')
+          .query(Q.where('recurrence_rule_id', rule.id))
+          .fetchCount();
+
+        if (totalTransactions >= rule.maxOccurrences) {
+          console.log(`✅ Recorrência "${rule.name}" finalizada: ${totalTransactions}/${rule.maxOccurrences} ocorrências`);
+          await this.deleteRecurringRule(rule.id);
+        }
+      }
+
       return transaction;
     } catch (error) {
       console.error('❌ Error processing early recurrence:', error);
