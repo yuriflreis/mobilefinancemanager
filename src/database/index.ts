@@ -554,6 +554,7 @@ export const DatabaseService = {
       description?: string;
       transactionDate?: Date;
       bankDate?: Date | null;
+      attachmentPath?: string;
     },
   ): Promise<Transaction> {
     if (
@@ -605,6 +606,9 @@ export const DatabaseService = {
             // @ts-ignore - limpar campo opcional
             transaction.bankDate = undefined;
           }
+        }
+        if (updates.attachmentPath !== undefined) {
+          transaction.attachmentPath = updates.attachmentPath || undefined;
         }
         transaction.syncStatus = 1;
       });
@@ -4121,6 +4125,7 @@ export const DatabaseService = {
             txn.bankDate = txnData.bankDate;
             txn.installmentNumber = txnData.installmentNumber;
             txn.totalInstallments = txnData.totalInstallments;
+            txn.attachmentPath = txnData.attachmentPath;
             txn.syncStatus = 1;
           });
         }

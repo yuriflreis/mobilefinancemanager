@@ -578,6 +578,18 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   };
 
   // Filtrar faturas baseado no filtro selecionado
+  const sortedBillTransactions = React.useMemo(() => {
+    const recent = billTransactions
+      .filter(t => !t.isInstallment || t.installmentNumber === 1)
+      .sort((a, b) => b.transactionDate - a.transactionDate);
+
+    const fromPrevious = billTransactions
+      .filter(t => t.isInstallment && (t.installmentNumber ?? 0) > 1)
+      .sort((a, b) => b.transactionDate - a.transactionDate);
+
+    return [...recent, ...fromPrevious];
+  }, [billTransactions]);
+
   const filteredBills = React.useMemo(() => {
     if (billFilter === 'open') {
       // Abertas: status 1 (aberta), 2 (fechada), 4 (vencida) - tudo exceto 3 (paga)
@@ -977,9 +989,9 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
               Transações ({billTransactions.length})
             </Text>
 
-            {billTransactions.length > 0 ? (
+            {sortedBillTransactions.length > 0 ? (
               <FlatList
-                data={billTransactions}
+                data={sortedBillTransactions}
                 keyExtractor={item => item.id}
                 renderItem={renderTransaction}
                 style={styles.transactionsList}

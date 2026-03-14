@@ -8,6 +8,8 @@ import {
   Alert,
   Switch,
   Platform,
+  Image,
+  ActionSheetIOS,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { DatabaseService } from '../database';
@@ -17,6 +19,7 @@ import type { Category } from '../database/models/Category';
 import { TransactionType, CategoryType } from '../constants/enums';
 import { Colors, Spacing, BorderRadius, FontSizes, FontWeights } from '../constants/themes';
 import { ToastService } from '../services/ToastService';
+import AttachmentService from '../services/AttachmentService';
 import { useTheme } from '../hooks/useTheme';
 import BaseModal from './common/BaseModal';
 import { CategoryDropdown } from './common';
@@ -25,6 +28,7 @@ import FormInput from './common/FormInput';
 import MoneyInput from './common/MoneyInput';
 import FormButtons from './common/FormButtons';
 import CategoryModal from './CategoryModal';
+import AttachmentViewer from './AttachmentViewer';
 
 interface TransactionModalProps {
   visible: boolean;
@@ -54,6 +58,9 @@ export default function TransactionModal({
   const [showBankDate, setShowBankDate] = useState(false);
   const [bankDate, setBankDate] = useState<Date | null>(null);
   const [showBankDatePicker, setShowBankDatePicker] = useState(false);
+  const [attachmentPath, setAttachmentPath] = useState<string | null>(null);
+  const [attachmentLoading, setAttachmentLoading] = useState(false);
+  const [showAttachmentViewer, setShowAttachmentViewer] = useState(false);
 
   React.useEffect(() => {
     if (transaction) {
@@ -70,6 +77,8 @@ export default function TransactionModal({
         setShowBankDate(false);
         setBankDate(null);
       }
+      // Carregar anexo se existir
+      setAttachmentPath(transaction.attachmentPath || null);
     } else {
       resetForm();
     }
@@ -84,6 +93,9 @@ export default function TransactionModal({
     setShowBankDate(false);
     setBankDate(null);
     setShowBankDatePicker(false);
+    setAttachmentPath(null);
+    setAttachmentLoading(false);
+    setShowAttachmentViewer(false);
   }, [accounts]);
 
   const getFilteredCategories = useCallback(() => {
@@ -120,12 +132,18 @@ export default function TransactionModal({
     try {
       setLoading(true);
 
+      // Se mudou o anexo, excluir o antigo
+      if (transaction.attachmentPath && transaction.attachmentPath !== attachmentPath) {
+        await AttachmentService.deleteAttachment(transaction.attachmentPath);
+      }
+
       await DatabaseService.updateTransaction(transaction.id, {
         accountId: selectedAccount,
         categoryId: selectedCategory || undefined,
         amount: amount, // CORRIGIDO: usar direto
         description: description.trim(),
         bankDate: showBankDate ? bankDate : null,
+        attachmentPath: attachmentPath || undefined,
       });
 
       ToastService.success('Transação atualizada!');
@@ -191,6 +209,91 @@ export default function TransactionModal({
   const handleCategoryModalClose = useCallback(() => {
     setShowCategoryModal(false);
   }, []);
+
+  // ===== FUNÇÕES DE ANEXO =====
+  const handleAttachmentPress = useCallback(() => {
+    const options = ['Tirar Foto', 'Escolher da Galeria', 'Cancelar'];
+    const cancelButtonIndex = 2;
+
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options,
+          cancelButtonIndex,
+        },
+        async (buttonIndex) => {
+          if (buttonIndex === 0) {
+            await handleTakePhoto();
+          } else if (buttonIndex === 1) {
+            await handlePickFromGallery();
+          }
+        },
+      );
+    } else {
+      // Android: usar Alert como fallback
+      Alert.alert(
+        '📎 Anexar Comprovante',
+        'Escolha uma opção',
+        [
+          { text: 'Tirar Foto', onPress: handleTakePhoto },
+          { text: 'Escolher da Galeria', onPress: handlePickFromGallery },
+          { text: 'Cancelar', style: 'cancel' },
+        ],
+      );
+    }
+  }, []);
+
+  const handleTakePhoto = useCallback(async () => {
+    setAttachmentLoading(true);
+    try {
+      const filePath = await AttachmentService.takePhoto();
+      if (filePath) {
+        setAttachmentPath(filePath);
+        ToastService.success('Foto anexada!');
+      }
+    } catch (error) {
+      console.error('❌ Erro ao tirar foto:', error);
+    } finally {
+      setAttachmentLoading(false);
+    }
+  }, []);
+
+  const handlePickFromGallery = useCallback(async () => {
+    setAttachmentLoading(true);
+    try {
+      const filePath = await AttachmentService.pickFromGallery();
+      if (filePath) {
+        setAttachmentPath(filePath);
+        ToastService.success('Imagem anexada!');
+      }
+    } catch (error) {
+      console.error('❌ Erro ao selecionar imagem:', error);
+    } finally {
+      setAttachmentLoading(false);
+    }
+  }, []);
+
+  const handleRemoveAttachment = useCallback(() => {
+    Alert.alert(
+      'Remover Comprovante',
+      'Deseja remover o comprovante anexado?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: async () => {
+            // Se for um novo anexo (não salvo ainda), excluir arquivo
+            if (attachmentPath && transaction?.attachmentPath !== attachmentPath) {
+              await AttachmentService.deleteAttachment(attachmentPath);
+            }
+            setAttachmentPath(null);
+            ToastService.info('Comprovante removido');
+          },
+        },
+      ],
+    );
+  }, [attachmentPath, transaction]);
 
   // ✅ NOVO: Calcular impacto no saldo
   const calculateBalanceImpact = useCallback(() => {
@@ -360,6 +463,52 @@ export default function TransactionModal({
         numberOfLines={3}
       />
 
+      {/* ===== SEÇÃO DE ANEXO ===== */}
+      <View style={styles.attachmentSection}>
+        <Text style={[styles.label, { color: theme.colors.text, marginTop: 0 }]}>📎 Comprovante</Text>
+        
+        {attachmentPath ? (
+          <View style={styles.attachmentPreview}>
+            <TouchableOpacity onPress={() => setShowAttachmentViewer(true)}>
+              <Image
+                source={{ uri: AttachmentService.getFullPath(attachmentPath) }}
+                style={styles.attachmentImage}
+                resizeMode="cover"
+              />
+              <View style={styles.tapToViewHint}>
+                <Text style={styles.tapToViewText}>🔍 Toque para ampliar</Text>
+              </View>
+            </TouchableOpacity>
+            <View style={styles.attachmentActions}>
+              <TouchableOpacity
+                style={[styles.attachmentButton, styles.attachmentButtonChange]}
+                onPress={handleAttachmentPress}
+                disabled={attachmentLoading}
+              >
+                <Text style={styles.attachmentButtonText}>🔄 Trocar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.attachmentButton, styles.attachmentButtonRemove]}
+                onPress={handleRemoveAttachment}
+                disabled={attachmentLoading}
+              >
+                <Text style={styles.attachmentButtonText}>🗑️ Remover</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.attachButton, { borderColor: theme.colors.primary }]}
+            onPress={handleAttachmentPress}
+            disabled={attachmentLoading}
+          >
+            <Text style={[styles.attachButtonText, { color: theme.colors.primary }]}>
+              {attachmentLoading ? '⏳ Processando...' : '📷 Anexar Comprovante'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       <Text style={[styles.info, { color: theme.colors.textSecondary, backgroundColor: theme.colors.background }]}>
         📅 Data: {transaction.formattedDate}
       </Text>
@@ -429,6 +578,12 @@ export default function TransactionModal({
         onClose={handleCategoryModalClose}
         onSave={onSave}
         onCategoryCreated={handleCategoryCreated}
+      />
+
+      <AttachmentViewer
+        visible={showAttachmentViewer}
+        attachmentPath={attachmentPath}
+        onClose={() => setShowAttachmentViewer(false)}
       />
     </BaseModal>
   );
@@ -556,5 +711,74 @@ const styles = StyleSheet.create({
   dateButtonText: {
     fontSize: FontSizes.md,
     fontWeight: FontWeights.medium,
+  },
+  // ===== ESTILOS DE ANEXO =====
+  attachmentSection: {
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderStyle: 'dashed',
+  },
+  attachButton: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachButtonText: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.semibold,
+  },
+  attachmentPreview: {
+    alignItems: 'center',
+  },
+  attachmentImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: BorderRadius.md,
+    backgroundColor: '#F5F5F5',
+  },
+  attachmentActions: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  attachmentButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    alignItems: 'center',
+  },
+  attachmentButtonChange: {
+    backgroundColor: '#2196F3',
+  },
+  attachmentButtonRemove: {
+    backgroundColor: '#F44336',
+  },
+  attachmentButtonText: {
+    color: Colors.white,
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+  },
+  tapToViewHint: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    paddingVertical: Spacing.xs,
+    borderBottomLeftRadius: BorderRadius.md,
+    borderBottomRightRadius: BorderRadius.md,
+  },
+  tapToViewText: {
+    color: Colors.white,
+    fontSize: FontSizes.xs,
+    textAlign: 'center',
   },
 });

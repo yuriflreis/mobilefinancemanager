@@ -26,6 +26,7 @@ export default class Transaction extends Model {
   @field('recurrence_rule_id') recurrenceRuleId?: string;
   @field('installment_number') installmentNumber?: number; // NOVO: Número da parcela (ex: 1, 2, 3...)
   @field('total_installments') totalInstallments?: number; // NOVO: Total de parcelas (ex: 12)
+  @field('attachment_path') attachmentPath?: string; // Caminho do comprovante anexado
   @field('sync_status') syncStatus!: number;
 
   @readonly @date('created_at') createdAt!: Date;
@@ -107,5 +108,9 @@ export default class Transaction extends Model {
   get installmentLabel(): string {
     if (!this.isInstallment) return '';
     return `${this.installmentNumber}/${this.totalInstallments}`;
+  }
+
+  get hasAttachment(): boolean {
+    return !!this.attachmentPath;
   }
 }

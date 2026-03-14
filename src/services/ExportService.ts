@@ -596,6 +596,7 @@ export const ExportService = {
             recurrenceId: t.recurrenceId,
             installmentNumber: t.installmentNumber,
             totalInstallments: t.totalInstallments,
+            attachmentPath: t.attachmentPath,
           })),
           goals: goals.map(g => ({
             id: g.id,

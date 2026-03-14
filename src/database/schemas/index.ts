@@ -2,7 +2,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schemas = appSchema({
-  version: 16, // Incrementada para campo bank_date em transactions
+  version: 17, // Incrementada para campo attachment_path em transactions
   tables: [
     // Users table
     tableSchema({
@@ -169,6 +169,8 @@ export const schemas = appSchema({
           type: 'number',
           isOptional: true,
         },
+        // Caminho do comprovante anexado (foto)
+        { name: 'attachment_path', type: 'string', isOptional: true },
         { name: 'sync_status', type: 'number' },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },
