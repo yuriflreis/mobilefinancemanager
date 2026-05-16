@@ -77,8 +77,11 @@ export interface Theme {
     accentLight: string;
     success: string;
     danger: string;
+    error: string;
     warning: string;
+    warningLight: string;
     info: string;
+    successLight: string;
     income: string;
     expense: string;
     transfer: string;
@@ -108,8 +111,11 @@ export const lightTheme: Theme = {
     accent: '#1976D2',
     accentLight: '#64B5F6',
     success: '#4CAF50',
+    successLight: '#C8E6C9',
     danger: '#F44336',
+    error: '#F44336',
     warning: '#FF9800',
+    warningLight: '#FFE0B2',
     info: '#2196F3',
     income: '#4CAF50',
     expense: '#F44336',
@@ -140,8 +146,11 @@ export const darkTheme: Theme = {
     accent: '#64B5F6',
     accentLight: '#90CAF9',
     success: '#66BB6A',
+    successLight: '#1B5E20',
     danger: '#EF5350',
+    error: '#EF5350',
     warning: '#FFA726',
+    warningLight: '#E65100',
     info: '#42A5F5',
     income: '#66BB6A',
     expense: '#EF5350',

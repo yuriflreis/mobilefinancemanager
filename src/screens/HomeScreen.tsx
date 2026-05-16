@@ -105,7 +105,9 @@ export default function HomeScreen({ navigation }: any) {
             resizeMode="contain"
           />
           <Text style={styles.title}>Ta no Bolso</Text>
-          <Text style={styles.subtitle}>Bem-vindo!</Text>
+          <Text style={styles.subtitle}>
+            {user?.name ? `Bem-vindo, ${user.name.split(' ')[0]}!` : 'Bem-vindo!'}
+          </Text>
         </View>
 
         {loading ? (

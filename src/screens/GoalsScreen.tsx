@@ -46,7 +46,6 @@ export default function GoalsScreen({ navigation }: any) {
       const prefs = await PreferencesService.getNotificationPreferences();
       
       if (!prefs.goalNotifications) {
-        console.log('🔕 Notificações de metas desativadas pelo usuário');
         return;
       }
 
@@ -58,9 +57,6 @@ export default function GoalsScreen({ navigation }: any) {
       goalsToNotify.forEach(goal => {
         const deadline = new Date(goal.endDate);
         
-        console.log(
-          `🔔 Agendando notificação para meta "${goal.name}" que expira em ${deadline.toLocaleDateString()}`,
-        );
 
         NotificationService.scheduleGoalDeadline(
           goal.id,
@@ -70,7 +66,6 @@ export default function GoalsScreen({ navigation }: any) {
       });
 
       if (goalsToNotify.length > 0) {
-        console.log(`✅ ${goalsToNotify.length} notificações de metas agendadas`);
       }
     } catch (error) {
       console.error('❌ Erro ao agendar notificações de metas:', error);
@@ -101,7 +96,6 @@ export default function GoalsScreen({ navigation }: any) {
       // 🔔 Agendar notificações para metas ativas (verifica preferências)
       await scheduleNotificationsForGoals(userGoals);
 
-      console.log(`🎯 ${userGoals.length} metas carregadas`);
     } catch (error) {
       console.error('❌ Erro ao carregar metas:', error);
       Alert.alert('Erro', 'Não foi possível carregar as metas');
@@ -125,7 +119,6 @@ export default function GoalsScreen({ navigation }: any) {
               
               // 🔔 Cancelar notificação ao excluir meta
               NotificationService.cancelGoalNotification(goalId);
-              console.log(`🔔 Notificação cancelada para meta ${goalId}`);
               
               await loadData();
               Alert.alert('✅ Sucesso', 'Meta excluída!');

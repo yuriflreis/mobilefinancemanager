@@ -305,7 +305,6 @@ export default function CreditCardsScreen({ navigation }: any) {
       );
       setCreditCards(userCreditCards);
 
-      console.log(`💳 ${userCreditCards.length} cartões carregados`);
 
       // Processar faturas automaticamente
       try {

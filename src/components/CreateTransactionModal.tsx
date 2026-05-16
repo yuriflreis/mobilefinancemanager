@@ -39,7 +39,7 @@ export default function CreateTransactionModal({
   userId,
   initialType = TransactionType.EXPENSE,
 }: CreateTransactionModalProps) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [transactionType, setTransactionType] = useState<TransactionType>(initialType);
@@ -302,8 +302,8 @@ export default function CreateTransactionModal({
             styles.impactBox,
             {
               backgroundColor: balanceImpact.willBeNegative
-                ? (theme.isDark ? '#4A1C1C' : '#FFEBEE')
-                : (theme.isDark ? '#1B3A2F' : '#E8F5E9'),
+                ? (isDark ? '#4A1C1C' : '#FFEBEE')
+                : (isDark ? '#1B3A2F' : '#E8F5E9'),
               borderColor: balanceImpact.willBeNegative ? '#F44336' : '#4CAF50',
             },
           ]}
@@ -341,7 +341,7 @@ export default function CreateTransactionModal({
             </Text>
           </View>
           {balanceImpact.willBeNegative && (
-            <View style={[styles.warningBox, { backgroundColor: theme.isDark ? '#3D1F1F' : '#FFF' }]}>
+            <View style={[styles.warningBox, { backgroundColor: isDark ? '#3D1F1F' : '#FFF' }]}>
               <Text style={styles.warningText}>
                 ⚠️ A conta ficará negativa!
               </Text>

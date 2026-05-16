@@ -127,10 +127,6 @@ export default function CreditCardDashboardScreen({ route, navigation }: any) {
       const dashboardStats = await calculateStats(recentTransactions, cardBills, currentMonthTxs);
       setStats(dashboardStats);
 
-      console.log('📊 Dashboard carregado:', {
-        transactions: recentTransactions.length,
-        bills: cardBills.length,
-      });
     } catch (error) {
       console.error('❌ Erro ao carregar dashboard:', error);
     } finally {

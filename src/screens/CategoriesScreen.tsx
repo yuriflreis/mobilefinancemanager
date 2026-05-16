@@ -39,24 +39,14 @@ export default function CategoriesScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      // Verificar se existe usuário, se não criar um padrão
-      let currentUser = await DatabaseService.getCurrentUser();
-      
-      if (!currentUser) {
-        currentUser = await DatabaseService.createUser({
-          email: 'usuario@exemplo.com',
-          name: 'Usuário Padrão',
-          currency: 'BRL',
-        });
-        console.log('✅ Usuário criado:', currentUser.name);
-      }
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) return;
 
       setUser(currentUser);
 
       const userCategories = await DatabaseService.getUserCategories(currentUser.id);
       setCategories(userCategories);
 
-      console.log(`📂 ${userCategories.length} categorias carregadas`);
     } catch (error) {
       console.error('❌ Erro ao carregar categorias:', error);
       Alert.alert('Erro', 'Não foi possível carregar as categorias');

@@ -51,15 +51,8 @@ export default function ReportsScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      let currentUser = await DatabaseService.getCurrentUser();
-
-      if (!currentUser) {
-        currentUser = await DatabaseService.createUser({
-          email: 'usuario@exemplo.com',
-          name: 'Usuário Padrão',
-          currency: 'BRL',
-        });
-      }
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) return;
 
       setUser(currentUser);
 
@@ -111,7 +104,6 @@ export default function ReportsScreen({ navigation }: any) {
       const balanceEvo = await DatabaseService.getBalanceEvolution(currentUser.id, 6);
       setBalanceEvolution(balanceEvo);
 
-      console.log('📊 Relatórios carregados');
     } catch (error) {
       console.error('❌ Erro ao carregar relatórios:', error);
       Alert.alert('Erro', 'Não foi possível carregar os relatórios');

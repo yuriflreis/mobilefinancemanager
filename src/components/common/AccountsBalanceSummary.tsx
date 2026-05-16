@@ -114,6 +114,13 @@ export default function AccountsBalanceSummary({
 
       {isExpanded && (
         <View style={[styles.body, { borderTopColor: theme.colors.border }]}>
+          {activeAccounts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                Nenhuma conta ativa. Toque em Contas para adicionar.
+              </Text>
+            </View>
+          ) : null}
           {activeAccounts.map((account) => (
             <TouchableOpacity
               key={account.id}
@@ -252,5 +259,13 @@ const styles = StyleSheet.create({
   warningIcon: {
     fontSize: 16,
     marginLeft: Spacing.xs,
+  },
+  emptyState: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  emptyText: {
+    fontSize: FontSizes.sm,
+    textAlign: 'center',
   },
 });

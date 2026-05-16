@@ -4,8 +4,10 @@ import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
 import LockScreen from './src/screens/LockScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import NotificationService from './src/services/NotificationService';
 import AuthService from './src/services/AuthService';
+import { DatabaseService } from './src/database';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 
 // Forçar locale pt-BR
@@ -21,27 +23,27 @@ if (Platform.OS === 'android') {
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLocked, setIsLocked] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
-    const setupNotifications = async () => {
-      NotificationService.configure();
-      await NotificationService.requestPermissions();
-      await NotificationService.checkAndRequestAlarmPermission();
-    };
-    
-    setupNotifications();
+    NotificationService.configure();
   }, []);
 
   useEffect(() => {
-    checkAuthStatus();
+    checkInitialState();
   }, []);
 
-  const checkAuthStatus = async () => {
+  const checkInitialState = async () => {
     try {
-      const config = await AuthService.getAuthConfig();
-      setIsLocked(config.isEnabled && config.hasPin);
+      const [config, user] = await Promise.all([
+        AuthService.getAuthConfig(),
+        DatabaseService.getCurrentUser(),
+      ]);
+      setNeedsOnboarding(!user);
+      setIsLocked(!!user && config.isEnabled && config.hasPin);
     } catch (error) {
+      setNeedsOnboarding(false);
       setIsLocked(false);
     } finally {
       setCheckingAuth(false);
@@ -52,12 +54,26 @@ export default function App() {
     setIsLoading(false);
   };
 
+  const handleOnboardingComplete = () => {
+    setNeedsOnboarding(false);
+  };
+
   const handleUnlock = () => {
     setIsLocked(false);
   };
 
   if (isLoading || checkingAuth) {
     return <SplashScreen onFinish={handleFinishLoading} />;
+  }
+
+  if (needsOnboarding) {
+    return (
+      <ThemeProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#0fc473" />
+        <OnboardingScreen onComplete={handleOnboardingComplete} />
+        <Toast />
+      </ThemeProvider>
+    );
   }
 
   if (isLocked) {
@@ -76,7 +92,7 @@ export default function App() {
       <SafeAreaView style={styles.container}>
         <AppNavigator />
       </SafeAreaView>
-      
+
       <Toast />
     </ThemeProvider>
   );

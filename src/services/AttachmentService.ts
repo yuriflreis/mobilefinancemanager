@@ -257,7 +257,6 @@ const AttachmentService = {
       }
 
       if (removedCount > 0) {
-        console.log(`🧹 ${removedCount} attachments órfãos removidos`);
       }
 
       return removedCount;

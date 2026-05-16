@@ -1,5 +1,6 @@
 import ReactNativeBiometrics, { BiometryTypes } from 'react-native-biometrics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import SHA256 from 'crypto-js/sha256';
 
 const rnBiometrics = new ReactNativeBiometrics();
 
@@ -72,7 +73,8 @@ const AuthService = {
 
   async setPin(pin: string): Promise<boolean> {
     try {
-      await AsyncStorage.setItem(STORAGE_KEYS.PIN_CODE, pin);
+      const hash = SHA256(pin).toString();
+      await AsyncStorage.setItem(STORAGE_KEYS.PIN_CODE, hash);
       return true;
     } catch (error) {
       console.error('Erro ao salvar PIN:', error);
@@ -83,6 +85,11 @@ const AuthService = {
   async verifyPin(pin: string): Promise<boolean> {
     try {
       const storedPin = await AsyncStorage.getItem(STORAGE_KEYS.PIN_CODE);
+      if (!storedPin) return false;
+      // Suporte à migração: PINs antigos (texto puro) têm menos de 64 chars
+      if (storedPin.length === 64) {
+        return SHA256(pin).toString() === storedPin;
+      }
       return storedPin === pin;
     } catch (error) {
       console.error('Erro ao verificar PIN:', error);

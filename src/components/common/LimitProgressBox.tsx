@@ -14,7 +14,7 @@ export default function LimitProgressBox({
   total,
   currentPurchase = 0,
 }: LimitProgressBoxProps) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   const getUsedAmount = (): number => {
     if (total === 0) return 0;
@@ -44,13 +44,13 @@ export default function LimitProgressBox({
   const getBoxColors = () => {
     if (exceedsLimit()) {
       return {
-        background: theme.isDark ? '#4A1C1C' : '#FFEBEE',
+        background: isDark ? '#4A1C1C' : '#FFEBEE',
         border: '#F44336',
         text: '#F44336',
       };
     }
     return {
-      background: theme.isDark ? '#1B3A2F' : '#E8F5E9',
+      background: isDark ? '#1B3A2F' : '#E8F5E9',
       border: '#81C784',
       text: '#2E7D32',
     };
@@ -86,7 +86,7 @@ export default function LimitProgressBox({
         </Text>
       </View>
 
-      <View style={[styles.progressBar, { backgroundColor: theme.isDark ? '#2C2C2C' : '#C8E6C9' }]}>
+      <View style={[styles.progressBar, { backgroundColor: isDark ? '#2C2C2C' : '#C8E6C9' }]}>
         <View
           style={[
             styles.progressFill,
@@ -112,7 +112,7 @@ export default function LimitProgressBox({
       </Text>
 
       {exceedsLimit() && (
-        <View style={[styles.warningBox, { backgroundColor: theme.isDark ? '#3D1F1F' : '#FFFFFF' }]}>
+        <View style={[styles.warningBox, { backgroundColor: isDark ? '#3D1F1F' : '#FFFFFF' }]}>
           <Text style={styles.warningText}>
             ⚠️ Valor acima do limite disponível! A compra será bloqueada.
           </Text>
@@ -120,7 +120,7 @@ export default function LimitProgressBox({
       )}
 
       {!exceedsLimit() && percentage >= 70 && (
-        <View style={[styles.alertBox, { backgroundColor: theme.isDark ? '#3D2E1F' : '#FFF8E1' }]}>
+        <View style={[styles.alertBox, { backgroundColor: isDark ? '#3D2E1F' : '#FFF8E1' }]}>
           <Text style={[styles.alertText, { color: percentage >= 85 ? '#E65100' : '#F57C00' }]}>
             {percentage >= 95 && '🔴 Limite crítico! Você atingiu ' + Math.round(percentage) + '% do limite.'}
             {percentage >= 85 && percentage < 95 && '🟠 Atenção! Você atingiu ' + Math.round(percentage) + '% do limite.'}

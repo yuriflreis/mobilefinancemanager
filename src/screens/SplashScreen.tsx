@@ -45,7 +45,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
       }).start(() => {
         onFinish();
       });
-    }, 2000);
+    }, 1500);
 
     return () => clearTimeout(timer);
   }, [fadeAnim, scaleAnim, spinAnim, onFinish]);

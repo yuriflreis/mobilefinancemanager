@@ -27,25 +27,32 @@ class NotificationService {
   private isConfigured = false;
   private channelCreated = false;
 
+  // Converte qualquer string em inteiro 32-bit estável para uso como ID de notificação
+  // react-native-push-notification faz parseInt() internamente — strings como "bill-soon-uuid" viram NaN (= 0)
+  private toNumericId(key: string): number {
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      const char = key.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return Math.abs(hash) % 2_000_000_000;
+  }
+
   configure(): void {
-    console.log('🔔 [NotificationService] Iniciando configuração...');
     
     if (this.isConfigured) {
-      console.log('🔔 [NotificationService] Já está configurado!');
       return;
     }
 
     try {
       // Configurar comportamento das notificações PRIMEIRO
-      console.log('🔔 [NotificationService] Configurando PushNotification...');
       PushNotification.configure({
-        onRegister: (token) => {
-          console.log('🔔 [NotificationService] Token registrado:', token);
+        onRegister: (_token: { os: string; token: string }) => {
         },
-        onNotification: (notification) => {
-          console.log('🔔 [NotificationService] Notificação recebida:', notification);
+        onNotification: (_notification: object) => {
         },
-        onRegistrationError: (err) => {
+        onRegistrationError: (err: Error) => {
           console.error('❌ [NotificationService] Erro ao registrar:', err);
         },
         permissions: {
@@ -59,7 +66,6 @@ class NotificationService {
 
       // Criar canal de notificação para Android DEPOIS da configuração
       if (Platform.OS === 'android') {
-        console.log('🔔 [NotificationService] Criando canal Android...');
         
         PushNotification.createChannel(
           {
@@ -71,12 +77,10 @@ class NotificationService {
             importance: Importance.HIGH,
             vibrate: true,
           },
-          (created) => {
+          (created: boolean) => {
             if (created) {
-              console.log('✅ [NotificationService] Canal criado com sucesso!');
               this.channelCreated = true;
             } else {
-              console.log('ℹ️ [NotificationService] Canal já existe ou foi criado anteriormente');
               this.channelCreated = true;
             }
           }
@@ -84,7 +88,6 @@ class NotificationService {
       }
 
       this.isConfigured = true;
-      console.log('✅ [NotificationService] Configurado com sucesso!');
       
     } catch (error) {
       console.error('❌ [NotificationService] Erro na configuração:', error);
@@ -92,12 +95,10 @@ class NotificationService {
   }
 
   async requestPermissions(): Promise<boolean> {
-    console.log('🔔 [NotificationService] Solicitando permissões...');
     
     if (Platform.OS === 'ios') {
       try {
         const permissions = await PushNotification.checkPermissions();
-        console.log('🔔 [NotificationService] Permissões iOS:', permissions);
         if (!permissions.alert) {
           PushNotification.requestPermissions();
         }
@@ -120,7 +121,6 @@ class NotificationService {
             buttonPositive: 'OK',
           }
         );
-        console.log('🔔 [NotificationService] POST_NOTIFICATIONS:', granted);
         return granted === PermissionsAndroid.RESULTS.GRANTED;
       } catch (err) {
         console.error('❌ [NotificationService] Erro ao solicitar permissão:', err);
@@ -128,7 +128,6 @@ class NotificationService {
       }
     }
     
-    console.log('✅ [NotificationService] Android - permissões OK');
     return true;
   }
 
@@ -138,8 +137,7 @@ class NotificationService {
     }
 
     return new Promise((resolve) => {
-      PushNotification.checkPermissions((permissions) => {
-        console.log('🔔 [NotificationService] Permissões de alarme:', permissions);
+      PushNotification.checkPermissions((permissions: { alert?: boolean; badge?: boolean; sound?: boolean }) => {
         resolve(true);
       });
     });
@@ -152,15 +150,10 @@ class NotificationService {
   }
 
   scheduleNotification(data: NotificationData): void {
-    console.log('🔔 [NotificationService] Agendando notificação:', {
-      id: data.id,
-      title: data.title,
-      date: data.date,
-    });
-    
+    const numericId = this.toNumericId(data.id);
     try {
       PushNotification.localNotificationSchedule({
-        id: data.id,
+        id: numericId,
         channelId: 'finance-manager-default',
         title: data.title,
         message: data.message,
@@ -168,27 +161,24 @@ class NotificationService {
         allowWhileIdle: true,
         userInfo: {
           type: data.type,
+          logicalId: data.id,
           ...data.data,
         },
       });
-      console.log('✅ [NotificationService] Notificação agendada com sucesso!');
     } catch (error) {
       console.error('❌ [NotificationService] Erro ao agendar:', error);
     }
   }
 
   cancelNotification(id: string): void {
-    console.log('🔔 [NotificationService] Cancelando notificação:', id);
-    PushNotification.cancelLocalNotification(id);
+    PushNotification.cancelLocalNotification(String(this.toNumericId(id)));
   }
 
   cancelAllNotifications(): void {
-    console.log('🔔 [NotificationService] Cancelando todas as notificações');
     PushNotification.cancelAllLocalNotifications();
   }
 
   sendImmediateNotification(title: string, message: string): void {
-    console.log('🔔 [NotificationService] Enviando notificação imediata:', { title, message });
     
     try {
       PushNotification.localNotification({
@@ -202,14 +192,12 @@ class NotificationService {
         importance: 'high',
         priority: 'high',
       });
-      console.log('✅ [NotificationService] Notificação enviada!');
     } catch (error) {
       console.error('❌ [NotificationService] Erro ao enviar:', error);
     }
   }
 
   testNotification(): void {
-    console.log('🔔 [NotificationService] TESTE DE NOTIFICAÇÃO');
     
     const testId = Math.floor(Math.random() * 100000);
     
@@ -236,10 +224,9 @@ class NotificationService {
       soundName: 'default',
     });
     
-    console.log('✅ [NotificationService] Teste enviado com ID:', testId);
   }
 
-  scheduleBillDueSoon(billId: number, cardName: string, dueDate: Date, amount: number): void {
+  scheduleBillDueSoon(billId: string, cardName: string, dueDate: Date, amount: number): void {
     const threeDaysBefore = new Date(dueDate);
     threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
     threeDaysBefore.setHours(9, 0, 0, 0);
@@ -256,7 +243,7 @@ class NotificationService {
     }
   }
 
-  scheduleBillDueToday(billId: number, cardName: string, dueDate: Date, amount: number): void {
+  scheduleBillDueToday(billId: string, cardName: string, dueDate: Date, amount: number): void {
     const today = new Date(dueDate);
     today.setHours(9, 0, 0, 0);
 
@@ -272,12 +259,12 @@ class NotificationService {
     }
   }
 
-  cancelBillNotifications(billId: number): void {
+  cancelBillNotifications(billId: string): void {
     this.cancelNotification(`bill-soon-${billId}`);
     this.cancelNotification(`bill-today-${billId}`);
   }
 
-  scheduleRecurringReminder(recurringId: number, description: string, date: Date, amount: number): void {
+  scheduleRecurringReminder(recurringId: string, description: string, date: Date, amount: number): void {
     const now = new Date();
 
     const threeDaysBefore = new Date(date);
@@ -340,14 +327,14 @@ class NotificationService {
     }
   }
 
-  cancelRecurringNotification(recurringId: number): void {
+  cancelRecurringNotification(recurringId: string): void {
     this.cancelNotification(`recurring-3days-${recurringId}`);
     this.cancelNotification(`recurring-2days-${recurringId}`);
     this.cancelNotification(`recurring-1day-${recurringId}`);
     this.cancelNotification(`recurring-today-${recurringId}`);
   }
 
-  scheduleGoalDeadline(goalId: number, name: string, deadline: Date): void {
+  scheduleGoalDeadline(goalId: string, name: string, deadline: Date): void {
     const sevenDaysBefore = new Date(deadline);
     sevenDaysBefore.setDate(sevenDaysBefore.getDate() - 7);
     sevenDaysBefore.setHours(9, 0, 0, 0);
@@ -364,7 +351,7 @@ class NotificationService {
     }
   }
 
-  cancelGoalNotification(goalId: number): void {
+  cancelGoalNotification(goalId: string): void {
     this.cancelNotification(`goal-${goalId}`);
   }
 }

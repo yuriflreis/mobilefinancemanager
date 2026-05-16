@@ -142,7 +142,7 @@ export default function CardBillAlerts() {
   };
 
   const handlePress = (cardId: string) => {
-    navigation.navigate('CreditCardBills' as never, { cardId } as never);
+    navigation.navigate('CreditCardBills' as never, { creditCardId: cardId } as never);
   };
 
   return (

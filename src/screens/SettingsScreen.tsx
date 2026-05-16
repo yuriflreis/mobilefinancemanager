@@ -11,6 +11,9 @@ import {
   Switch,
   Linking,
   Platform,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { DatabaseService } from '../database';
 import { ExportService } from '../services/ExportService';
@@ -38,6 +41,9 @@ export default function SettingsScreen({ navigation }: any) {
     });
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [showPinSetup, setShowPinSetup] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
 
   useEffect(() => {
     loadData();
@@ -64,6 +70,39 @@ export default function SettingsScreen({ navigation }: any) {
       setAuthConfig(auth);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
+    }
+  };
+
+  const handleOpenEditProfile = () => {
+    setEditName(user?.name || '');
+    setEditEmail(user?.email || '');
+    setShowEditProfile(true);
+  };
+
+  const handleSaveProfile = async () => {
+    if (!user) return;
+    if (!editName.trim()) {
+      Alert.alert('Campo obrigatório', 'O nome não pode ficar vazio.');
+      return;
+    }
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail);
+    if (!emailValid) {
+      Alert.alert('E-mail inválido', 'Informe um e-mail válido.');
+      return;
+    }
+    try {
+      setLoading(true);
+      await DatabaseService.updateUser(user.id, {
+        name: editName.trim(),
+        email: editEmail.trim().toLowerCase(),
+      });
+      setShowEditProfile(false);
+      await loadData();
+      ToastService.success('Perfil atualizado!');
+    } catch (error) {
+      Alert.alert('Erro', 'Não foi possível atualizar o perfil.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -372,16 +411,25 @@ export default function SettingsScreen({ navigation }: any) {
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
           👤 Usuário
         </Text>
-        <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
-          <Text style={[styles.userName, { color: theme.colors.text }]}>
-            {user?.name || 'Usuário'}
-          </Text>
-          <Text
-            style={[styles.userEmail, { color: theme.colors.textSecondary }]}
-          >
-            {user?.email || 'email@exemplo.com'}
-          </Text>
-        </View>
+        <TouchableOpacity
+          style={[styles.card, { backgroundColor: theme.colors.card }]}
+          onPress={handleOpenEditProfile}
+          activeOpacity={0.8}
+        >
+          <View style={styles.userCardRow}>
+            <View style={styles.userCardInfo}>
+              <Text style={[styles.userName, { color: theme.colors.text }]}>
+                {user?.name || 'Usuário'}
+              </Text>
+              <Text style={[styles.userEmail, { color: theme.colors.textSecondary }]}>
+                {user?.email || 'email@exemplo.com'}
+              </Text>
+            </View>
+            <Text style={[styles.editProfileHint, { color: theme.colors.primary }]}>
+              Editar
+            </Text>
+          </View>
+        </TouchableOpacity>
       </View>
 
       {/* Estatísticas */}
@@ -908,6 +956,73 @@ export default function SettingsScreen({ navigation }: any) {
         onClose={() => setShowPinSetup(false)}
         onSuccess={handlePinSetupSuccess}
       />
+
+      <Modal
+        visible={showEditProfile}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowEditProfile(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.editProfileCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.editProfileTitle, { color: theme.colors.text }]}>
+              Editar Perfil
+            </Text>
+
+            <Text style={[styles.editProfileLabel, { color: theme.colors.textSecondary }]}>
+              Nome
+            </Text>
+            <TextInput
+              style={[styles.editProfileInput, { color: theme.colors.text, borderColor: theme.colors.border, backgroundColor: theme.colors.background }]}
+              value={editName}
+              onChangeText={setEditName}
+              autoCapitalize="words"
+              placeholder="Seu nome"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+
+            <Text style={[styles.editProfileLabel, { color: theme.colors.textSecondary }]}>
+              E-mail
+            </Text>
+            <TextInput
+              style={[styles.editProfileInput, { color: theme.colors.text, borderColor: theme.colors.border, backgroundColor: theme.colors.background }]}
+              value={editEmail}
+              onChangeText={setEditEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholder="Seu e-mail"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+
+            <View style={styles.editProfileButtons}>
+              <TouchableOpacity
+                style={[styles.editProfileBtn, styles.editProfileBtnCancel, { borderColor: theme.colors.border }]}
+                onPress={() => setShowEditProfile(false)}
+              >
+                <Text style={[styles.editProfileBtnText, { color: theme.colors.textSecondary }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.editProfileBtn, styles.editProfileBtnSave, { backgroundColor: theme.colors.primary }]}
+                onPress={handleSaveProfile}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={[styles.editProfileBtnText, { color: '#fff' }]}>
+                    Salvar
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </ScrollView>
   );
 }
@@ -976,6 +1091,71 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#00897B',
+  },
+  userCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  userCardInfo: {
+    flex: 1,
+  },
+  editProfileHint: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 12,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  editProfileCard: {
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  editProfileTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+  editProfileLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  editProfileInput: {
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+    marginBottom: 16,
+  },
+  editProfileButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 4,
+  },
+  editProfileBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  editProfileBtnCancel: {
+    borderWidth: 1.5,
+  },
+  editProfileBtnSave: {},
+  editProfileBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   button: {
     flexDirection: 'row',

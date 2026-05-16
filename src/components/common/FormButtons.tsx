@@ -59,9 +59,6 @@ export default function FormButtons({
           (loading || saveDisabled) && styles.disabledButton,
         ]}
         onPress={() => {
-          console.log('🔵 Botão Salvar pressionado!');
-          console.log('loading:', loading);
-          console.log('saveDisabled:', saveDisabled);
           onSave();
         }}
         disabled={loading || saveDisabled}

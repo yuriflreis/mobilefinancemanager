@@ -133,7 +133,6 @@ export default function TransactionsScreen({ navigation }: any) {
       );
       setTransactions(userTransactions);
 
-      console.log(`📊 ${userTransactions.length} transações carregadas`);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
       Alert.alert('Erro', 'Não foi possível carregar as transações');

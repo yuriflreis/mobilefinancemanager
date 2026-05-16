@@ -36,23 +36,14 @@ export default function AccountsScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      let currentUser = await DatabaseService.getCurrentUser();
-
-      if (!currentUser) {
-        currentUser = await DatabaseService.createUser({
-          email: 'usuario@exemplo.com',
-          name: 'Usuário Padrão',
-          currency: 'BRL',
-        });
-        console.log('✅ Usuário criado:', currentUser.name);
-      }
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) return;
 
       setUser(currentUser);
 
       const userAccounts = await DatabaseService.getUserAccounts(currentUser.id);
       setAccounts(userAccounts);
 
-      console.log(`📊 ${userAccounts.length} contas carregadas`);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
       Alert.alert('Erro', 'Não foi possível carregar as contas');

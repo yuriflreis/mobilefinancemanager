@@ -64,7 +64,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       const prefs = await PreferencesService.getNotificationPreferences();
       
       if (!prefs.recurringNotifications) {
-        console.log('🔕 Notificações de recorrências desativadas pelo usuário');
         return;
       }
 
@@ -76,9 +75,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       rulesToNotify.forEach(rule => {
         const nextDate = new Date(rule.nextOccurrenceDate);
         
-        console.log(
-          `🔔 Agendando notificação para recorrência "${rule.name}" em ${nextDate.toLocaleDateString()}`,
-        );
 
         NotificationService.scheduleRecurringReminder(
           rule.id,
@@ -89,7 +85,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       });
 
       if (rulesToNotify.length > 0) {
-        console.log(`✅ ${rulesToNotify.length} notificações de recorrência agendadas`);
       }
     } catch (error) {
       console.error('❌ Erro ao agendar notificações de recorrência:', error);
@@ -127,8 +122,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       const activeRules = userRules.filter(r => r.isActive);
       await scheduleNotificationsForRecurrences(activeRules);
 
-      console.log(`🔄 ${userRules.length} regras de recorrência carregadas`);
-      console.log(`⏳ ${pending.length} regras aguardando confirmação`);
     } catch (error) {
       console.error('❌ Erro ao carregar recorrências:', error);
       Alert.alert('Erro', 'Não foi possível carregar as recorrências');
@@ -151,7 +144,6 @@ export default function RecurrencesScreen({ navigation }: any) {
               await DatabaseService.deleteRecurringRule(ruleId);
               
               NotificationService.cancelRecurringNotification(ruleId);
-              console.log(`🔔 Notificação cancelada para recorrência ${ruleId}`);
               
               await loadData();
               Alert.alert('✅ Sucesso', 'Recorrência desativada!');
@@ -200,7 +192,6 @@ export default function RecurrencesScreen({ navigation }: any) {
       await DatabaseService.confirmAndProcessRule(ruleToConfirm.id, amount);
       
       NotificationService.cancelRecurringNotification(ruleToConfirm.id);
-      console.log(`🔔 Notificação cancelada para recorrência ${ruleToConfirm.id}`);
       
       Alert.alert('✅ Sucesso', 'Transação criada!');
       setConfirmModalVisible(false);
@@ -315,7 +306,6 @@ export default function RecurrencesScreen({ navigation }: any) {
                     NotificationService.cancelRecurringNotification(txn.recurrenceRuleId);
                   }
                 });
-                console.log(`🔔 ${transactions.length} notificações de recorrência canceladas`);
               }
               
               if (transactions.length > 0) {

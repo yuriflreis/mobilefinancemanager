@@ -86,7 +86,6 @@ export const ExportService = {
       // Escrever arquivo
       await RNFS.writeFile(filePath, csvContent, 'utf8');
 
-      console.log('✅ CSV criado:', filePath);
 
       // Mostrar sucesso com opções
       Alert.alert(
@@ -144,9 +143,6 @@ export const ExportService = {
         }
       }
     } catch (error) {
-      console.log(
-        'ℹ️ Não foi possível abrir a pasta Downloads automaticamente',
-      );
       Alert.alert(
         'Arquivo Salvo',
         'O arquivo foi salvo na pasta Downloads do seu dispositivo.',
@@ -247,7 +243,6 @@ export const ExportService = {
 
       await RNFS.writeFile(filePath, report, 'utf8');
 
-      console.log('✅ Relatório criado:', filePath);
 
       // Mostrar sucesso
       Alert.alert(
@@ -717,7 +712,6 @@ export const ExportService = {
 
       await RNFS.writeFile(filePath, backupJson, 'utf8');
 
-      console.log('✅ Backup criado:', filePath);
 
       // Calcular estatísticas
       const stats = `

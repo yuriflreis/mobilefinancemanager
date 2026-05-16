@@ -20,6 +20,7 @@ import PreferencesService from '../services/PreferencesService';
 import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import InstallmentDetailsModal from '../components/InstallmentDetailsModal';
 import CategoryDropdown from '../components/common/CategoryDropdown';
+import AccountDropdown from '../components/common/AccountDropdown';
 import MoneyInput from '../components/common/MoneyInput';
 import FormButtons from '../components/common/FormButtons';
 import type CreditCardBill from '../database/models/CreditCardBill';
@@ -42,6 +43,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const [billToPay, setBillToPay] = useState<CreditCardBill | null>(null);
+  const [selectedPaymentAccountId, setSelectedPaymentAccountId] = useState('');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [installmentModalVisible, setInstallmentModalVisible] = useState(false);
   const [selectedInstallmentTransaction, setSelectedInstallmentTransaction] =
@@ -85,7 +87,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       const prefs = await PreferencesService.getNotificationPreferences();
       
       if (!prefs.billNotifications) {
-        console.log('🔕 Notificações de faturas desativadas pelo usuário');
         return;
       }
 
@@ -100,9 +101,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
         // Só agendar se a data de vencimento for futura
         if (dueDate > now) {
-          console.log(
-            `🔔 Agendando notificações para fatura ${bill.monthYearLabel}`,
-          );
 
           // Notificação 3 dias antes
           NotificationService.scheduleBillDueSoon(
@@ -150,7 +148,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
       // 🔔 Agendar notificações para faturas não pagas (verifica preferências)
       await scheduleNotificationsForBills(cardBills, card);
 
-      console.log(`📊 ${cardBills.length} faturas carregadas`);
     } catch (error) {
       console.error('❌ Erro ao carregar faturas:', error);
       Alert.alert('Erro', 'Não foi possível carregar as faturas');
@@ -175,9 +172,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         toBeReleased,
       });
 
-      console.log(
-        `💡 Impacto calculado: Atual R$ ${currentLimit.available}, Liberará R$ ${toBeReleased}`,
-      );
     } catch (error) {
       console.error('❌ Erro ao calcular impacto:', error);
       setLimitImpact(null);
@@ -292,9 +286,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     try {
       setSelectedBill(bill);
       const transactions = await DatabaseService.getBillTransactions(bill.id);
-      console.log(
-        `💳 Transações carregadas para o modal: ${transactions.length}`,
-      );
       setBillTransactions(transactions);
       setDetailsModalVisible(true);
       setLimitImpactExpanded(false); // Resetar para recolhido ao abrir
@@ -519,6 +510,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
             style: 'default',
             onPress: () => {
               setBillToPay(bill);
+              setSelectedPaymentAccountId(accounts[0]?.id ?? '');
               setPaymentModalVisible(true);
             },
           },
@@ -528,6 +520,7 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
     }
 
     setBillToPay(bill);
+    setSelectedPaymentAccountId(accounts[0]?.id ?? '');
     setPaymentModalVisible(true);
   };
 
@@ -554,7 +547,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
       // 🔔 FASE 12: Cancelar notificações da fatura paga
       NotificationService.cancelBillNotifications(billToPay.id);
-      console.log(`🔔 Notificações canceladas para fatura ${billToPay.id}`);
 
       const formattedAmount = new Intl.NumberFormat('pt-BR', {
         style: 'currency',
@@ -566,7 +558,6 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
         '✅ Fatura paga!',
       );
 
-      console.log(`✅ Fatura paga! Limite liberado: ${formattedAmount}`);
 
       setPaymentModalVisible(false);
       setBillToPay(null);
@@ -1129,46 +1120,47 @@ export default function CreditCardBillsScreen({ route, navigation }: any) {
 
       <Modal
         visible={paymentModalVisible}
-        animationType="slide"
-        transparent={true}
+        animationType="fade"
+        transparent
         onRequestClose={() => setPaymentModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.paymentModalContent, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.paymentModalTitle, { color: theme.colors.text }]}>
+        <View style={styles.payModalOverlay}>
+          <View style={[styles.payModalCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.payModalTitle, { color: theme.colors.text }]}>
               Pagar Fatura {billToPay?.monthYearLabel}
             </Text>
-            <Text style={[styles.paymentModalAmount, { color: theme.colors.primary }]}>
+            <Text style={[styles.payModalAmount, { color: theme.colors.primary }]}>
               {billToPay?.formattedTotal}
             </Text>
 
-            <Text style={[styles.paymentModalLabel, { color: theme.colors.textSecondary }]}>Escolha a conta:</Text>
+            <View style={styles.payModalDropdown}>
+              <AccountDropdown
+                label="Conta de pagamento"
+                accounts={accounts}
+                selectedAccountId={selectedPaymentAccountId}
+                onSelect={setSelectedPaymentAccountId}
+              />
+            </View>
 
-            <ScrollView style={styles.accountsList}>
-              {accounts.map(account => (
-                <TouchableOpacity
-                  key={account.id}
-                  style={[styles.accountItem, { backgroundColor: theme.colors.background }]}
-                  onPress={() => handleConfirmPayment(account.id)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.accountInfo}>
-                    <Text style={[styles.accountName, { color: theme.colors.text }]}>{account.name}</Text>
-                    <Text style={[styles.accountBalance, { color: theme.colors.textSecondary }]}>
-                      {account.formattedCurrentBalance}
-                    </Text>
-                  </View>
-                  <Text style={[styles.accountArrow, { color: theme.colors.primary }]}>›</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <TouchableOpacity
-              style={styles.cancelPaymentButton}
-              onPress={() => setPaymentModalVisible(false)}
-            >
-              <Text style={styles.cancelPaymentButtonText}>Cancelar</Text>
-            </TouchableOpacity>
+            <View style={styles.payModalButtons}>
+              <TouchableOpacity
+                style={[styles.payModalBtn, { backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border }]}
+                onPress={() => setPaymentModalVisible(false)}
+              >
+                <Text style={[styles.payModalBtnText, { color: theme.colors.textSecondary }]}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.payModalBtn, { backgroundColor: theme.colors.primary }]}
+                onPress={() => handleConfirmPayment(selectedPaymentAccountId)}
+                disabled={!selectedPaymentAccountId || loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={[styles.payModalBtnText, { color: '#fff' }]}>Confirmar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1591,72 +1583,46 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  paymentModalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: '70%',
+  payModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
   },
-  paymentModalTitle: {
+  payModalCard: {
+    borderRadius: 12,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+  },
+  payModalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 8,
     textAlign: 'center',
+    marginBottom: 8,
   },
-  paymentModalAmount: {
+  payModalAmount: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#9C27B0',
-    marginBottom: 24,
     textAlign: 'center',
+    marginBottom: 20,
   },
-  paymentModalLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#757575',
-    marginBottom: 12,
+  payModalDropdown: {
+    marginBottom: 20,
   },
-  accountsList: {
-    maxHeight: 300,
-    marginBottom: 16,
-  },
-  accountItem: {
+  payModalButtons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 8,
-    marginBottom: 8,
+    gap: 12,
   },
-  accountInfo: {
+  payModalBtn: {
     flex: 1,
-  },
-  accountName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#212121',
-    marginBottom: 4,
-  },
-  accountBalance: {
-    fontSize: 14,
-    color: '#757575',
-  },
-  accountArrow: {
-    fontSize: 24,
-    color: '#9C27B0',
-  },
-  cancelPaymentButton: {
-    backgroundColor: '#E0E0E0',
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 8,
     alignItems: 'center',
   },
-  cancelPaymentButtonText: {
-    color: '#424242',
-    fontSize: 16,
+  payModalBtnText: {
+    fontSize: 15,
     fontWeight: '600',
   },
   // 🆕 FASE 11B - Estilos do Banner de Alerta

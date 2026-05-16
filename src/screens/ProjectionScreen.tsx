@@ -76,15 +76,8 @@ export default function ProjectionScreen({ navigation }: any) {
     try {
       setLoading(true);
 
-      let currentUser = await DatabaseService.getCurrentUser();
-
-      if (!currentUser) {
-        currentUser = await DatabaseService.createUser({
-          email: 'usuario@exemplo.com',
-          name: 'Usuário Padrão',
-          currency: 'BRL',
-        });
-      }
+      const currentUser = await DatabaseService.getCurrentUser();
+      if (!currentUser) return;
 
       setUser(currentUser);
 

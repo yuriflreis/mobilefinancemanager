@@ -57,7 +57,6 @@ export default function CreditCardExpenseModal({
 
   useEffect(() => {
     if (visible) {
-      console.log('🟢 Modal de gasto de cartão aberto');
       loadData();
     }
   }, [visible]);
@@ -115,11 +114,6 @@ export default function CreditCardExpenseModal({
 
       setAvailableLimit(available);
       setTotalLimit(total);
-      console.log(
-        `💳 Limite carregado: R$ ${available.toFixed(2)} de R$ ${total.toFixed(
-          2,
-        )}`,
-      );
     } catch (error) {
       console.error('❌ Erro ao carregar limite:', error);
       setAvailableLimit(0);
@@ -225,13 +219,6 @@ export default function CreditCardExpenseModal({
 
         const newTotal = currentBillTotal + valueToAdd;
 
-        console.log('💳 Validação de Limite Mensal:');
-        console.log(`  Fatura atual: R$ ${currentBillTotal.toFixed(2)}`);
-        console.log(`  Valor a adicionar: R$ ${valueToAdd.toFixed(2)}`);
-        console.log(`  Novo total: R$ ${newTotal.toFixed(2)}`);
-        console.log(
-          `  Limite mensal: R$ ${selectedCard.monthlyLimit.toFixed(2)}`,
-        );
 
         if (newTotal > selectedCard.monthlyLimit) {
           const shouldContinue = await new Promise<boolean>(resolve => {
