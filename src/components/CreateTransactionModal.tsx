@@ -10,6 +10,7 @@ import {
 import { DatabaseService } from '../database';
 import type { Account } from '../database/models/Account';
 import type { Category } from '../database/models/Category';
+import { suggestCategory } from '../services/AutoCategoryService';
 import { TransactionType, CategoryType } from '../constants/enums';
 import { ToastService } from '../services/ToastService';
 import { useTheme } from '../hooks/useTheme';
@@ -47,6 +48,7 @@ export default function CreateTransactionModal({
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [autoSuggested, setAutoSuggested] = useState(false);
 
   useEffect(() => {
     if (visible && accounts.length > 0 && !selectedAccount) {
@@ -66,6 +68,7 @@ export default function CreateTransactionModal({
     setTransactionType(initialType);
     setAmount(0);
     setDescription('');
+    setAutoSuggested(false);
   }, [accounts, initialType]);
 
   const getFilteredCategories = useCallback(() => {
@@ -212,7 +215,32 @@ export default function CreateTransactionModal({
   const handleTypeChange = useCallback((type: TransactionType) => {
     setTransactionType(type);
     setSelectedCategory('');
+    setAutoSuggested(false);
   }, []);
+
+  const handleCategorySelect = useCallback((id: string) => {
+    setSelectedCategory(id);
+    setAutoSuggested(false);
+  }, []);
+
+  const handleDescriptionChange = useCallback((text: string) => {
+    setDescription(text);
+    if (!text.trim()) {
+      if (autoSuggested) {
+        setSelectedCategory('');
+        setAutoSuggested(false);
+      }
+      return;
+    }
+    const suggestion = suggestCategory(text, getFilteredCategories());
+    if (suggestion) {
+      setSelectedCategory(suggestion.id);
+      setAutoSuggested(true);
+    } else if (autoSuggested) {
+      setSelectedCategory('');
+      setAutoSuggested(false);
+    }
+  }, [getFilteredCategories, autoSuggested]);
 
   const handleAddCategory = useCallback(() => {
     setShowCategoryModal(true);
@@ -279,15 +307,22 @@ export default function CreateTransactionModal({
       />
 
       {filteredCategories.length > 0 && (
-        <CategoryDropdown
-          label="Categoria (opcional)"
-          categories={filteredCategories}
-          selectedCategoryId={selectedCategory}
-          onSelect={setSelectedCategory}
-          allowEmpty={true}
-          emptyLabel="Sem categoria"
-          onAddCategory={handleAddCategory}
-        />
+        <>
+          <CategoryDropdown
+            label="Categoria (opcional)"
+            categories={filteredCategories}
+            selectedCategoryId={selectedCategory}
+            onSelect={handleCategorySelect}
+            allowEmpty={true}
+            emptyLabel="Sem categoria"
+            onAddCategory={handleAddCategory}
+          />
+          {autoSuggested && selectedCategory ? (
+            <Text style={[styles.autoSuggestHint, { color: theme.colors.primary }]}>
+              Categoria sugerida automaticamente
+            </Text>
+          ) : null}
+        </>
       )}
 
       <MoneyInput
@@ -354,7 +389,7 @@ export default function CreateTransactionModal({
         label="Descrição"
         placeholder="Ex: Salário, Mercado, etc..."
         value={description}
-        onChangeText={setDescription}
+        onChangeText={handleDescriptionChange}
         multiline
         numberOfLines={3}
       />
@@ -451,5 +486,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#F44336',
+  },
+  autoSuggestHint: {
+    fontSize: 11,
+    marginTop: -4,
+    marginBottom: 8,
   },
 });
