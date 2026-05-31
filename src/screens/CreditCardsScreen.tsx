@@ -15,6 +15,7 @@ import CreditCardExpenseModal from '../components/CreditCardExpenseModal';
 import type CreditCard from '../database/models/CreditCard';
 import type User from '../database/models/User';
 import { useTheme } from '../hooks/useTheme';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 // Componente separado para o card
 interface CreditCardItemProps {
@@ -262,8 +263,11 @@ const CreditCardItem: React.FC<CreditCardItemProps> = ({
   );
 };
 
+const FREE_CARDS_LIMIT = 1;
+
 export default function CreditCardsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -376,6 +380,17 @@ export default function CreditCardsScreen({ navigation }: any) {
   };
 
   const handleOpenModal = (card: CreditCard | null = null) => {
+    if (card === null && !isPremium && creditCards.length >= FREE_CARDS_LIMIT) {
+      Alert.alert(
+        'Limite do plano gratuito',
+        `O plano gratuito permite ate ${FREE_CARDS_LIMIT} cartao de credito.\n\nAtive o Premium para cartoes ilimitados.`,
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => navigation.navigate('Settings') },
+        ],
+      );
+      return;
+    }
     setSelectedCard(card);
     setModalVisible(true);
   };

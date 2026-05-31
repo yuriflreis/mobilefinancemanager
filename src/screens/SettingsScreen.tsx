@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -25,9 +25,12 @@ import RNFS from 'react-native-fs';
 import type User from '../database/models/User';
 import { useTheme } from '../hooks/useTheme';
 import PinSetupModal from '../components/PinSetupModal';
+import LicenseService, { type LicenseStatus } from '../services/LicenseService';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 export default function SettingsScreen({ navigation }: any) {
   const { theme, isDark, toggleTheme } = useTheme();
+  const { isPremium, refreshPremium } = useSubscription();
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [stats, setStats] = useState<any>(null);
@@ -44,6 +47,12 @@ export default function SettingsScreen({ navigation }: any) {
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus>('free');
+  const [showLicenseModal, setShowLicenseModal] = useState(false);
+  const [licenseCode, setLicenseCode] = useState('');
+  const [activatingLicense, setActivatingLicense] = useState(false);
+  const [versionTapCount, setVersionTapCount] = useState(0);
+  const versionTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     loadData();
@@ -68,8 +77,42 @@ export default function SettingsScreen({ navigation }: any) {
 
       const auth = await AuthService.getAuthConfig();
       setAuthConfig(auth);
+
+      const license = await LicenseService.getStatus();
+      setLicenseStatus(license);
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
+    }
+  };
+
+  const handleVersionTap = () => {
+    const next = versionTapCount + 1;
+    setVersionTapCount(next);
+
+    if (versionTapTimer.current) clearTimeout(versionTapTimer.current);
+
+    if (next >= 5) {
+      setVersionTapCount(0);
+      setShowLicenseModal(true);
+    } else {
+      versionTapTimer.current = setTimeout(() => setVersionTapCount(0), 3000);
+    }
+  };
+
+  const handleActivateLicense = async () => {
+    if (!licenseCode.trim()) return;
+    setActivatingLicense(true);
+    const result = await LicenseService.activate(licenseCode);
+    setActivatingLicense(false);
+
+    if (result.success) {
+      setLicenseStatus('lifetime');
+      setShowLicenseModal(false);
+      setLicenseCode('');
+      await refreshPremium();
+      ToastService.success('Acesso vitalicio ativado!');
+    } else {
+      ToastService.error(result.message);
     }
   };
 
@@ -130,6 +173,17 @@ export default function SettingsScreen({ navigation }: any) {
   };
 
   const handleCreateBackup = async () => {
+    if (!isPremium) {
+      Alert.alert(
+        'Funcionalidade Premium',
+        'O backup de dados esta disponivel no plano Premium.',
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => setShowLicenseModal(true) },
+        ],
+      );
+      return;
+    }
     if (!user) return;
 
     try {
@@ -138,7 +192,6 @@ export default function SettingsScreen({ navigation }: any) {
       const accounts = await DatabaseService.getUserAccounts(user.id);
       const categories = await DatabaseService.getUserCategories(user.id);
       const transactions = await DatabaseService.getUserTransactions(user.id);
-      const goals = await DatabaseService.getUserGoals(user.id);
       const recurrenceRules = await DatabaseService.getUserRecurringRules(
         user.id,
       );
@@ -161,7 +214,7 @@ export default function SettingsScreen({ navigation }: any) {
         accounts,
         categories,
         transactions,
-        goals,
+        [],
         recurrenceRules,
         creditCards,
         creditCardBills,
@@ -269,6 +322,17 @@ export default function SettingsScreen({ navigation }: any) {
   };
 
   const handleRestoreBackup = async () => {
+    if (!isPremium) {
+      Alert.alert(
+        'Funcionalidade Premium',
+        'A restauracao de backup esta disponivel no plano Premium.',
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => setShowLicenseModal(true) },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       '📥 Restaurar Backup',
       'Para restaurar um backup:\n\n1. Certifique-se de que o arquivo de backup (.json) está na pasta Downloads\n2. Selecione o arquivo na lista\n\nDeseja continuar?',
@@ -430,6 +494,57 @@ export default function SettingsScreen({ navigation }: any) {
             </Text>
           </View>
         </TouchableOpacity>
+      </View>
+
+      {/* Plano Atual */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          ⭐ Plano
+        </Text>
+        {isPremium ? (
+          <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+            <View style={styles.planRow}>
+              <Text style={styles.planEmoji}>👑</Text>
+              <View style={styles.planInfo}>
+                <Text style={[styles.planTitle, { color: theme.colors.text }]}>
+                  Acesso Vitalício Ativo
+                </Text>
+                <Text style={[styles.planSubtitle, { color: theme.colors.textSecondary }]}>
+                  Todas as funcionalidades liberadas
+                </Text>
+              </View>
+              <View style={styles.premiumPlanBadge}>
+                <Text style={styles.premiumPlanBadgeText}>PREMIUM</Text>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+              <View style={styles.planRow}>
+                <Text style={styles.planEmoji}>🔓</Text>
+                <View style={styles.planInfo}>
+                  <Text style={[styles.planTitle, { color: theme.colors.text }]}>
+                    Plano Gratuito
+                  </Text>
+                  <Text style={[styles.planSubtitle, { color: theme.colors.textSecondary }]}>
+                    2 contas · 1 cartão · 1 meta · relatórios básicos
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={[styles.activateCodeBtn, { backgroundColor: theme.colors.primary }]}
+              onPress={() => setShowLicenseModal(true)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.activateCodeBtnIcon}>🔑</Text>
+              <Text style={styles.activateCodeBtnText}>
+                Já tenho um código de acesso
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {/* Estatísticas */}
@@ -668,25 +783,6 @@ export default function SettingsScreen({ navigation }: any) {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: theme.colors.card }]}
-          onPress={() => navigation.navigate('Import')}
-        >
-          <Text style={styles.buttonIcon}>🏦</Text>
-          <View style={styles.buttonContent}>
-            <Text style={[styles.buttonTitle, { color: theme.colors.text }]}>
-              Importar Extrato Bancário
-            </Text>
-            <Text
-              style={[
-                styles.buttonSubtitle,
-                { color: theme.colors.textSecondary },
-              ]}
-            >
-              Importar arquivo OFX ou CSV do banco
-            </Text>
-          </View>
-        </TouchableOpacity>
 
         {showBackupList && (
           <View
@@ -940,11 +1036,18 @@ export default function SettingsScreen({ navigation }: any) {
           <Text style={[styles.aboutTitle, { color: theme.colors.text }]}>
             Ta no bolso
           </Text>
-          <Text
-            style={[styles.aboutVersion, { color: theme.colors.textSecondary }]}
-          >
-            Versão 3.0 - Projeção Mensal
-          </Text>
+          <TouchableOpacity onPress={handleVersionTap} activeOpacity={0.7}>
+            <Text
+              style={[styles.aboutVersion, { color: theme.colors.textSecondary }]}
+            >
+              Versão 3.0 - Projeção Mensal
+            </Text>
+          </TouchableOpacity>
+          {licenseStatus === 'lifetime' && (
+            <View style={styles.licenseBadge}>
+              <Text style={styles.licenseBadgeText}>ACESSO VITALICIO</Text>
+            </View>
+          )}
           <Text style={[styles.aboutDescription, { color: theme.colors.text }]}>
             Aplicativo de controle financeiro pessoal
           </Text>
@@ -956,6 +1059,67 @@ export default function SettingsScreen({ navigation }: any) {
         onClose={() => setShowPinSetup(false)}
         onSuccess={handlePinSetupSuccess}
       />
+
+      {/* Modal de ativação de licença */}
+      <Modal
+        visible={showLicenseModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { setShowLicenseModal(false); setLicenseCode(''); }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.editProfileCard, { backgroundColor: theme.colors.card }]}>
+            <Text style={[styles.editProfileTitle, { color: theme.colors.text }]}>
+              Ativar Licenca
+            </Text>
+            <Text style={[styles.editProfileLabel, { color: theme.colors.textSecondary }]}>
+              Digite o codigo de acesso
+            </Text>
+            <TextInput
+              style={[styles.editProfileInput, {
+                color: theme.colors.text,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.background,
+                letterSpacing: 1,
+              }]}
+              value={licenseCode}
+              onChangeText={text => setLicenseCode(text.toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="EX: TANOBOLSO-XXXXX"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+            <View style={styles.editProfileButtons}>
+              <TouchableOpacity
+                style={[styles.editProfileBtn, styles.editProfileBtnCancel, { borderColor: theme.colors.border }]}
+                onPress={() => { setShowLicenseModal(false); setLicenseCode(''); }}
+              >
+                <Text style={[styles.editProfileBtnText, { color: theme.colors.textSecondary }]}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.editProfileBtn, styles.editProfileBtnSave, {
+                  backgroundColor: licenseCode.trim() ? theme.colors.primary : theme.colors.border,
+                }]}
+                onPress={handleActivateLicense}
+                disabled={activatingLicense || !licenseCode.trim()}
+              >
+                {activatingLicense ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={[styles.editProfileBtnText, { color: '#fff' }]}>
+                    Ativar
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal
         visible={showEditProfile}
@@ -1260,6 +1424,75 @@ const styles = StyleSheet.create({
   aboutDescription: {
     fontSize: 14,
     color: '#424242',
+  },
+  licenseBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFD700',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 8,
+  },
+  licenseBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#5D4037',
+    letterSpacing: 0.5,
+  },
+  planRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  planEmoji: {
+    fontSize: 28,
+    marginRight: 14,
+  },
+  planInfo: {
+    flex: 1,
+  },
+  planTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 3,
+  },
+  planSubtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  premiumPlanBadge: {
+    backgroundColor: '#FFD700',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginLeft: 8,
+  },
+  premiumPlanBadgeText: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#5D4037',
+    letterSpacing: 0.5,
+  },
+  activateCodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginTop: 10,
+    gap: 8,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  activateCodeBtnIcon: {
+    fontSize: 18,
+  },
+  activateCodeBtnText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   menuItem: {
     flexDirection: 'row',

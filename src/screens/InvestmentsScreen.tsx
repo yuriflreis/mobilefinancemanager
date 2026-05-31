@@ -15,9 +15,12 @@ import type { User } from '../database/models/User';
 import { useTheme } from '../hooks/useTheme';
 import InvestmentModal from '../components/InvestmentModal';
 import ContributionModal from '../components/ContributionModal';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import PremiumBanner from '../components/common/PremiumBanner';
 
 export default function InvestmentsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -254,6 +257,16 @@ export default function InvestmentsScreen({ navigation }: any) {
           Carregando...
         </Text>
       </View>
+    );
+  }
+
+  if (!isPremium) {
+    return (
+      <PremiumBanner
+        feature="Modulo de Investimentos"
+        description="Acompanhe CDB, Tesouro Direto, acoes e outros ativos com calculo automatico de rendimento."
+        navigation={navigation}
+      />
     );
   }
 

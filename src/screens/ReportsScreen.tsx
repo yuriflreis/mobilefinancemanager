@@ -18,9 +18,11 @@ import ExpensesPieChart from '../components/ExpensesPieChart';
 import MonthlyBarChart from '../components/MonthlyBarChart';
 import BalanceLineChart from '../components/BalanceLineChart';
 import { useTheme } from '../hooks/useTheme';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 export default function ReportsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
@@ -155,6 +157,17 @@ export default function ReportsScreen({ navigation }: any) {
   };
 
   const handleExportPDF = async () => {
+    if (!isPremium) {
+      Alert.alert(
+        'Funcionalidade Premium',
+        'A exportacao de relatorios esta disponivel no plano Premium.',
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => navigation.navigate('Settings') },
+        ],
+      );
+      return;
+    }
     if (!hasData) {
       Alert.alert('Aviso', 'Não há dados para exportar neste mês');
       return;
@@ -177,6 +190,17 @@ export default function ReportsScreen({ navigation }: any) {
   };
 
   const handleExportExcel = async () => {
+    if (!isPremium) {
+      Alert.alert(
+        'Funcionalidade Premium',
+        'A exportacao de relatorios esta disponivel no plano Premium.',
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => navigation.navigate('Settings') },
+        ],
+      );
+      return;
+    }
     if (!hasData) {
       Alert.alert('Aviso', 'Não há dados para exportar neste mês');
       return;

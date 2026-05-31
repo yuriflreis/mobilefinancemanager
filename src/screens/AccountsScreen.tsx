@@ -13,9 +13,13 @@ import AccountModal from '../components/AccountModal';
 import type { Account } from '../database/models/Account';
 import type { User } from '../database/models/User';
 import { useTheme } from '../hooks/useTheme';
+import { useSubscription } from '../contexts/SubscriptionContext';
+
+const FREE_ACCOUNTS_LIMIT = 2;
 
 export default function AccountsScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -69,6 +73,17 @@ export default function AccountsScreen({ navigation }: any) {
   };
 
   const handleOpenModal = (account?: Account) => {
+    if (!account && !isPremium && accounts.length >= FREE_ACCOUNTS_LIMIT) {
+      Alert.alert(
+        'Limite do plano gratuito',
+        `O plano gratuito permite ate ${FREE_ACCOUNTS_LIMIT} contas.\n\nAtive o Premium para contas ilimitadas.`,
+        [
+          { text: 'Agora nao', style: 'cancel' },
+          { text: 'Ativar Premium', onPress: () => navigation.navigate('Settings') },
+        ],
+      );
+      return;
+    }
     setSelectedAccount(account || null);
     setModalVisible(true);
   };

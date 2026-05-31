@@ -9,6 +9,7 @@ import NotificationService from './src/services/NotificationService';
 import AuthService from './src/services/AuthService';
 import { DatabaseService } from './src/database';
 import { ThemeProvider } from './src/contexts/ThemeContext';
+import { SubscriptionProvider } from './src/contexts/SubscriptionContext';
 
 // Forçar locale pt-BR
 if (Platform.OS === 'android') {
@@ -68,33 +69,38 @@ export default function App() {
 
   if (needsOnboarding) {
     return (
-      <ThemeProvider>
-        <StatusBar barStyle="light-content" backgroundColor="#0fc473" />
-        <OnboardingScreen onComplete={handleOnboardingComplete} />
-        <Toast />
-      </ThemeProvider>
+      <SubscriptionProvider>
+        <ThemeProvider>
+          <StatusBar barStyle="light-content" backgroundColor="#0fc473" />
+          <OnboardingScreen onComplete={handleOnboardingComplete} />
+          <Toast />
+        </ThemeProvider>
+      </SubscriptionProvider>
     );
   }
 
   if (isLocked) {
     return (
-      <ThemeProvider>
-        <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
-        <LockScreen onUnlock={handleUnlock} />
-        <Toast />
-      </ThemeProvider>
+      <SubscriptionProvider>
+        <ThemeProvider>
+          <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
+          <LockScreen onUnlock={handleUnlock} />
+          <Toast />
+        </ThemeProvider>
+      </SubscriptionProvider>
     );
   }
 
   return (
-    <ThemeProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
-      <SafeAreaView style={styles.container}>
-        <AppNavigator />
-      </SafeAreaView>
-
-      <Toast />
-    </ThemeProvider>
+    <SubscriptionProvider>
+      <ThemeProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#2E7D32" />
+        <SafeAreaView style={styles.container}>
+          <AppNavigator />
+        </SafeAreaView>
+        <Toast />
+      </ThemeProvider>
+    </SubscriptionProvider>
   );
 }
 

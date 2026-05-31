@@ -15,10 +15,8 @@ import CreditCardDashboardScreen from '../screens/CreditCardDashboardScreen';
 import ReportsScreen from '../screens/ReportsScreen';
 import ProjectionScreen from '../screens/ProjectionScreen';
 import InvestmentsScreen from '../screens/InvestmentsScreen';
-import GoalsScreen from '../screens/GoalsScreen';
 import RecurrencesScreen from '../screens/RecurrencesScreen';
 import SettingsScreen from '../screens/SettingsScreen';
-import ImportScreen from '../screens/ImportScreen';
 
 const Stack = createStackNavigator();
 
@@ -124,25 +122,15 @@ function AppNavigatorContent() {
             component={InvestmentsScreen}
             options={{ title: '📊 Investimentos' }}
           />
-          <Stack.Screen 
-            name="Goals" 
-            component={GoalsScreen}
-            options={{ title: '🎯 Metas' }}
-          />
-          <Stack.Screen 
-            name="Recurrences" 
+          <Stack.Screen
+            name="Recurrences"
             component={RecurrencesScreen}
             options={{ title: '🔄 Recorrências' }}
           />
-          <Stack.Screen 
-            name="Settings" 
+          <Stack.Screen
+            name="Settings"
             component={SettingsScreen}
             options={{ title: '⚙️ Configurações' }}
-          />
-          <Stack.Screen 
-            name="Import" 
-            component={ImportScreen}
-            options={{ title: '📥 Importar Extrato' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

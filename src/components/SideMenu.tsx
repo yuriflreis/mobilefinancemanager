@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { DatabaseService } from '../database';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 interface SideMenuProps {
   visible: boolean;
@@ -29,6 +30,7 @@ export default function SideMenu({
   navigation,
 }: SideMenuProps) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [slideAnim] = useState(new Animated.Value(-MENU_WIDTH));
   const [loading, setLoading] = useState(true);
   const [accountsCount, setAccountsCount] = useState(0);
@@ -90,17 +92,22 @@ export default function SideMenu({
       setCategoriesCount(0);
       setCreditCardsCount(0);
       setRecurrencesCount(0);
-      setGoalsCount(0);
+      setInvestmentsCount(0);
     }
   };
 
-  const menuItems = [
+  const menuItems: {
+    icon: string;
+    title: string;
+    subtitle: string;
+    route: string;
+    borderColor: string;
+    premium?: boolean;
+  }[] = [
     {
       icon: '💼',
       title: 'Minhas Contas',
-      subtitle: `${accountsCount} ${
-        accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'
-      }`,
+      subtitle: `${accountsCount} ${accountsCount === 1 ? 'conta cadastrada' : 'contas cadastradas'}`,
       route: 'Accounts',
       borderColor: '#1976D2',
     },
@@ -114,39 +121,32 @@ export default function SideMenu({
     {
       icon: '📂',
       title: 'Categorias',
-      subtitle: `${categoriesCount} ${
-        categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'
-      }`,
+      subtitle: `${categoriesCount} ${categoriesCount === 1 ? 'categoria criada' : 'categorias criadas'}`,
       route: 'Categories',
       borderColor: '#9C27B0',
     },
     {
       icon: '💳',
       title: 'Cartões de Crédito',
-      subtitle: `${creditCardsCount} ${
-        creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'
-      }`,
+      subtitle: `${creditCardsCount} ${creditCardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados'}`,
       route: 'CreditCards',
       borderColor: '#E91E63',
     },
     {
       icon: '🔄',
       title: 'Recorrências',
-      subtitle: `${recurrencesCount} ${
-        recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'
-      }`,
+      subtitle: `${recurrencesCount} ${recurrencesCount === 1 ? 'recorrência ativa' : 'recorrências ativas'}`,
       route: 'Recurrences',
       borderColor: '#9C27B0',
+      premium: true,
     },
-
     {
-      icon: '💰',
+      icon: '📈',
       title: 'Investimentos',
-      subtitle: `${investmentsCount} ${
-        investmentsCount === 1 ? 'investimento ativo' : 'investimentos ativos'
-      }`,
+      subtitle: `${investmentsCount} ${investmentsCount === 1 ? 'investimento ativo' : 'investimentos ativos'}`,
       route: 'Investments',
       borderColor: '#4CAF50',
+      premium: true,
     },
     {
       icon: '📊',
@@ -156,11 +156,12 @@ export default function SideMenu({
       borderColor: '#00897B',
     },
     {
-      icon: '📈',
+      icon: '📉',
       title: 'Projeção Financeira',
       subtitle: 'Estimativa de saldos futuros',
       route: 'Projection',
       borderColor: '#3F51B5',
+      premium: true,
     },
     {
       icon: '⚙️',
@@ -207,8 +208,10 @@ export default function SideMenu({
           ]}
         >
           <ScrollView showsVerticalScrollIndicator={false}>
-            <View
+            <TouchableOpacity
               style={[styles.header, { backgroundColor: theme.colors.primary }]}
+              onPress={() => handleNavigate('Home')}
+              activeOpacity={0.85}
             >
               <Image
                 source={require('../assets/images/logo.png')}
@@ -217,7 +220,16 @@ export default function SideMenu({
               />
               <Text style={styles.headerTitle}>Ta no Bolso</Text>
               <Text style={styles.headerSubtitle}>Gestão Financeira</Text>
-            </View>
+              {isPremium ? (
+                <View style={styles.planBadgePremium}>
+                  <Text style={styles.planBadgePremiumText}>👑 PREMIUM</Text>
+                </View>
+              ) : (
+                <View style={styles.planBadgeFree}>
+                  <Text style={styles.planBadgeFreeText}>Plano Gratuito</Text>
+                </View>
+              )}
+            </TouchableOpacity>
 
             {loading ? (
               <View style={styles.loadingContainer}>
@@ -233,37 +245,37 @@ export default function SideMenu({
               </View>
             ) : (
               <View style={styles.menuList}>
-                {menuItems.map((item, index) => (
-                  <TouchableOpacity
-                    key={index}
-                    style={[
-                      styles.menuCard,
-                      {
-                        backgroundColor: theme.colors.card,
-                        borderLeftColor: item.borderColor,
-                      },
-                    ]}
-                    onPress={() => handleNavigate(item.route)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.menuIcon}>{item.icon}</Text>
-                    <View style={styles.menuTextContainer}>
-                      <Text
-                        style={[styles.menuTitle, { color: theme.colors.text }]}
-                      >
-                        {item.title}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.menuSubtitle,
-                          { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        {item.subtitle}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
+                {menuItems.map((item, index) => {
+                  const isLocked = item.premium && !isPremium;
+                  return (
+                    <TouchableOpacity
+                      key={index}
+                      style={[
+                        styles.menuCard,
+                        {
+                          backgroundColor: theme.colors.card,
+                          borderLeftColor: isLocked ? '#BDBDBD' : item.borderColor,
+                          opacity: isLocked ? 0.72 : 1,
+                        },
+                      ]}
+                      onPress={() => handleNavigate(item.route)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.menuIcon}>{item.icon}</Text>
+                      <View style={styles.menuTextContainer}>
+                        <Text style={[styles.menuTitle, { color: theme.colors.text }]}>
+                          {item.title}
+                        </Text>
+                        <Text style={[styles.menuSubtitle, { color: theme.colors.textSecondary }]}>
+                          {isLocked ? 'Disponível no Premium' : item.subtitle}
+                        </Text>
+                      </View>
+                      {isLocked && (
+                        <Text style={styles.lockIcon}>🔒</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
 
@@ -371,5 +383,35 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 11,
+  },
+  planBadgePremium: {
+    marginTop: 10,
+    backgroundColor: '#FFD700',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  planBadgePremiumText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#5D4037',
+    letterSpacing: 0.5,
+  },
+  planBadgeFree: {
+    marginTop: 10,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  planBadgeFreeText: {
+    fontSize: 12,
+    color: '#E8F5E9',
+  },
+  lockIcon: {
+    fontSize: 16,
+    marginLeft: 8,
   },
 });

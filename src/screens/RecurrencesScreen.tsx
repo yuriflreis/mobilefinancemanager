@@ -26,9 +26,12 @@ import type { Category } from '../database/models/Category';
 import type CreditCard from '../database/models/CreditCard';
 import { TransactionType } from '../constants/enums';
 import { useTheme } from '../hooks/useTheme';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import PremiumBanner from '../components/common/PremiumBanner';
 
 export default function RecurrencesScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -531,6 +534,16 @@ export default function RecurrencesScreen({ navigation }: any) {
         <ActivityIndicator size="large" color={theme.colors.primary} />
         <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Carregando...</Text>
       </View>
+    );
+  }
+
+  if (!isPremium) {
+    return (
+      <PremiumBanner
+        feature="Transacoes Recorrentes"
+        description="Automatize salario, aluguel, assinaturas e outras transacoes que se repetem todo mes."
+        navigation={navigation}
+      />
     );
   }
 

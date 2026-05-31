@@ -14,6 +14,8 @@ import type Budget from '../database/models/Budget';
 import type { Category } from '../database/models/Category';
 import { useTheme } from '../hooks/useTheme';
 import { ToastService } from '../services/ToastService';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import PremiumBanner from '../components/common/PremiumBanner';
 import ProjectionLineChart from '../components/ProjectionLineChart';
 import BudgetModal from '../components/BudgetModal';
 import BudgetDetailsModal from '../components/BudgetDetailsModal';
@@ -34,6 +36,7 @@ interface BudgetWithConsumption {
 
 export default function ProjectionScreen({ navigation }: any) {
   const { theme } = useTheme();
+  const { isPremium } = useSubscription();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [monthsToShow, setMonthsToShow] = useState<6 | 12>(6);
@@ -342,6 +345,16 @@ export default function ProjectionScreen({ navigation }: any) {
           Calculando projeção...
         </Text>
       </View>
+    );
+  }
+
+  if (!isPremium) {
+    return (
+      <PremiumBanner
+        feature="Projecao Financeira"
+        description="Visualize seu saldo futuro com base em receitas e despesas recorrentes."
+        navigation={navigation}
+      />
     );
   }
 
